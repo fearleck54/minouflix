@@ -1498,7 +1498,7 @@ class HomeTab extends StatelessWidget {
     final mine = [for (final c in chans) if (c.v.any((v) => favCh.contains('live:${v.item.id}'))) c];     // seulement les chaînes marquées d'une étoile
     final sw = Device.tv ? 390.0 : (wide ? 330.0 : 256.0);
     final kid = Store.kid;
-    final cont = kid ? <Prog>[] : Store.progress();     // mode enfant : pas de reprise ni de téléchargements des adultes
+    final cont = kid ? <Prog>[] : dedupCont(Store.progress());     // mode enfant : pas de reprise ni de téléchargements des adultes
     final favs = Store.favs;
     final mylist = [...?vl?.rows.where((i) => favs.contains('vod:${i.id}')), ...?sl?.rows.where((i) => favs.contains('series:${i.id}'))];
     final secs = <String, Widget>{
@@ -3573,6 +3573,23 @@ class Zap {
   final int sid, arch;       // flux avec rattrapage : identifiant et jours d'archive (0 = aucun)
   final String key;          // clé de la chaîne (MinouFlix Connect)
   const Zap(this.name, this.epg, this.alts, {this.sid = 0, this.arch = 0, this.key = ''});
+}
+
+/// « Continuer à regarder » : un seul exemplaire par film lancé dans deux versions (« Dune : Deuxième partie » et « Dune, deuxième partie (2024)-4k ») ; la plus récente est gardée (liste déjà triée)
+String _contKey(Prog p) {
+  if (p.kind != 'vod') return p.key;
+  var k = norm(p.name.replaceAll(RegExp(r'\s*\((?:19|20)\d\d\)'), ''));
+  for (var i = 0; i < 4; i++) {
+    final u = k.replaceFirst(RegExp(r'\s+(?:4k|uhd|fhd|hd|sd|multi|vf|vo|vost|vostfr|fr)$'), '');
+    if (u == k || u.isEmpty) break;
+    k = u;
+  }
+  return 'vod:$k';
+}
+
+List<Prog> dedupCont(List<Prog> l) {
+  final seen = <String>{};
+  return [for (final p in l) if (seen.add(_contKey(p))) p];
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
