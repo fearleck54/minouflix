@@ -3696,6 +3696,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// direct : garde ~10 min en mémoire pour pouvoir mettre en pause et revenir en arrière
   /// tampon réglable (Réglages › Lecture) : secondes d'avance gardées en mémoire, et d'attente après une coupure
+  /// attente après une coupure (films) : courte la 1re fois (15 s), doublée à chaque nouvelle coupure, jamais au-delà du réglage ni de ce que la mémoire peut contenir
+  int _stalls = 0;
+  StreamSubscription<bool>? _stallSub;
+  int get _resumeWait {
+    final cap = (_cacheBytes / (1.5 * 1024 * 1024)).floor();
+    final w = bufSecs > cap ? cap : bufSecs;
+    if (_live) return w;
+    final a = 15 * (1 << (_stalls > 6 ? 6 : _stalls));
+    return a < w ? a : w;
+  }
+
   static int get bufSecs => (int.tryParse(Store.str('buf_s')) ?? 20).clamp(1, 90);
 
   Future<void> _bufferSecs(dynamic n) async {
@@ -3703,12 +3714,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
     await n.setProperty('demuxer-readahead-secs', '$bufSecs');
     await n.setProperty('cache-secs', '$bufSecs');
     // l'attente après une coupure ne doit pas dépasser ce que la mémoire peut contenir (~1,5 Mo/s), sinon elle n'est jamais atteinte
-    await n.setProperty('cache-pause-wait', '${bufSecs.clamp(1, (_cacheBytes / (1.5 * 1024 * 1024)).floor())}');
+    await n.setProperty('cache-pause-wait', '$_resumeWait');
   }
 
   Future<void> _bufferVod() async {
     try {
-      await _bufferSecs(player.platform as dynamic);
+      final dynamic n = player.platform;
+      await _bufferSecs(n);
+      await n.setProperty('cache-pause-initial', 'yes');      // le film ne démarre qu'avec un premier tampon : moins de coupures dans les premières minutes
+      await n.setProperty('network-timeout', '20');
+      await n.setProperty('stream-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=4');      // une coupure réseau brève reprend toute seule
     } catch (_) {}
   }
 
@@ -4518,6 +4533,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(_loadSegs());
     _vp = player.stream.videoParams.listen((_) => _matchFps());
     _aDelay = double.tryParse(Store.str('adelay')) ?? 0;
+    _stallSub = player.stream.buffering.listen((b) async {
+      if (b && !_live && player.state.position > const Duration(seconds: 5)) {
+        _stalls++;
+        try {
+          await (player.platform as dynamic).setProperty('cache-pause-wait', '$_resumeWait');
+        } catch (_) {}
+      }
+    });
     _adSub = player.stream.playing.listen((p) {
       if (p && _aDelay != 0) {
         try {
@@ -4741,6 +4764,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _soundT?.cancel();
     _bufSub?.cancel();
     _adSub?.cancel();
+    _stallSub?.cancel();
     _leaveFull();
     _ap?.cancel();
     _nextNode.dispose();
