@@ -3716,6 +3716,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// attente après une coupure (films) : courte la 1re fois (15 s), doublée à chaque nouvelle coupure, jamais au-delà du réglage ni de ce que la mémoire peut contenir
   int _stalls = 0;
   StreamSubscription<bool>? _stallSub;
+  Timer? _freezeT;      // image figée alors que le son continue (rendu direct de la télé) : on recale la lecture
+  int _freezeN = 0;
   int get _resumeWait {
     final cap = (_cacheBytes / (1.5 * 1024 * 1024)).floor();
     final w = bufSecs > cap ? cap : bufSecs;
@@ -4550,6 +4552,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(_loadSegs());
     _vp = player.stream.videoParams.listen((_) => _matchFps());
     _aDelay = double.tryParse(Store.str('adelay')) ?? 0;
+    _freezeT = Timer.periodic(const Duration(seconds: 2), (_) async {
+      try {
+        final st = player.state;
+        if (_live || !st.playing || st.buffering || st.position < const Duration(seconds: 10)) {
+          _freezeN = 0;
+          return;
+        }
+        final fps = double.tryParse('${await (player.platform as dynamic).getProperty('estimated-vf-fps')}'.replaceAll(',', '.')) ?? 24;
+        _freezeN = fps < 3 ? _freezeN + 1 : 0;
+        if (_freezeN >= 2) {      // ~4 s sans image : petit saut sur place pour relancer le décodeur
+          _freezeN = 0;
+          unawaited(player.seek(st.position));
+        }
+      } catch (_) {}
+    });
     _stallSub = player.stream.buffering.listen((b) async {
       if (b && !_live && player.state.position > const Duration(seconds: 5)) {
         _stalls++;
@@ -4782,6 +4799,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _bufSub?.cancel();
     _adSub?.cancel();
     _stallSub?.cancel();
+    _freezeT?.cancel();
     _leaveFull();
     _ap?.cancel();
     _nextNode.dispose();
