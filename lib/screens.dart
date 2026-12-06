@@ -3577,7 +3577,9 @@ class Zap {
 
 class _PlayerScreenState extends State<PlayerScreen> {
   static const _pip = MethodChannel('minou/pip');
-  late final Player player = Player(configuration: PlayerConfiguration(bufferSize: Perf.lite ? 16 * 1024 * 1024 : 32 * 1024 * 1024, logLevel: MPVLogLevel.warn));
+  /// mémoire du tampon (06/12) : un film HD fait ~1,5 Mo/s, donc 32 Mo = ~20 s seulement ; le tampon de 90 s demandé n'était jamais atteint (coupures répétées sur le Retro)
+  static int get _cacheBytes => (Device.tv ? 96 : (Perf.lite ? 32 : 128)) * 1024 * 1024;
+  late final Player player = Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
   late final VideoController controller = Device.tv && Store.flag('vo_embed', true) ? VideoController(player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player);
   Timer? _t;
   int _alt = 0;
@@ -3700,7 +3702,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     await n.setProperty('user-agent', kIptvUa);
     await n.setProperty('demuxer-readahead-secs', '$bufSecs');
     await n.setProperty('cache-secs', '$bufSecs');
-    await n.setProperty('cache-pause-wait', '$bufSecs');
+    // l'attente après une coupure ne doit pas dépasser ce que la mémoire peut contenir (~1,5 Mo/s), sinon elle n'est jamais atteinte
+    await n.setProperty('cache-pause-wait', '${bufSecs.clamp(1, (_cacheBytes / (1.5 * 1024 * 1024)).floor())}');
   }
 
   Future<void> _bufferVod() async {
@@ -4515,6 +4518,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(_loadSegs());
     _vp = player.stream.videoParams.listen((_) => _matchFps());
     _aDelay = double.tryParse(Store.str('adelay')) ?? 0;
+    _adSub = player.stream.playing.listen((p) {
+      if (p && _aDelay != 0) {
+        try {
+          (player.platform as dynamic).setProperty('audio-delay', '$_aDelay');
+        } catch (_) {}
+      }
+    });
     final startMs = _prog?.pos ?? 0;
     (_live ? _bufferLive() : _bufferVod()).whenComplete(() async {      // réglages du lecteur posés AVANT l'ouverture du flux
       if (startMs > 20000 && !_live) {
@@ -4581,6 +4591,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Map<String, String> _st = const {};
   int _bufEvents = 0;
   StreamSubscription<bool>? _bufSub;
+  StreamSubscription<bool>? _adSub;   // recale le son à chaque (re)lecture : le calage enregistré doit rester appliqué
 
   void _statsToggle() {
     setState(() => _statsOn = !_statsOn);
@@ -4729,6 +4740,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _apT?.cancel();
     _soundT?.cancel();
     _bufSub?.cancel();
+    _adSub?.cancel();
     _leaveFull();
     _ap?.cancel();
     _nextNode.dispose();
