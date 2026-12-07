@@ -2658,7 +2658,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
         if (Device.tv) const _SubHead('Sur cette télé'),
         if (Device.tv) _row(CupertinoIcons.film, const Color(0xFFFF9F0A), 'Image du direct', value: q('dec_live', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')]), chevron: true, onTap: () => _pickPage('Image du direct', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')], () => Store.str('dec_live'), (v) => Store.setStr('dec_live', v), foot: 'Si l\'image des chaînes TNT est hachée ou déchirée : essaie « Désentrelacée », puis « Logiciel ».')),
-        if (Device.tv) sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', false),
+        if (Device.tv) sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', true),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
       ]),
       ('Personnaliser', 'Personnaliser', CupertinoIcons.slider_horizontal_3, [
@@ -3598,7 +3598,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// mémoire du tampon (06/12) : un film HD fait ~1,5 Mo/s, donc 32 Mo = ~20 s seulement ; le tampon de 90 s demandé n'était jamais atteint (coupures répétées sur le Retro)
   static int get _cacheBytes => (Device.tv ? 96 : (Perf.lite ? 32 : 128)) * 1024 * 1024;
   late final Player player = Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
-  late final VideoController controller = Device.tv && Store.flag('vo_embed', false) ? VideoController(player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player);
+  late final VideoController controller = Device.tv && Store.flag('vo_embed', true) ? VideoController(player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player);
   Timer? _t;
   int _alt = 0;
   int _hint = 0;
@@ -4328,6 +4328,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   DateTime _syncLast = DateTime(2000);
   String _syncRead = '';
 
+  /// pose le calage du son enregistré et vérifie que le lecteur l'a bien pris (lu dans les statistiques)
+  Future<void> _assertDelay() async {
+    if (!mounted || _aDelay == 0) return;
+    try {
+      final dynamic n = player.platform;
+      final cur = double.tryParse('${await n.getProperty('audio-delay')}'.replaceAll(',', '.')) ?? 0;
+      if ((cur - _aDelay).abs() > 0.001) await n.setProperty('audio-delay', '$_aDelay');
+    } catch (_) {}
+  }
+
   Future<void> _setDelay(double v) async {
     _aDelay = double.parse(v.clamp(-5.0, 5.0).toStringAsFixed(2));
     Store.setStr('adelay', '$_aDelay');      // le calage reste pour tous les films suivants (même appareil)
@@ -4594,11 +4604,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
         } catch (_) {}
       }
     });
+    if (Store.str('adelay').isEmpty && Device.tv) {      // 07/12 : sur la télé et le rétroprojecteur le son a toujours ~500 ms de retard : calage de départ −500 ms, modifiable (puis enregistré)
+      _aDelay = -0.5;
+      Store.setStr('adelay', '-0.5');
+    }
     _adSub = player.stream.playing.listen((p) {
       if (p && _aDelay != 0) {
-        try {
-          (player.platform as dynamic).setProperty('audio-delay', '$_aDelay');
-        } catch (_) {}
+        _assertDelay();
+        Timer(const Duration(seconds: 2), _assertDelay);      // le lecteur peut remettre le calage à zéro à l'ouverture du flux : on le repose
+        Timer(const Duration(seconds: 7), _assertDelay);
       }
     });
     final startMs = _prog?.pos ?? 0;
@@ -4709,6 +4723,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       'Images perdues': '${await g('decoder-frame-drop-count')} décodeur · ${await g('frame-drop-count')} affichage',
       'Cadence': '${(double.tryParse(await g('estimated-vf-fps')) ?? 0).toStringAsFixed(1)} i/s',
       'Décalage son/image': '${(((double.tryParse(await g('avsync')) ?? 0) * 1000).round())} ms',
+      'Calage du son': '${(_aDelay * 1000).round()} ms (enregistré) · lecteur : ${(((double.tryParse((await g('audio-delay')).replaceAll(',', '.')) ?? 0) * 1000).round())} ms',
       'Décodage': (await g('hwdec-current')).isEmpty ? '–' : await g('hwdec-current'),
     };
     if (mounted && _statsOn) setState(() => _st = m);
