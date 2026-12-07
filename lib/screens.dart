@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
 import 'package:http/http.dart' as http;
@@ -2657,7 +2658,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
         if (Device.tv) const _SubHead('Sur cette télé'),
         if (Device.tv) _row(CupertinoIcons.film, const Color(0xFFFF9F0A), 'Image du direct', value: q('dec_live', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')]), chevron: true, onTap: () => _pickPage('Image du direct', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')], () => Store.str('dec_live'), (v) => Store.setStr('dec_live', v), foot: 'Si l\'image des chaînes TNT est hachée ou déchirée : essaie « Désentrelacée », puis « Logiciel ».')),
-        if (Device.tv) sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', true),
+        if (Device.tv) sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', false),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
       ]),
       ('Personnaliser', 'Personnaliser', CupertinoIcons.slider_horizontal_3, [
@@ -3597,7 +3598,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// mémoire du tampon (06/12) : un film HD fait ~1,5 Mo/s, donc 32 Mo = ~20 s seulement ; le tampon de 90 s demandé n'était jamais atteint (coupures répétées sur le Retro)
   static int get _cacheBytes => (Device.tv ? 96 : (Perf.lite ? 32 : 128)) * 1024 * 1024;
   late final Player player = Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
-  late final VideoController controller = Device.tv && Store.flag('vo_embed', true) ? VideoController(player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player);
+  late final VideoController controller = Device.tv && Store.flag('vo_embed', false) ? VideoController(player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player);
   Timer? _t;
   int _alt = 0;
   int _hint = 0;
@@ -3715,11 +3716,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// tampon réglable (Réglages › Lecture) : secondes d'avance gardées en mémoire, et d'attente après une coupure
   /// attente après une coupure (films) : courte la 1re fois (15 s), doublée à chaque nouvelle coupure, jamais au-delà du réglage ni de ce que la mémoire peut contenir
   int _stalls = 0;
+  bool _diskCache = false;      // télé : tampon sur le disque (2 Go, ~10 min d'avance) pour absorber les creux du fournisseur
   StreamSubscription<bool>? _stallSub;
   Timer? _freezeT;      // image figée alors que le son continue (rendu direct de la télé) : on recale la lecture
   int _freezeN = 0;
   int get _resumeWait {
-    final cap = (_cacheBytes / (1.5 * 1024 * 1024)).floor();
+    final cap = _diskCache ? 90 : (_cacheBytes / (1.5 * 1024 * 1024)).floor();
     final w = bufSecs > cap ? cap : bufSecs;
     if (_live) return w;
     final a = 15 * (1 << (_stalls > 6 ? 6 : _stalls));
@@ -3743,6 +3745,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await n.setProperty('cache-pause-initial', 'yes');      // le film ne démarre qu'avec un premier tampon : moins de coupures dans les premières minutes
       await n.setProperty('network-timeout', '20');
       await n.setProperty('stream-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=4');      // une coupure réseau brève reprend toute seule
+      if (Device.tv && !kIsWeb) {
+        try {      // 07/12 : sur la télé le tampon va sur le disque (la mémoire ne tient que ~1 min 30) ; si le lecteur refuse, on garde le tampon en mémoire
+          final dir = Directory('${(await getTemporaryDirectory()).path}/minou_cache');
+          if (!dir.existsSync()) dir.createSync(recursive: true);
+          await n.setProperty('cache', 'yes');
+          await n.setProperty('demuxer-cache-dir', dir.path);
+          await n.setProperty('cache-on-disk', 'yes');
+          await n.setProperty('demuxer-max-bytes', '2GiB');
+          await n.setProperty('demuxer-max-back-bytes', '128MiB');
+          await n.setProperty('demuxer-readahead-secs', '600');
+          await n.setProperty('cache-secs', '600');
+          _diskCache = true;
+          await n.setProperty('cache-pause-wait', '$_resumeWait');
+        } catch (_) {
+          _diskCache = false;
+        }
+      }
     } catch (_) {}
   }
 
