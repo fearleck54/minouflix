@@ -2659,6 +2659,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (Device.tv) const _SubHead('Sur cette télé'),
         if (Device.tv) _row(CupertinoIcons.film, const Color(0xFFFF9F0A), 'Image du direct', value: q('dec_live', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')]), chevron: true, onTap: () => _pickPage('Image du direct', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')], () => Store.str('dec_live'), (v) => Store.setStr('dec_live', v), foot: 'Si l\'image des chaînes TNT est hachée ou déchirée : essaie « Désentrelacée », puis « Logiciel ».')),
         if (Device.tv) sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', true),
+        if (Device.tv) sw('Tampon sur disque (essai)', CupertinoIcons.cloud_download, const Color(0xFF64D2FF), 'disk_cache', false),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
       ]),
       ('Personnaliser', 'Personnaliser', CupertinoIcons.slider_horizontal_3, [
@@ -3745,8 +3746,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await n.setProperty('cache-pause-initial', 'yes');      // le film ne démarre qu'avec un premier tampon : moins de coupures dans les premières minutes
       await n.setProperty('network-timeout', '20');
       await n.setProperty('stream-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=4');      // une coupure réseau brève reprend toute seule
-      if (Device.tv && !kIsWeb) {
-        try {      // 07/12 : sur la télé le tampon va sur le disque (la mémoire ne tient que ~1 min 30) ; si le lecteur refuse, on garde le tampon en mémoire
+      if (Device.tv && !kIsWeb && Store.flag('disk_cache', false)) {      // 07/12 : essai (désactivé par défaut : il faisait saccader la lecture)
+        try {      // sur la télé le tampon va sur le disque (la mémoire ne tient que ~1 min 30) ; si le lecteur refuse, on garde le tampon en mémoire
           final dir = Directory('${(await getTemporaryDirectory()).path}/minou_cache');
           if (!dir.existsSync()) dir.createSync(recursive: true);
           await n.setProperty('cache', 'yes');
