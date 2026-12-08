@@ -180,9 +180,9 @@ class MinouFlix extends StatelessWidget {
           brightness: Brightness.dark,
           useMaterial3: true,
           fontFamily: kFont,
-          scaffoldBackgroundColor: const Color(0xFF06080D),
-          canvasColor: const Color(0xFF06080D),
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5B8CFF), brightness: Brightness.dark, surface: const Color(0xFF0E121B)),
+          scaffoldBackgroundColor: const Color(0xFF0A0A0C),
+          canvasColor: const Color(0xFF0A0A0C),
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFE5484D), brightness: Brightness.dark, surface: const Color(0xFF111114)),
           focusColor: const Color(0x40FFFFFF),
           listTileTheme: const ListTileThemeData(minVerticalPadding: 10),
           inputDecorationTheme: InputDecorationTheme(
@@ -192,7 +192,7 @@ class MinouFlix extends StatelessWidget {
             labelStyle: const TextStyle(color: Color(0xFF9AA3B5)),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF5B8CFF), width: 2.5)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5484D), width: 2.5)),
           ),
           // menus et messages façon iOS : angles larges, fond sombre translucide, filet fin
           popupMenuTheme: PopupMenuThemeData(

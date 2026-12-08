@@ -23,13 +23,13 @@ import 'tmdb.dart';
 import 'xtream.dart';
 
 // ---------- jetons de design (identiques à l'appli web MinouFlix) ----------
-const kBg = Color(0xFF06080D);
-const kBg2 = Color(0xFF131824);
-const kBg3 = Color(0xFF1B2231);
-const kLine = Color(0xFF232C3D);
+const kBg = Color(0xFF0A0A0C);
+const kBg2 = Color(0xFF141418);
+const kBg3 = Color(0xFF1C1C22);
+const kLine = Color(0xFF26262C);
 const kText = Color(0xFFEEF2F8);
 const kMut = Color(0xFF95A0B4);     // relevé un peu (lisibilité du texte secondaire sur fond sombre)
-const kAccent = Color(0xFF5B8CFF);
+const kAccent = Color(0xFFE5484D);
 const kGlass = Color(0xB8161B26);
 const kEdge = Color(0x1FFFFFFF);
 
@@ -441,7 +441,7 @@ Widget fadeBackdrop(String url, String poster, {int w = 1280}) {
       );
   return ClipRect(
       child: Stack(fit: StackFit.expand, children: [
-    const ColoredBox(color: Color(0xFF0B0D12)),
+    const ColoredBox(color: Color(0xFF0A0A0C)),
     if (poster.isNotEmpty) Perf.lite ? Opacity(opacity: 0.6, child: img(poster, fade: 0)) : ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp), child: img(poster, fade: 200)),
     if (url.isNotEmpty) img(url),
   ]));
