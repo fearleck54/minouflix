@@ -1084,7 +1084,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           return Zap(o.name, o.epgId, [for (final v in o.v) (v.label, x.liveUrlOf(v.item))], sid: av.item.id, arch: av.item.arch, key: o.key);
         }()
     ];
-    await Navigator.push(context, softRoute((_) => PlayerScreen(url: alts.first.$2, title: c.name, alts: alts, zap: at < 0 ? const [] : zap, zapAt: at < 0 ? 0 : at, x: x)));
+    if (!await exoLive(alts.first.$2, c.name, at < 0 ? const [] : zap, at)) await Navigator.push(context, softRoute((_) => PlayerScreen(url: alts.first.$2, title: c.name, alts: alts, zap: at < 0 ? const [] : zap, zapAt: at < 0 ? 0 : at, x: x)));
     if (mounted) setState(() {});
   }
 
@@ -2658,6 +2658,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
         if (Device.tv) const _SubHead('Sur cette télé'),
         if (Device.tv) _row(CupertinoIcons.film, const Color(0xFFFF9F0A), 'Image du direct', value: q('dec_live', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')]), chevron: true, onTap: () => _pickPage('Image du direct', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')], () => Store.str('dec_live'), (v) => Store.setStr('dec_live', v), foot: 'Si l\'image des chaînes TNT est hachée ou déchirée : essaie « Désentrelacée », puis « Logiciel ».')),
+        if (Device.tv) sw('Direct : lecteur Android (essai, sans guide ni qualités)', CupertinoIcons.tv, const Color(0xFF64D2FF), 'exo_live', false),
         if (Device.tv) sw('Lecteur Android (ExoPlayer) pour les films', CupertinoIcons.play_rectangle_fill, const Color(0xFF30D158), 'exo_tv', true),
         if (Device.tv) sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', true),
         if (Device.tv) sw('Tampon sur disque (essai)', CupertinoIcons.cloud_download, const Color(0xFF64D2FF), 'disk_cache', false),
@@ -3579,6 +3580,22 @@ Future<bool> exoPlay(String url, String title, {Prog? prog, List<(String, String
       if (p != null) _exoSave(p, (((e['pos']) as num) * 1000).toInt(), (((e['dur']) as num) * 1000).toInt(), last: i >= next.length);
     }
     return r['fallback'] != true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// direct sur Android TV avec le lecteur Android (essai, réglage « Direct : lecteur Android ») : zapping haut / bas sur les chaînes du thème ; l'EPG, les qualités et le rattrapage restent dans le lecteur mpv
+Future<bool> exoLive(String url, String title, List<Zap> zap, int at) async {
+  if (kIsWeb || !Platform.isAndroid || !Device.tv || !Store.flag('exo_live', false)) return false;
+  try {
+    final items = zap.isEmpty
+        ? [{'n': title, 'u': url}]
+        : [
+            for (final z in zap) {'n': z.name, 'u': z.alts.first.$2},
+          ];
+    final r = await _exoCh.invokeMethod('play', jsonEncode({'items': items, 'i': zap.isEmpty ? 0 : at, 'pos': 0, 'ua': kIptvUa, 'kind': 'live'}));
+    return r is Map && r['fallback'] != true;
   } catch (_) {
     return false;
   }

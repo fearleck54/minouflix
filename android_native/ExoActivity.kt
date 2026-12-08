@@ -99,7 +99,7 @@ class ExoActivity : Activity() {
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(
                 DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(20000).setAllowCrossProtocolRedirects(true)))
-            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(maxOf(30000, bufS * 500), bufS * 1000, 3000, 10000).setPrioritizeTimeOverSizeThresholds(true).build())
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(if (live) 12000 else maxOf(30000, bufS * 500), if (live) 40000 else bufS * 1000, if (live) 1500 else 3000, if (live) 4000 else 10000).setPrioritizeTimeOverSizeThresholds(true).build())
             .build()
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setPreferredAudioLanguages(*langs.toTypedArray()).build()
         view = PlayerView(this).apply {
