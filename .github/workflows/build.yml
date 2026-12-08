@@ -146,6 +146,51 @@ jobs:
           k = k.replace(marker, blk + marker, 1)
           open(f, "w", encoding="utf-8").write(k)
           PY
+      - name: Lecteur ExoPlayer (Android TV) : activité native, canal minou/exo, dépendances Media3
+        run: |
+          python3 - <<'PY'
+          import glob, os, shutil
+          main = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)[0]
+          kdir = os.path.dirname(main)
+          shutil.copy("android_native/ExoActivity.kt", os.path.join(kdir, "ExoActivity.kt"))
+          k = open(main, encoding="utf-8").read()
+          if "import android.content.Intent" not in k:
+              k = k.replace("import android.os.Build", "import android.content.Intent\nimport android.os.Build", 1)
+          blk = """MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "minou/exo").setMethodCallHandler { call, result ->
+                      if (call.method == "play") {
+                          exoResult?.success(null)
+                          exoResult = result
+                          startActivityForResult(Intent(this, ExoActivity::class.java).putExtra("p", call.arguments as String), 7711)
+                      } else result.notImplemented()
+                  }
+                  """
+          marker = 'MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "minou/fps")'
+          assert marker in k
+          k = k.replace(marker, blk + marker, 1)
+          k = k.replace("class MainActivity : FlutterActivity() {", """class MainActivity : FlutterActivity() {
+              private var exoResult: MethodChannel.Result? = null
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  if (requestCode == 7711) {
+                      val r = exoResult
+                      exoResult = null
+                      r?.success(mapOf("pos" to (data?.getLongExtra("pos", 0L) ?: 0L), "dur" to (data?.getLongExtra("dur", 0L) ?: 0L), "log" to (data?.getStringExtra("log") ?: "[]"), "fallback" to (data?.getBooleanExtra("fallback", true) ?: true)))
+                  } else super.onActivityResult(requestCode, resultCode, data)
+              }""", 1)
+          open(main, "w", encoding="utf-8").write(k)
+          m = "android/app/src/main/AndroidManifest.xml"
+          x = open(m, encoding="utf-8").read()
+          act = '<activity android:name=".ExoActivity" android:exported="false" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:screenOrientation="landscape" android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|uiMode|screenLayout|smallestScreenSize"/>\n    </application>'
+          assert "</application>" in x
+          x = x.replace("</application>", act, 1)
+          open(m, "w", encoding="utf-8").write(x)
+          g = [f for f in glob.glob("android/app/build.gradle*")][0]
+          t = open(g, encoding="utf-8").read()
+          if g.endswith(".kts"):
+              t += '\ndependencies {\n    implementation("androidx.media3:media3-exoplayer:1.4.1")\n    implementation("androidx.media3:media3-ui:1.4.1")\n}\n'
+          else:
+              t += "\ndependencies {\n    implementation 'androidx.media3:media3-exoplayer:1.4.1'\n    implementation 'androidx.media3:media3-ui:1.4.1'\n}\n"
+          open(g, "w", encoding="utf-8").write(t)
+          PY
       - run: flutter pub get
       - name: Icône (logo MinouFlix) et nom
         run: |

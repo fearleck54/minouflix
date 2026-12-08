@@ -1037,7 +1037,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     final url = it.kind == Kind.live ? x.liveUrlOf(it) : x.vodUrl(it.id, it.ext);
     final prog = it.kind == Kind.vod ? Prog(kind: 'vod', id: it.id, ext: it.ext, name: it.title, icon: it.icon) : null;
-    await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: it.title, prog: prog)));
+    if (!await exoPlay(url, it.title, prog: prog)) await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: it.title, prog: prog)));
     unawaited(_sync());     // la reprise est tout de suite disponible sur tes autres appareils
     if (mounted) setState(() {});
   }
@@ -1062,7 +1062,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await x.authenticate().catchError((_) => '');
     if (!mounted) return;
     final url = p.kind == 'ep' ? x.episodeUrl(p.id, p.ext) : x.vodUrl(p.id, p.ext);
-    await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: p.name, prog: p)));
+    if (!await exoPlay(url, p.name, prog: p)) await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: p.name, prog: p)));
     unawaited(_sync());
     if (mounted) setState(() {});
   }
@@ -2658,6 +2658,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
         if (Device.tv) const _SubHead('Sur cette télé'),
         if (Device.tv) _row(CupertinoIcons.film, const Color(0xFFFF9F0A), 'Image du direct', value: q('dec_live', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')]), chevron: true, onTap: () => _pickPage('Image du direct', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')], () => Store.str('dec_live'), (v) => Store.setStr('dec_live', v), foot: 'Si l\'image des chaînes TNT est hachée ou déchirée : essaie « Désentrelacée », puis « Logiciel ».')),
+        if (Device.tv) sw('Lecteur Android (ExoPlayer) pour les films', CupertinoIcons.play_rectangle_fill, const Color(0xFF30D158), 'exo_tv', true),
         if (Device.tv) sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', true),
         if (Device.tv) sw('Tampon sur disque (essai)', CupertinoIcons.cloud_download, const Color(0xFF64D2FF), 'disk_cache', false),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
@@ -3142,9 +3143,12 @@ class _DetailScreenState extends State<DetailScreen> {
     });
   }
 
-  void _play(String url, String title, {Prog? prog, List<(String, String, Prog)> next = const []}) => Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: title, prog: prog, next: next, tmdb: Tmdb.fiche(widget.item)))).then((_) {
-        if (mounted) setState(() {});
-      });
+  Future<void> _play(String url, String title, {Prog? prog, List<(String, String, Prog)> next = const []}) async {
+    if (!await exoPlay(url, title, prog: prog, next: next)) {
+      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: title, prog: prog, next: next, tmdb: Tmdb.fiche(widget.item))));
+    }
+    if (mounted) setState(() {});
+  }
 
   /// bande-annonce dans le lecteur de l'appli ; si YouTube ne donne pas le flux, la page web s'ouvre
   bool _seenNow(Item it) => Store.isSeen('${it.kind.name}:${it.id}');
@@ -3552,6 +3556,50 @@ class _DetailScreenState extends State<DetailScreen> {
 }
 
 /// ---------- lecteur (libmpv : MKV, AC3, HEVC… sans conversion) ----------
+const _exoCh = MethodChannel('minou/exo');
+
+/// 08/12 : sur Android TV les films et épisodes sont lus par le lecteur Android (ExoPlayer) : décodage matériel natif, calage audio et cadence gérés par le système, reprise automatique.
+/// Renvoie false si le lecteur natif n'est pas utilisable (autre appareil, réglage coupé, échec) : l'appelant ouvre alors l'ancien lecteur (mpv).
+Future<bool> exoPlay(String url, String title, {Prog? prog, List<(String, String, Prog)> next = const []}) async {
+  if (kIsWeb || !Platform.isAndroid || !Device.tv || !Store.flag('exo_tv', true) || url.contains('/live/')) return false;
+  try {
+    const codes = {'fr': 'fre,fra,fr', 'en': 'eng,en', 'es': 'spa,es', 'de': 'ger,deu,de', 'pt': 'por,pt'};
+    final pref = Store.str('pref_aud').isNotEmpty ? Store.str('pref_aud') : L.lang;
+    final start = (prog != null && prog.pos > 20000) ? prog.pos ~/ 1000 : 0;
+    final items = [
+      {'n': title, 'u': url},
+      for (final n in next) {'n': n.$1, 'u': n.$2},
+    ];
+    final r = await _exoCh.invokeMethod('play', jsonEncode({'items': items, 'i': 0, 'pos': start, 'buf': _PlayerScreenState.bufSecs, 'ua': kIptvUa, 'alang': (codes[pref] ?? pref).split(','), 'kind': 'vod'}));
+    if (r is! Map) return false;
+    final log = jsonDecode('${r['log']}') as List;
+    for (final e in log) {
+      final i = ((e as Map)['i'] as num).toInt();
+      final p = i == 0 ? prog : (i - 1 < next.length ? next[i - 1].$3 : null);
+      if (p != null) _exoSave(p, (((e['pos']) as num) * 1000).toInt(), (((e['dur']) as num) * 1000).toInt(), last: i >= next.length);
+    }
+    return r['fallback'] != true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// même enregistrement que le lecteur mpv (_save) : reprise, rangée « Continuer » de la télé, « Déjà vu »
+void _exoSave(Prog p, int pos, int dur, {bool last = true}) {
+  if (pos <= 20000) return;
+  p.pos = pos;
+  p.dur = dur;
+  p.t = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  p.hidden = false;
+  Store.saveProg(p);
+  final fini = dur > 0 && pos >= dur * 0.9;
+  unawaited(fini ? WatchNext.remove(p.key) : WatchNext.set(p));
+  if (fini) {
+    final k = p.kind == 'vod' ? 'vod:${p.id}' : (p.kind == 'ep' && last && p.sid > 0 ? 'series:${p.sid}' : '');
+    if (k.isNotEmpty && (Store.seenMap[k] ?? 0) == 0) unawaited(Store.setSeen(k, true));
+  }
+}
+
 class PlayerScreen extends StatefulWidget {
   final String url, title;
   final Prog? prog;
