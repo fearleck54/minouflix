@@ -1067,14 +1067,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
-  Future<void> playChan(Chan c) async {
+  Future<void> playChan(Chan c, {List<Chan>? near0}) async {
     if (!_once()) return;
     await x.authenticate().catchError((_) => '');
     if (!mounted) return;
     final alts = [for (final v in c.v) (v.label, x.liveUrlOf(v.item))];
     // zapping : les chaînes du même thème, dans l'ordre affiché
-    var near = LiveTab.shown.contains(c) ? [...LiveTab.shown] : chans.where((o) => o.theme == c.theme).toList();
-    if (!LiveTab.shown.contains(c) && c.theme == 'tnt') near = tntSort(near);
+    var near = near0 ?? (LiveTab.shown.contains(c) ? [...LiveTab.shown] : chans.where((o) => o.theme == c.theme).toList());
+    if (near0 == null && !LiveTab.shown.contains(c) && c.theme == 'tnt') near = tntSort(near);
     LiveTab.shown = const [];
     final at = near.indexOf(c);
     final zap = [
@@ -1101,7 +1101,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
     if (!mounted) return;
-    // jamais de lancement d'office : la liste des chaînes possibles s'affiche toujours, la meilleure en premier, avec l'heure du programme
+    // 08/12 (Romain) : match en cours (ou qui commence dans 45 min) = la meilleure chaîne démarre tout de suite ; haut / bas = les autres chaînes susceptibles de le passer.
+    // Match plus lointain : la liste des chaînes s'affiche comme avant, avec l'heure du programme.
+    final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (e.live || (e.ts - nowS < 2700 && e.ts - nowS > -10800)) {
+      var picks = quickPicks(e, chans);
+      try {
+        final r = await whereToWatch(e, chans).timeout(const Duration(milliseconds: 1500));      // le guide du fournisseur précise la liste s'il répond vite
+        if (r.isNotEmpty) picks = r;
+      } catch (_) {}
+      if (picks.isNotEmpty && mounted) {
+        await playChan(picks.first.c, near0: [for (final k in picks.take(8)) k.c]);
+        return;
+      }
+    }
     // la liste s'affiche tout de suite (chaînes habituelles), le guide la précise au fur et à mesure
     final live = ValueNotifier<List<WatchPick>>(quickPicks(e, chans));
     final busy = ValueNotifier<bool>(true);
@@ -3571,7 +3584,7 @@ Future<bool> exoPlay(String url, String title, {Prog? prog, List<(String, String
       {'n': title, 'u': url},
       for (final n in next) {'n': n.$1, 'u': n.$2},
     ];
-    final r = await _exoCh.invokeMethod('play', jsonEncode({'items': items, 'i': 0, 'pos': start, 'buf': _PlayerScreenState.bufSecs, 'ua': kIptvUa, 'alang': (codes[pref] ?? pref).split(','), 'kind': 'vod'}));
+    final r = await _exoCh.invokeMethod('play', jsonEncode({'items': items, 'i': 0, 'pos': start, 'buf': _PlayerScreenState.bufSecs, 'ua': kIptvUa, 'alang': (codes[pref] ?? pref).split(','), 'kind': 'vod', 'auto': Store.flag('autonext')}));
     if (r is! Map) return false;
     final log = jsonDecode('${r['log']}') as List;
     for (final e in log) {

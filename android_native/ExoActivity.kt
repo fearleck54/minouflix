@@ -63,13 +63,14 @@ class ExoActivity : Activity() {
             val d = player.duration
             val rem = if (d > 0) (d - player.currentPosition) / 1000 else Long.MAX_VALUE
             if (!live && idx < urls.size - 1 && d > 120000 && rem <= 20) {
-                nextLabel.text = "Épisode suivant  ·  ${names[idx + 1]}\nOK : tout de suite  ·  sinon dans ${maxOf(rem, 0)} s"
+                nextLabel.text = "Épisode suivant  ·  ${names[idx + 1]}\n" + (if (auto) "OK : tout de suite  ·  sinon dans ${maxOf(rem, 0)} s" else "OK : lancer")
                 nextLabel.visibility = View.VISIBLE
             } else nextLabel.visibility = View.GONE
             h.postDelayed(this, 1000)
         }
     }
     private var live = false
+    private var auto = true      // réglage « Épisode suivant » : enchaîner tout seul
     private val h = Handler(Looper.getMainLooper())
     private val hide = Runnable { label.visibility = View.GONE }
     /* buffering : réserve plus large, et relance automatique si la lecture reste bloquée ou tombe en erreur */
@@ -83,6 +84,7 @@ class ExoActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val o = JSONObject(intent.getStringExtra("p") ?: "{}")
         live = o.optString("kind") == "live"
+        auto = o.optBoolean("auto", true)
         val a = o.getJSONArray("items")
         for (i in 0 until a.length()) {
             val it = a.getJSONObject(i); val n = it.optString("n"); val sn = it.optInt("s", 0); val ep = it.optInt("e", 0); val t = it.optString("t")
@@ -153,7 +155,7 @@ class ExoActivity : Activity() {
                 h.removeCallbacks(stuck); h.removeCallbacks(calm)
                 if (s == Player.STATE_BUFFERING) h.postDelayed(stuck, 15000)
                 if (s == Player.STATE_READY) h.postDelayed(calm, 30000)
-                if (s == Player.STATE_ENDED && !live) { if (idx < urls.size - 1) advance() else { finishWithPosition(); finish() } }
+                if (s == Player.STATE_ENDED && !live) { if (idx < urls.size - 1 && auto) advance() else { finishWithPosition(); finish() } }
             }
         })
         play(start)
