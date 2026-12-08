@@ -146,7 +146,7 @@ jobs:
           k = k.replace(marker, blk + marker, 1)
           open(f, "w", encoding="utf-8").write(k)
           PY
-      - name: Lecteur ExoPlayer (Android TV) : activité native, canal minou/exo, dépendances Media3
+      - name: Lecteur ExoPlayer pour Android TV (activité native, canal minou/exo, dépendances Media3)
         run: |
           python3 - <<'PY'
           import glob, os, shutil
