@@ -4177,7 +4177,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _soundCheck();
     _openedAt = DateTime.now();
     final t0 = _openedAt;
-    player.stream.position.firstWhere((p) => p > Duration.zero).timeout(const Duration(seconds: 60)).then((_) => Journal.add('Lecture : démarrée en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''})')).catchError((_) {});
+    player.stream.position.firstWhere((Duration p) => p > Duration.zero).timeout(const Duration(seconds: 60)).then((_) => Journal.add('Lecture : démarrée en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''})')).catchError((_) {});
     if (_fail != null) {
       setState(() => _fail = null);
       _main.requestFocus();
@@ -5054,7 +5054,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _resumeAt(int ms) async {
     try {
       Journal.add('Reprise : départ demandé à ${ms ~/ 1000} s');
-      await player.stream.duration.firstWhere((d) => d > Duration.zero);
+      await player.stream.duration.firstWhere((Duration d) => d > Duration.zero);
       Journal.add('Reprise : durée connue, position ${player.state.position.inSeconds} s');
       // changer de piste audio (langue préférée, piste TrueHD illisible) relance la lecture à la position courante et annulait la reprise :
       // on attend donc que les pistes soient posées, puis on vérifie la position
