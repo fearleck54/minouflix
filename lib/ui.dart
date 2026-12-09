@@ -92,11 +92,13 @@ class FocusCard extends StatefulWidget {
 
 class _FocusCardState extends State<FocusCard> {
   bool focused = false, pressed = false, _long = false, _down = false;
+  Timer? _holdT;      // 09/12 : appui long à la télécommande = l'action part après 1,2 s de maintien (avant : au relâchement)
   FocusNode? _own;
   FocusNode get _node => widget.focusNode ?? (_own ??= FocusNode(debugLabel: 'carte'));
 
   @override
   void dispose() {
+    _holdT?.cancel();
     _own?.dispose();
     super.dispose();
   }
@@ -323,14 +325,21 @@ class _FocusCardState extends State<FocusCard> {
           }
           final ok = k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.gameButtonA;
           if (ok && widget.onLong != null) {
-            // appui bref = action, OK maintenu = action longue
+            // appui bref = action, OK maintenu 1,2 s = action longue (elle part pendant le maintien, pas au relâchement)
             if (e is KeyDownEvent) {
               _long = false;
               _down = true;
+              _holdT?.cancel();
+              _holdT = Timer(const Duration(milliseconds: 1200), () {
+                if (_down && !_long && mounted) {
+                  _long = true;
+                  widget.onLong!();
+                }
+              });
             }
-            if (e is KeyRepeatEvent) _long = true;      // l'action longue part au relâchement (sinon la fenêtre ouverte reçoit les répétitions de la touche et se referme)
             if (e is KeyUpEvent) {
-              if (_down) _long ? widget.onLong!() : widget.onTap();
+              _holdT?.cancel();
+              if (_down && !_long) widget.onTap();
               _down = false;
               _long = false;
             }
@@ -1906,9 +1915,7 @@ class _SheetFrame extends StatelessWidget {
         border: const Border(top: BorderSide(color: Color(0x24FFFFFF), width: .6)),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(height: 9),
-        Container(width: 38, height: 5, decoration: BoxDecoration(color: const Color(0x4DFFFFFF), borderRadius: BorderRadius.circular(3))),
-        const SizedBox(height: 6),
+        const SizedBox(height: 6),      // 09/12 : plus de petite barre grise (on ne savait pas à quoi elle servait) : les fenêtres ont un titre et une croix
         Flexible(
           child: Theme(
             data: th.copyWith(
@@ -2195,3 +2202,18 @@ class _HRailState extends State<HRail> {
 }
 
 
+
+
+/// en-tête des fenêtres de réglage du lecteur : flèche de retour (si sous-menu), titre, croix pour fermer
+class SheetHead extends StatelessWidget {
+  final String title;
+  final VoidCallback? onBack;
+  const SheetHead({super.key, required this.title, this.onBack});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        if (onBack != null) ...[RoundButton(size: 40, label: 'Retour', onTap: onBack!, child: const Ic('back', size: 18)), const SizedBox(width: 12)],
+        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(21, w: 800, ls: -0.02))),
+        RoundButton(size: 40, label: 'Fermer', onTap: () => Navigator.of(context).maybePop(), child: const Icon(Icons.close_rounded, size: 20)),
+      ]);
+}

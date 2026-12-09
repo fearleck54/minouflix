@@ -23,13 +23,13 @@ class _ProfilsState extends State<ProfilsScreen> {
     final c = TextEditingController(text: init);
     return showDialog<String>(
       context: context,
-      builder: (_) => AppDialog(
+      builder: (dctx) => AppDialog(
         backgroundColor: kBg2,
         title: Text(title, style: T(18, w: 700)),
-        content: AppField(controller: c, autofocus: true, textCapitalization: TextCapitalization.words, onSubmitted: (v) => Navigator.pop(context, v), decoration: InputDecoration(hintText: hint)),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')), TextButton(onPressed: () => Navigator.pop(context, c.text), child: const Text('OK'))],
+        content: AppField(controller: c, autofocus: true, textCapitalization: TextCapitalization.words, onSubmitted: (v) => Navigator.pop(dctx, v), decoration: InputDecoration(hintText: hint)),
+        actions: [TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('Annuler')), TextButton(onPressed: () => Navigator.pop(dctx, c.text), child: const Text('OK'))],
       ),
-    );
+    ).whenComplete(c.dispose);
   }
 
   Future<void> _add() async {
@@ -42,12 +42,12 @@ class _ProfilsState extends State<ProfilsScreen> {
   Future<void> _menu(String id, String name) async {
     final v = await appSheet<String>(
       context: context,
-      builder: (_) => SafeArea(
+      builder: (sctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 8), child: Align(alignment: Alignment.centerLeft, child: Text(name, style: T(18, w: 750)))),
-          if (id != Store.profId) ListTile(autofocus: true, leading: const Icon(Icons.check_circle_outline), title: const Text('Utiliser ce profil'), onTap: () => Navigator.pop(context, 'use')),
-          ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Renommer'), onTap: () => Navigator.pop(context, 'name')),
-          if (id.isNotEmpty) ListTile(leading: const Icon(Icons.delete_outline, color: Color(0xFFFF6B7A)), title: const Text('Supprimer', style: TextStyle(color: Color(0xFFFF6B7A))), onTap: () => Navigator.pop(context, 'del')),
+          if (id != Store.profId) ListTile(autofocus: true, leading: const Icon(Icons.check_circle_outline), title: const Text('Utiliser ce profil'), onTap: () => Navigator.pop(sctx, 'use')),
+          ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Renommer'), onTap: () => Navigator.pop(sctx, 'name')),
+          if (id.isNotEmpty) ListTile(leading: const Icon(Icons.delete_outline, color: Color(0xFFFF6B7A)), title: const Text('Supprimer', style: TextStyle(color: Color(0xFFFF6B7A))), onTap: () => Navigator.pop(sctx, 'del')),
           const SizedBox(height: 8),
         ]),
       ));
@@ -64,11 +64,11 @@ class _ProfilsState extends State<ProfilsScreen> {
     } else if (v == 'del') {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (_) => AppDialog(
+        builder: (dctx) => AppDialog(
           backgroundColor: kBg2,
           title: Text('Supprimer « $name » ?', style: T(18, w: 700)),
           content: const Text('Sa liste, sa reprise de lecture et ses playlists sont effacées de cet appareil. Le catalogue et les autres profils ne changent pas.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer', style: TextStyle(color: Color(0xFFFF6B7A))))],
+          actions: [TextButton(onPressed: () => Navigator.pop(dctx, false), child: const Text('Annuler')), TextButton(onPressed: () => Navigator.pop(dctx, true), child: const Text('Supprimer', style: TextStyle(color: Color(0xFFFF6B7A))))],
         ),
       );
       if (ok != true || !mounted) return;

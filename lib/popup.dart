@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import 'perf.dart';
+import 'perf_log.dart';
 import 'ui.dart' show kBg;
 
 /// fenêtre flottante (09/12, iPhone et iPad) : la fiche s'ouvre PAR-DESSUS l'écran d'avant, qui reste visible, assombri et flou.
@@ -37,11 +38,7 @@ class SheetRoute<T> extends PopupRoute<T> {
           onTap: () => Navigator.of(context).maybePop(),
           child: AnimatedBuilder(
             animation: curve,
-            builder: (_, __) {
-              final v = curve.value;
-              final veil = ColoredBox(color: Color.fromRGBO(0, 0, 0, 0.52 * v));
-              return Perf.lite ? veil : BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 14 * v, sigmaY: 14 * v), child: veil);
-            },
+            builder: (_, __) => ColoredBox(color: Color.fromRGBO(0, 0, 0, 0.64 * curve.value)),
           ),
         ),
       ),
@@ -53,10 +50,44 @@ class SheetRoute<T> extends PopupRoute<T> {
   }
 }
 
-/// la carte elle-même : taille, coins arrondis, fermeture en tirant vers le bas
-class PopupCard extends StatelessWidget {
+/// la carte elle-même : taille, coins arrondis. On la ferme avec la croix, en touchant à côté, ou en tirant sa partie haute (poignée invisible de 56 px) vers le bas : elle suit le doigt, puis part ou revient en douceur.
+class PopupCard extends StatefulWidget {
   final Widget child;
   const PopupCard({super.key, required this.child});
+  @override
+  State<PopupCard> createState() => _PopupCardState();
+}
+
+class _PopupCardState extends State<PopupCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
+  double _dy = 0;      // décalage vers le bas pendant le geste
+  double _from = 0, _to = 0;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    PerfLog.screen = 'fenêtre';
+    _c.addListener(() => setState(() => _dy = _from + (_to - _from) * Curves.easeOutCubic.transform(_c.value)));
+  }
+
+  @override
+  void dispose() {
+    PerfLog.screen = 'accueil';
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _end(double velocity, double height) {
+    if (_closing) return;
+    final close = _dy > 130 || velocity > 900;
+    _from = _dy;
+    _to = close ? height : 0;
+    _closing = close;
+    _c.forward(from: 0).whenComplete(() {
+      if (close && mounted) Navigator.of(context).maybePop();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,59 +98,47 @@ class PopupCard extends StatelessWidget {
     final r = BorderRadius.vertical(top: const Radius.circular(30), bottom: Radius.circular(tablet ? 30 : 0));
     return Align(
       alignment: tablet ? Alignment.center : Alignment.bottomCenter,
-      child: DragDismiss(
-        child: Container(
+      child: Transform.translate(
+        offset: Offset(0, _dy),
+        child: SizedBox(
           width: w,
           height: h,
-          decoration: BoxDecoration(borderRadius: r, boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 50, spreadRadius: -12)]),
-          child: ClipRRect(
-            borderRadius: r,
-            child: MediaQuery(
-              data: mq.copyWith(size: Size(w, h), padding: mq.padding.copyWith(top: 0, bottom: tablet ? 0 : mq.padding.bottom)),
-              child: Material(color: kBg, child: child),
+          child: Stack(children: [
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: ClipRRect(
+                  borderRadius: r,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: kBg, border: Border.all(color: const Color(0x1AFFFFFF), width: 0.6), borderRadius: r),
+                    child: MediaQuery(
+                      data: mq.copyWith(size: Size(w, h), padding: mq.padding.copyWith(top: 0, bottom: tablet ? 0 : mq.padding.bottom)),
+                      child: Material(color: Colors.transparent, child: widget.child),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
+            // poignée invisible : tirer la partie haute de la carte vers le bas pour la fermer (le reste de la carte défile normalement)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 76,      // laisse la croix de fermeture libre
+              height: 56,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onVerticalDragUpdate: (d) {
+                  if (_closing) return;
+                  _c.stop();
+                  setState(() => _dy = math.max(0, _dy + d.delta.dy));
+                },
+                onVerticalDragEnd: (d) => _end(d.velocity.pixelsPerSecond.dy, h + 80),
+              ),
+            ),
+          ]),
         ),
       ),
     );
   }
-}
-
-/// tirer la liste vers le bas quand elle est tout en haut : la carte suit le doigt, puis se ferme si on a tiré assez loin
-class DragDismiss extends StatefulWidget {
-  final Widget child;
-  const DragDismiss({super.key, required this.child});
-  @override
-  State<DragDismiss> createState() => _DragDismissState();
-}
-
-class _DragDismissState extends State<DragDismiss> {
-  double _dy = 0, _max = 0;
-
-  bool _note(ScrollNotification n) {
-    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-    if (n is ScrollStartNotification) {
-      _max = 0;
-    } else if (n is ScrollUpdateNotification || n is OverscrollNotification) {
-      final over = n.metrics.pixels < 0 ? -n.metrics.pixels : 0.0;
-      if (over > _max) _max = over;
-      if ((over - _dy).abs() > 1) setState(() => _dy = over);
-    } else if (n is ScrollEndNotification) {
-      if (_max > 110) {
-        Navigator.of(context).maybePop();
-      } else if (_dy != 0) {
-        setState(() => _dy = 0);
-      }
-      _max = 0;
-    }
-    return false;
-  }
-
-  @override
-  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
-        onNotification: _note,
-        child: Transform.translate(offset: Offset(0, _dy * 0.9), child: widget.child),
-      );
 }
 
 /// l'image du film, floutée et assombrie, fixe derrière le contenu qui défile (le même fond que la fiche Apple TV) ; flou calculé une seule fois

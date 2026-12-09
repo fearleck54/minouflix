@@ -23,6 +23,7 @@ import android.widget.TextView
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -71,6 +72,43 @@ class ExoActivity : Activity() {
     }
     private var live = false
     private var auto = true      // réglage « Épisode suivant » : enchaîner tout seul
+    private var wantFr = false      // langue audio préférée = français : on choisit la VFF avant la VFQ et les autres versions
+    private var voiceDone = false
+
+    /** classement des pistes audio françaises : VFF (France) devant tout, VFQ (Québec) en dernier */
+    private fun frScore(f: Format): Int {
+        val t = ((f.label ?: "") + " " + (f.language ?: "") + " " + (f.id ?: "")).lowercase()
+        return when {
+            Regex("vfq|vfc|qu[eé]b|canad|fr[-_ ]?ca").containsMatchIn(t) -> -50
+            Regex("vff|vf1|france|fr[-_ ]?fr").containsMatchIn(t) -> 50
+            Regex("vfi|vf2|belg|suisse|swiss|fr[-_ ]?(be|ch)").containsMatchIn(t) -> -10
+            else -> 0
+        }
+    }
+
+    private fun pickFrench(ts: Tracks) {
+        if (voiceDone || !wantFr) return
+        var best: Triple<Tracks.Group, Int, Int>? = null
+        var cur = Int.MIN_VALUE
+        var n = 0
+        var audio = 0
+        for (g in ts.groups) if (g.type == C.TRACK_TYPE_AUDIO) for (i in 0 until g.length) {
+            audio++
+            val f = g.getTrackFormat(i)
+            if (!(f.language ?: "").lowercase().startsWith("fr")) continue
+            n++
+            val sc = frScore(f)
+            if (g.isTrackSelected(i)) cur = sc
+            val b0 = best
+            if (g.isTrackSupported(i) && (b0 == null || sc > b0.third)) best = Triple(g, i, sc)
+        }
+        if (audio == 0) return
+        voiceDone = true
+        val b = best
+        if (n >= 2 && b != null && b.third > cur) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setOverrideForType(TrackSelectionOverride(b.first.mediaTrackGroup, b.second)).build()
+        }
+    }
     private val h = Handler(Looper.getMainLooper())
     private val hide = Runnable { label.visibility = View.GONE }
     /* buffering : réserve plus large, et relance automatique si la lecture reste bloquée ou tombe en erreur */
@@ -97,6 +135,7 @@ class ExoActivity : Activity() {
         val ua = o.optString("ua", "MinouFlix")
         val langs = ArrayList<String>(); o.optJSONArray("alang")?.let { for (i in 0 until it.length()) langs.add(it.getString(i)) }
         if (langs.isEmpty()) { langs.add("fr"); langs.add("fra") }
+        wantFr = langs[0].lowercase().startsWith("fr")
 
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(
@@ -151,6 +190,7 @@ class ExoActivity : Activity() {
         setContentView(root)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) { recover(e.errorCodeName) }
+            override fun onTracksChanged(tracks: Tracks) { pickFrench(tracks) }
             override fun onPlaybackStateChanged(s: Int) {
                 h.removeCallbacks(stuck); h.removeCallbacks(calm)
                 if (s == Player.STATE_BUFFERING) h.postDelayed(stuck, 15000)
@@ -178,7 +218,7 @@ class ExoActivity : Activity() {
     }
 
     private fun play(start: Long = 0) {
-        tries = 0; h.removeCallbacks(again)
+        tries = 0; h.removeCallbacks(again); voiceDone = false
         player.setMediaItem(MediaItem.fromUri(urls[idx]), if (start > 0) start else 0L)
         player.prepare(); player.playWhenReady = true
         titleTv.text = names[idx]; subTv.text = subs[idx]; subTv.visibility = if (subs[idx].isBlank()) View.GONE else View.VISIBLE

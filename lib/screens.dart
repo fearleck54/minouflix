@@ -694,8 +694,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// pages qu'on fait défiler au doigt (téléphone, tablette) ; la télé garde un empilement simple
   Widget _swipePages(List<Widget> pages, List<int> vis) {
     final idx = vis.indexOf(tab).clamp(0, vis.length - 1);
+    if (PerfLog.screen == 'accueil' || PerfLog.screen.startsWith('onglet')) PerfLog.screen = 'onglet $idx';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_pc.hasClients || _slide || (_pc.page ?? idx).round() == idx) return;
+      // 09/12 : un onglet éloigné (ex. Accueil → Sport) ne fait plus défiler tous les onglets du milieu (chacun était dessiné pendant le glissement : saccades) : saut direct
+      if (((_pc.page ?? idx).round() - idx).abs() > 1) {
+        _pc.jumpToPage(idx);
+        return;
+      }
       _slide = true;
       _pc.animateToPage(idx, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic).whenComplete(() => _slide = false);
     });
@@ -1231,10 +1237,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// réglages : fenêtre flottante sur iPhone et iPad (ses sous-pages restent dans la fenêtre), page comme avant sur la télé
+  /// réglages : fenêtre flottante sur iPhone et iPad (ses sous-pages s'ouvrent par-dessus, en plein écran), page comme avant sur la télé
   Route<void> _settingsRoute(Widget Function(bool popup) build) => Device.tv
       ? softRoute((_) => build(false))
-      : SheetRoute<void>(builder: (_) => PopupCard(child: Navigator(onGenerateRoute: (_) => softRoute<void>((_) => build(true)))));
+      : SheetRoute<void>(builder: (_) => PopupCard(child: build(true)));
 
   void _settings() => Navigator.push(
         context,
@@ -3771,6 +3777,42 @@ void _exoSave(Prog p, int pos, int dur, {bool last = true}) {
   }
 }
 
+/// nom lisible d'une langue (codes à 2 ou 3 lettres)
+String langName(String? l) {
+  final c = (l ?? '').toLowerCase();
+  const m = {
+    'fre': 'Français', 'fra': 'Français', 'fr': 'Français', 'eng': 'Anglais', 'en': 'Anglais', 'spa': 'Espagnol', 'es': 'Espagnol', 'ger': 'Allemand', 'deu': 'Allemand', 'de': 'Allemand',
+    'ita': 'Italien', 'it': 'Italien', 'por': 'Portugais', 'pt': 'Portugais', 'jpn': 'Japonais', 'ja': 'Japonais', 'kor': 'Coréen', 'ko': 'Coréen', 'chi': 'Chinois', 'zho': 'Chinois',
+    'zh': 'Chinois', 'ara': 'Arabe', 'ar': 'Arabe', 'rus': 'Russe', 'ru': 'Russe', 'dut': 'Néerlandais', 'nld': 'Néerlandais', 'nl': 'Néerlandais', 'tur': 'Turc', 'tr': 'Turc',
+    'pol': 'Polonais', 'pl': 'Polonais', 'swe': 'Suédois', 'dan': 'Danois', 'nor': 'Norvégien', 'fin': 'Finnois', 'hin': 'Hindi', 'heb': 'Hébreu', 'und': 'Langue inconnue',
+  };
+  return m[c] ?? (c.isEmpty ? '' : c.toUpperCase());
+}
+
+/// « Français · France (VFF) », « Anglais », « Français · Québec (VFQ) »… : le nom de la piste, lisible
+String trackName(String? lang, String? title, int i) {
+  final base = langName(lang);
+  final t = (title ?? '').trim();
+  final lt = t.toLowerCase();
+  final sc = vfScore(title, lang);
+  final fr = base == 'Français';
+  final variant = !fr ? '' : (sc <= -50 ? 'Québec (VFQ)' : (sc >= 50 ? 'France (VFF)' : ''));
+  // le titre d'origine (« FRE · French (Forced) », « Commentaire »…) n'est gardé que s'il apporte quelque chose
+  final raw = RegExp(r'^[a-z]{2,3}\s*[·\-:]\s*(french|english|spanish|german|italian|français|anglais)?\s*$', caseSensitive: false).hasMatch(t) || lt == 'french' || lt == 'english' || lt.isEmpty ? '' : t;
+  final extra = raw.isNotEmpty && !raw.toLowerCase().contains(base.toLowerCase()) && !variant.toLowerCase().contains(raw.toLowerCase()) ? raw : (lt.contains('forced') || lt.contains('forcé') ? 'forcés' : '');
+  final parts = [if (base.isNotEmpty) base, if (variant.isNotEmpty) variant, if (extra.isNotEmpty) extra];
+  return parts.isEmpty ? 'Piste ${i + 1}' : parts.join(' · ');
+}
+
+/// classement des pistes audio françaises : VFF (France) devant tout, puis les pistes françaises sans mention, puis VFI / autres, VFQ (Québec) en dernier
+int vfScore(String? title, String? lang) {
+  final t = '${title ?? ''} ${lang ?? ''}'.toLowerCase();
+  if (RegExp(r'vfq|vfc|qu[eé]b|canad|fr[-_ ]?ca|\bcan\b').hasMatch(t)) return -50;
+  if (RegExp(r'vff|vf1|france|fr[-_ ]?fr|\bfrench \(fr|français \(fr|francais \(fr').hasMatch(t)) return 50;
+  if (RegExp(r'vfi|vf2|belg|suisse|swiss|fr[-_ ]?(be|ch)').hasMatch(t)) return -10;
+  return 0;
+}
+
 class PlayerScreen extends StatefulWidget {
   final String url, title;
   final Prog? prog;
@@ -4392,7 +4434,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // (journal : « Failed to initialize a decoder for codec 'truehd' »). On prend alors la meilleure piste lisible (même langue, sinon la première).
     final bad = a.where((x) => !_decodable(x)).toList(), ok = a.where(_decodable).toList();
     AudioTrack? pick;
-    if (pa.isNotEmpty) pick = (ok.isNotEmpty ? ok : a).where((x) => L.trackIs(x.language, pa)).firstOrNull;
+    if (pa.isNotEmpty) {
+      // 09/12 (Romain) : plusieurs voix françaises : la vraie voix française (VFF, doubleurs français) passe avant le québécois (VFQ) et les autres versions
+      final cand = (ok.isNotEmpty ? ok : a).where((x) => L.trackIs(x.language, pa)).toList();
+      cand.sort((x, y) => vfScore(y.title, y.language).compareTo(vfScore(x.title, x.language)));
+      pick = cand.firstOrNull;
+    }
     if (pick == null && bad.isNotEmpty && ok.isNotEmpty) {
       pick = ok.where((x) => x.language == bad.first.language).firstOrNull ?? ok.first;
     }
@@ -4596,68 +4643,103 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   String get _syncTxt => '${_aDelay > 0 ? '+' : ''}${(_aDelay * 1000).round()} ms';
 
-  String _lab(String? lang, String? title, int i) {
-    final l = [if (lang != null && lang.isNotEmpty) lang.toUpperCase(), if (title != null && title.isNotEmpty) title].join(' · ');
-    return l.isEmpty ? 'Piste ${i + 1}' : l;
-  }
+  String _lab(String? lang, String? title, int i) => trackName(lang, title, i);
 
   List<AudioTrack> get _aTracks => player.state.tracks.audio.where((x) => x.id != 'auto' && x.id != 'no').toList();
   List<SubtitleTrack> get _sTracks => player.state.tracks.subtitle.where((x) => x.id != 'auto' && x.id != 'no').toList();
+
+  /// 09/12 : menus du lecteur refaits : en-tête clair (titre, flèche de retour vers « Son », croix pour fermer), lignes en cartes avec icône, valeur actuelle visible, coche sur le choix en cours
+  Widget _sheetRow({required IconData icon, required Color color, required String title, String? sub, String? value, bool checked = false, bool autofocus = false, required VoidCallback onTap}) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: FocusCard(
+          radius: 16,
+          autofocus: autofocus,
+          focusScale: 1.0,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: checked ? const Color(0x24FFFFFF) : const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [
+              Container(width: 38, height: 38, decoration: BoxDecoration(color: color.withOpacity(0.2), borderRadius: BorderRadius.circular(11)), child: Icon(icon, size: 21, color: color)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(16, w: 650)),
+                  if (sub != null && sub.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(12.5, color: kMut, h: 1.3))),
+                ]),
+              ),
+              if (value != null) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: Padding(padding: const EdgeInsets.only(left: 8), child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(14, w: 600, color: kAccent)))),
+              if (checked) const Padding(padding: EdgeInsets.only(left: 10), child: Icon(Icons.check_circle_rounded, color: kAccent, size: 22)) else if (value != null) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.chevron_right_rounded, color: kMut)),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _sheetBody(BuildContext ctx, String title, List<Widget> rows, {VoidCallback? back}) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 14, 18, 16), children: [
+          SheetHead(title: title, onBack: back == null ? null : () {
+            Navigator.pop(ctx);
+            back();
+          }),
+          const SizedBox(height: 14),
+          ...rows,
+        ]),
+      );
 
   /// menu Son : quatre entrées, chacune ouvre son sous-menu
   void _tracks() {
     final a = _aTracks, s = _sTracks;
     final ca = player.state.track.audio, cs = player.state.track.subtitle;
-    final audioNow = a.isEmpty ? 'Une seule piste' : _lab(ca.language, ca.title, a.indexWhere((x) => x.id == ca.id).clamp(0, 99));
-    final subNow = cs.id == 'no' ? 'Aucun' : (s.isEmpty ? 'Aucun' : _lab(cs.language, cs.title, s.indexWhere((x) => x.id == cs.id).clamp(0, 99)));
-    Widget row(IconData ic, String title, String value, VoidCallback go) => ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(ic),
-          title: Text(title, style: T(16, w: 650)),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(14, color: kMut))),
-            const Icon(Icons.chevron_right_rounded, color: kMut),
-          ]),
-          onTap: () {
-            Navigator.pop(context);
-            go();
-          },
-        );
+    final audioNow = a.isEmpty ? 'Une seule piste' : trackName(ca.language, ca.title, a.indexWhere((x) => x.id == ca.id).clamp(0, 99));
+    final subNow = cs.id == 'no' ? 'Aucun' : (s.isEmpty ? 'Aucun' : trackName(cs.language, cs.title, s.indexWhere((x) => x.id == cs.id).clamp(0, 99)));
     appSheet<void>(
       context: context,
-      builder: (_) => SafeArea(
-        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
-          Text('Son', style: T(18, w: 750)),
-          const SizedBox(height: 6),
-          row(CupertinoIcons.speaker_2_fill, 'Audio', audioNow, _audioMenu),
-          row(CupertinoIcons.captions_bubble_fill, 'Sous-titres', subNow, _subMenu),
-          row(CupertinoIcons.timer, 'Synchro audio', _syncTxt, _syncOpen),
-          row(CupertinoIcons.slider_horizontal_3, 'Mode son', _modeName(_mode), _modeMenu),
-        ]),
-      ));
+      builder: (ctx) => _sheetBody(ctx, 'Son et sous-titres', [
+        _sheetRow(icon: CupertinoIcons.speaker_2_fill, color: const Color(0xFFFF9F0A), title: 'Langue audio', value: audioNow, autofocus: true, onTap: () {
+          Navigator.pop(ctx);
+          _audioMenu();
+        }),
+        _sheetRow(icon: CupertinoIcons.captions_bubble_fill, color: const Color(0xFF5E5CE6), title: 'Sous-titres', value: subNow, onTap: () {
+          Navigator.pop(ctx);
+          _subMenu();
+        }),
+        _sheetRow(icon: CupertinoIcons.timer, color: const Color(0xFF30D158), title: 'Synchro du son', sub: 'Décaler le son si la voix n\'est pas calée sur l\'image', value: _syncTxt, onTap: () {
+          Navigator.pop(ctx);
+          _syncOpen();
+        }),
+        _sheetRow(icon: CupertinoIcons.slider_horizontal_3, color: const Color(0xFF0A84FF), title: 'Mode son', value: _modeName(_mode), onTap: () {
+          Navigator.pop(ctx);
+          _modeMenu();
+        }),
+      ]),
+    );
   }
 
   void _audioMenu() {
-    final a = _aTracks;
+    final a = _aTracks.toList();
     final ca = player.state.track.audio;
+    // la VFF (voix française de France) en tête, la VFQ en dernier
+    a.sort((x, y) => vfScore(y.title, y.language).compareTo(vfScore(x.title, x.language)));
     appSheet<void>(
       context: context,
-      builder: (_) => SafeArea(
-        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
-          Text('Audio', style: T(18, w: 750)),
-          if (a.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('Une seule piste', style: T(14, color: kMut))),
-          for (var i = 0; i < a.length; i++)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(_lab(a[i].language, a[i].title, i) + (a[i].id == ca.id ? '  ✓' : ''), style: T(15.5, w: 600)),
-              onTap: () {
-                player.setAudioTrack(a[i]);
-                Store.setStr('pref_aud', (a[i].language ?? '').toLowerCase());
-                Navigator.pop(context);
-              },
-            ),
-        ]),
-      ));
+      builder: (ctx) => _sheetBody(ctx, 'Langue audio', [
+        if (a.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('Ce film n\'a qu\'une seule piste audio.', style: T(14, color: kMut))),
+        for (var i = 0; i < a.length; i++)
+          _sheetRow(
+            icon: CupertinoIcons.speaker_2_fill,
+            color: const Color(0xFFFF9F0A),
+            title: trackName(a[i].language, a[i].title, i),
+            sub: [if (vfScore(a[i].title, a[i].language) >= 50) 'Voix française de France', if ((a[i].codec ?? '').isNotEmpty) a[i].codec!.toUpperCase()].join(' · '),
+            checked: a[i].id == ca.id,
+            autofocus: a[i].id == ca.id || (i == 0 && !a.any((x) => x.id == ca.id)),
+            onTap: () {
+              player.setAudioTrack(a[i]);
+              Store.setStr('pref_aud', (a[i].language ?? '').toLowerCase());
+              Navigator.pop(ctx);
+            },
+          ),
+      ], back: _tracks),
+    );
   }
 
   void _subMenu() {
@@ -4665,66 +4747,49 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final cs = player.state.track.subtitle;
     appSheet<void>(
       context: context,
-      builder: (_) => SafeArea(
-        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
-          Text('Sous-titres', style: T(18, w: 750)),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Aucun${cs.id == 'no' ? '  ✓' : ''}', style: T(15.5, w: 600)),
+      builder: (ctx) => _sheetBody(ctx, 'Sous-titres', [
+        _sheetRow(icon: CupertinoIcons.eye_slash_fill, color: const Color(0xFF8E8E93), title: 'Aucun', checked: cs.id == 'no', autofocus: cs.id == 'no', onTap: () {
+          player.setSubtitleTrack(SubtitleTrack.no());
+          Store.setStr('pref_sub', 'no');
+          Navigator.pop(ctx);
+        }),
+        for (var i = 0; i < s.length; i++)
+          _sheetRow(
+            icon: CupertinoIcons.captions_bubble_fill,
+            color: const Color(0xFF5E5CE6),
+            title: trackName(s[i].language, s[i].title, i),
+            checked: s[i].id == cs.id,
+            autofocus: s[i].id == cs.id,
             onTap: () {
-              player.setSubtitleTrack(SubtitleTrack.no());
-              Store.setStr('pref_sub', 'no');
-              Navigator.pop(context);
+              player.setSubtitleTrack(s[i]);
+              Store.setStr('pref_sub', (s[i].language ?? '').toLowerCase());
+              Navigator.pop(ctx);
             },
           ),
-          for (var i = 0; i < s.length; i++)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(_lab(s[i].language, s[i].title, i) + (s[i].id == cs.id ? '  ✓' : ''), style: T(15.5, w: 600)),
-              onTap: () {
-                player.setSubtitleTrack(s[i]);
-                Store.setStr('pref_sub', (s[i].language ?? '').toLowerCase());
-                Navigator.pop(context);
-              },
-            ),
-          if (Subs.available && widget.zap.isEmpty)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(CupertinoIcons.search, color: kAccent),
-              title: Text('Chercher des sous-titres en ligne', style: T(15.5, w: 600, color: kAccent)),
-              onTap: () {
-                Navigator.pop(context);
-                _onlineSubs();
-              },
-            ),
-        ]),
-      ));
+        if (Subs.available && widget.zap.isEmpty)
+          _sheetRow(icon: CupertinoIcons.search, color: kAccent, title: 'Chercher des sous-titres en ligne', onTap: () {
+            Navigator.pop(ctx);
+            _onlineSubs();
+          }),
+      ], back: _tracks),
+    );
   }
 
   void _modeMenu() {
     appSheet<void>(
       context: context,
-      builder: (_) => SafeArea(
-        child: StatefulBuilder(
-          builder: (_, set) => ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
-            Text('Mode son', style: T(18, w: 750)),
-            const SizedBox(height: 4),
-            for (final (id, name, sub) in const [
-              ('off', 'Standard', 'Son d\'origine, sans aucun traitement.'),
-              ('cinema', 'Mode Cinéma', 'Graves et aigus plus présents. Pour un film à volume normal.'),
-              ('night', 'Mode nuit', 'Graves et explosions nettement atténués. Pour regarder à bas volume sans déranger.'),
-              ('voice', 'Dialogues renforcés', 'Voix plus nettes (grave coupé, présence de la voix poussée). Quand les dialogues sont difficiles à comprendre.'),
-            ])
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(name, style: T(15.5, w: 650)),
-                subtitle: Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, style: T(12.5, color: kMut, h: 1.35))),
-                trailing: _mode == id ? const Icon(Icons.check_rounded, color: kAccent) : null,
-                onTap: () => _setMode(id, set),
-              ),
-          ]),
-        ),
-      ));
+      builder: (ctx) => StatefulBuilder(
+        builder: (_, set) => _sheetBody(ctx, 'Mode son', [
+          for (final (id, name, sub, ic) in const [
+            ('off', 'Standard', 'Son d\'origine, sans aucun traitement.', CupertinoIcons.speaker_2),
+            ('cinema', 'Mode Cinéma', 'Graves et aigus plus présents. Pour un film à volume normal.', CupertinoIcons.film),
+            ('night', 'Mode nuit', 'Graves et explosions nettement atténués. Pour regarder à bas volume sans déranger.', CupertinoIcons.moon_fill),
+            ('voice', 'Dialogues renforcés', 'Voix plus nettes. Quand les dialogues sont difficiles à comprendre.', CupertinoIcons.mic_fill),
+          ])
+            _sheetRow(icon: ic, color: const Color(0xFF0A84FF), title: name, sub: sub, checked: _mode == id, autofocus: _mode == id, onTap: () => _setMode(id, set)),
+        ], back: _tracks),
+      ),
+    );
   }
 
   @override
