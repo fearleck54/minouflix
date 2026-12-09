@@ -19,16 +19,26 @@ class ExoState {
 }
 
 class ExoStream {
-  final position = StreamController<Duration>.broadcast();
-  final duration = StreamController<Duration>.broadcast();
-  final buffer = StreamController<Duration>.broadcast();
-  final playing = StreamController<bool>.broadcast();
-  final buffering = StreamController<bool>.broadcast();
-  final completed = StreamController<bool>.broadcast();
-  final error = StreamController<String>.broadcast();
-  final tracks = StreamController<Tracks>.broadcast();
-  final log = StreamController<PlayerLog>.broadcast();
-  final videoParams = StreamController<VideoParams>.broadcast();
+  final positionC = StreamController<Duration>.broadcast();
+  Stream<Duration> get position => positionC.stream;
+  final durationC = StreamController<Duration>.broadcast();
+  Stream<Duration> get duration => durationC.stream;
+  final bufferC = StreamController<Duration>.broadcast();
+  Stream<Duration> get buffer => bufferC.stream;
+  final playingC = StreamController<bool>.broadcast();
+  Stream<bool> get playing => playingC.stream;
+  final bufferingC = StreamController<bool>.broadcast();
+  Stream<bool> get buffering => bufferingC.stream;
+  final completedC = StreamController<bool>.broadcast();
+  Stream<bool> get completed => completedC.stream;
+  final errorC = StreamController<String>.broadcast();
+  Stream<String> get error => errorC.stream;
+  final tracksC = StreamController<Tracks>.broadcast();
+  Stream<Tracks> get tracks => tracksC.stream;
+  final logC = StreamController<PlayerLog>.broadcast();
+  Stream<PlayerLog> get log => logC.stream;
+  final videoParamsC = StreamController<VideoParams>.broadcast();
+  Stream<VideoParams> get videoParams => videoParamsC.stream;
 }
 
 /// remplace `player.platform` (propriétés mpv) : les réglages sans équivalent sont ignorés, les lectures répondent par des valeurs neutres
@@ -112,7 +122,7 @@ class ExoEngine {
   Future<void> playOrPause() => state.playing ? pause() : play();
   Future<void> seek(Duration d) {
     state.position = d;
-    stream.position.add(d);
+    stream.positionC.add(d);
     return _ch.invokeMethod('seek', {'ms': d.inMilliseconds});
   }
 
@@ -146,7 +156,7 @@ class ExoEngine {
     try {
       await _ch.invokeMethod('dispose');
     } catch (_) {}
-    for (final c in [stream.position, stream.duration, stream.buffer, stream.playing, stream.buffering, stream.completed, stream.error, stream.tracks, stream.log, stream.videoParams]) {
+    for (final c in [stream.positionC, stream.durationC, stream.bufferC, stream.playingC, stream.bufferingC, stream.completedC, stream.errorC, stream.tracksC, stream.logC, stream.videoParamsC]) {
       c.close();
     }
   }
@@ -162,34 +172,34 @@ class ExoEngine {
         final play = m['play'] == true, wait = m['wait'] == true;
         if (pos != state.position) {
           state.position = pos;
-          stream.position.add(pos);
+          stream.positionC.add(pos);
         }
         if (dur != state.duration) {
           state.duration = dur;
-          stream.duration.add(dur);
+          stream.durationC.add(dur);
         }
         if (buf != state.buffer) {
           state.buffer = buf;
-          stream.buffer.add(buf);
+          stream.bufferC.add(buf);
         }
         if (play != state.playing) {
           state.playing = play;
-          stream.playing.add(play);
+          stream.playingC.add(play);
         }
         if (wait != state.buffering) {
           state.buffering = wait;
-          stream.buffering.add(wait);
+          stream.bufferingC.add(wait);
         }
       case 'done':
-        stream.completed.add(true);
+        stream.completedC.add(true);
       case 'err':
-        stream.error.add('${m['msg']}');
+        stream.errorC.add('${m['msg']}');
       case 'size':
         final w = (m['w'] as num).toInt(), h = (m['h'] as num).toInt();
         state.width = w;
         state.height = h;
         _fps = (m['fps'] as num?)?.toDouble() ?? _fps;
-        stream.videoParams.add(VideoParams(w: w, h: h));
+        stream.videoParamsC.add(VideoParams(w: w, h: h));
       case 'sub':
         subtitle.value = '${m['text']}';
       case 'tracks':
@@ -208,7 +218,7 @@ class ExoEngine {
         final sSel = s.where((x) => x.id == m['sSel']).firstOrNull ?? SubtitleTrack.no();
         state.tracks = Tracks(video: const [VideoTrack('auto', null, null), VideoTrack('no', null, null)], audio: a, subtitle: s);
         state.track = Track(audio: aSel, subtitle: sSel);
-        stream.tracks.add(state.tracks);
+        stream.tracksC.add(state.tracks);
     }
   }
 }
