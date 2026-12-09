@@ -51,11 +51,64 @@ class ExoActivity : Activity() {
     private lateinit var trackBtn: TextView
     private val subs = ArrayList<String>()
     private var flashUntil = 0L
+    private lateinit var ctl: LinearLayout
+    private lateinit var bar: DefaultTimeBar
+    private lateinit var posTv: TextView
+    private lateinit var durTv: TextView
+    private lateinit var playBtn: Ico
+    private var ctlUntil = 0L
+    private var scrubbing = false
+    private fun wake() { ctlUntil = System.currentTimeMillis() + 4500 }
+    private fun fmt(ms: Long): String { val s = maxOf(ms, 0L) / 1000; return if (s >= 3600) String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) else String.format(Locale.US, "%d:%02d", s / 60, s % 60) }
+    private fun toggle() { if (player.playWhenReady) player.pause() else player.play() }
+    private fun jump(d: Long) { val du = player.duration; player.seekTo((player.currentPosition + d).coerceIn(0L, if (du > 0) du else Long.MAX_VALUE)) }
     private val topSync = object : Runnable {
         override fun run() {
-            val on = (!live && view.isControllerFullyVisible) || System.currentTimeMillis() < flashUntil
-            topBar.visibility = if (on) View.VISIBLE else View.GONE
+            val now = System.currentTimeMillis()
+            val on = !live && (now < ctlUntil || !player.playWhenReady)
+            ctl.visibility = if (on) View.VISIBLE else View.GONE
+            topBar.visibility = if (on || now < flashUntil) View.VISIBLE else View.GONE
+            if (on) {
+                playBtn.playing = player.playWhenReady; playBtn.invalidate()
+                val d = player.duration
+                if (!scrubbing) {
+                    bar.setDuration(if (d > 0) d else C.TIME_UNSET); bar.setPosition(player.currentPosition); bar.setBufferedPosition(player.bufferedPosition)
+                    posTv.text = fmt(player.currentPosition); durTv.text = if (d > 0) "-" + fmt(d - player.currentPosition) else ""
+                }
+            }
             h.postDelayed(this, 250)
+        }
+    }
+    /** bouton rond de la télécommande : lecture/pause, ±10 s, ±30 s (dessinés, pas de police d'icônes) */
+    private inner class Ico(val kind: Int, val big: Boolean) : View(this@ExoActivity) {
+        var playing = true
+        private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        init { isFocusable = true; isClickable = true }
+        override fun onMeasure(w: Int, hh: Int) { val s = px(if (big) 76 else 56); setMeasuredDimension(s, s) }
+        override fun onFocusChanged(g: Boolean, d: Int, r: android.graphics.Rect?) {
+            super.onFocusChanged(g, d, r)
+            animate().scaleX(if (g) 1.1f else 1f).scaleY(if (g) 1.1f else 1f).setDuration(120).start(); invalidate()
+        }
+        override fun onDraw(c: android.graphics.Canvas) {
+            val u = width / 100f; val f = isFocused
+            pt.style = android.graphics.Paint.Style.FILL
+            pt.color = if (f) Color.parseColor("#F2F2F7") else Color.parseColor(if (big) "#33FFFFFF" else "#1FFFFFFF")
+            c.drawCircle(50 * u, 50 * u, 48 * u, pt)
+            val ink = if (f) Color.parseColor("#0A0A0C") else Color.parseColor("#F2F2F7")
+            pt.color = ink
+            when (kind) {
+                0 -> if (playing) { c.drawRoundRect(34 * u, 30 * u, 45 * u, 70 * u, 3 * u, 3 * u, pt); c.drawRoundRect(55 * u, 30 * u, 66 * u, 70 * u, 3 * u, 3 * u, pt) }
+                     else { val pa = android.graphics.Path(); pa.moveTo(38 * u, 28 * u); pa.lineTo(38 * u, 72 * u); pa.lineTo(74 * u, 50 * u); pa.close(); c.drawPath(pa, pt) }
+                else -> {
+                    val back = kind < 0; val n = if (kotlin.math.abs(kind) >= 30) 30 else 10
+                    pt.style = android.graphics.Paint.Style.STROKE; pt.strokeWidth = 5 * u; pt.strokeCap = android.graphics.Paint.Cap.ROUND; pt.strokeJoin = android.graphics.Paint.Join.ROUND
+                    val s = if (back) -1 else 1; val pa = android.graphics.Path()
+                    pa.moveTo(50 * u - s * 6 * u, 24 * u); pa.lineTo(50 * u + s * 6 * u, 33 * u); pa.lineTo(50 * u - s * 6 * u, 42 * u)
+                    c.drawPath(pa, pt)
+                    pt.style = android.graphics.Paint.Style.FILL; pt.textAlign = android.graphics.Paint.Align.CENTER; pt.textSize = 26 * u; pt.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    c.drawText("$n", 50 * u, 72 * u, pt)
+                }
+            }
         }
     }
     private val log = LinkedHashMap<Int, LongArray>()   // épisodes lus pendant cette séance : index -> (position, durée) en ms, rendus à l'interface pour la reprise
@@ -145,47 +198,73 @@ class ExoActivity : Activity() {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setPreferredAudioLanguages(*langs.toTypedArray()).build()
         view = PlayerView(this).apply {
             player = this@ExoActivity.player
-            useController = !live
-            controllerShowTimeoutMs = 4000
+            useController = false
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
             setBackgroundColor(Color.BLACK)
-            setShowRewindButton(false); setShowFastForwardButton(false); setShowNextButton(false); setShowPreviousButton(false)
         }
-        for (id in intArrayOf(androidx.media3.ui.R.id.exo_settings, androidx.media3.ui.R.id.exo_subtitle)) view.findViewById<View>(id)?.visibility = View.GONE
-        view.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
-            setPlayedColor(Color.WHITE); setScrubberColor(Color.WHITE); setBufferedColor(Color.parseColor("#66FFFFFF")); setUnplayedColor(Color.parseColor("#2EFFFFFF"))
-        }
+        fun card(c: Int) = GradientDrawable().apply { cornerRadius = px(16).toFloat(); setColor(c); setStroke(1, Color.parseColor("#1FFFFFFF")) }
         label = TextView(this).apply {
-            setTextColor(Color.WHITE); textSize = 22f; setPadding(36, 18, 36, 18)
-            setBackgroundColor(Color.parseColor("#AA000000"))
+            setTextColor(Color.parseColor("#F2F2F7")); textSize = 20f; setPadding(px(20), px(12), px(20), px(12)); background = card(Color.parseColor("#E6141418"))
         }
         nextLabel = TextView(this).apply {
-            setTextColor(Color.WHITE); textSize = 20f; setPadding(40, 22, 40, 22); visibility = View.GONE
-            setBackgroundColor(Color.parseColor("#D9101420"))
+            setTextColor(Color.parseColor("#F2F2F7")); textSize = 19f; setPadding(px(24), px(16), px(24), px(16)); visibility = View.GONE
+            background = card(Color.parseColor("#F0141418"))
         }
-        titleTv = TextView(this).apply { setTextColor(Color.WHITE); textSize = 24f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); maxLines = 1 }
-        subTv = TextView(this).apply { setTextColor(Color.parseColor("#B8C0CF")); textSize = 16f; maxLines = 1 }
+        titleTv = TextView(this).apply { setTextColor(Color.parseColor("#F2F2F7")); textSize = 26f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        subTv = TextView(this).apply { setTextColor(Color.parseColor("#A1A1AA")); textSize = 16f; maxLines = 1 }
         trackBtn = TextView(this).apply {
-            text = "Audio · Sous-titres"; setTextColor(Color.WHITE); textSize = 16f; setPadding(px(20), px(11), px(20), px(11))
+            text = "Audio et sous-titres"; textSize = 16f; setPadding(px(22), px(12), px(22), px(12)); setTextColor(Color.parseColor("#F2F2F7"))
             isFocusable = true; isClickable = true
-            background = pill(Color.parseColor("#33FFFFFF"))
-            setOnFocusChangeListener { _, f -> background = pill(if (f) Color.WHITE else Color.parseColor("#33FFFFFF")); setTextColor(if (f) Color.parseColor("#06080D") else Color.WHITE) }
+            fun st(f: Boolean) { background = GradientDrawable().apply { cornerRadius = px(40).toFloat(); setColor(if (f) Color.parseColor("#F2F2F7") else Color.parseColor("#80141418")); setStroke(1, Color.parseColor("#33FFFFFF")) }; setTextColor(if (f) Color.parseColor("#0A0A0C") else Color.parseColor("#F2F2F7")) }
+            st(false)
+            setOnFocusChangeListener { _, f -> st(f) }
             setOnClickListener { openTracks() }
             visibility = if (live) View.GONE else View.VISIBLE
         }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(titleTv); addView(subTv) }
         topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(44), px(28), px(44), px(46))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#B3000000"), Color.TRANSPARENT))
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(56), px(30), px(56), px(60))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#CC000000"), Color.TRANSPARENT))
             addView(col, LinearLayout.LayoutParams(0, -2, 1f)); addView(trackBtn)
+            visibility = View.GONE
+        }
+        playBtn = Ico(0, true).apply { setOnClickListener { toggle(); wake() } }
+        val b30 = Ico(-30, false).apply { setOnClickListener { jump(-30000); wake() } }
+        val b10 = Ico(-10, false).apply { setOnClickListener { jump(-10000); wake() } }
+        val f10 = Ico(10, false).apply { setOnClickListener { jump(10000); wake() } }
+        val f30 = Ico(30, false).apply { setOnClickListener { jump(30000); wake() } }
+        val transport = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            for (v in listOf(b30, b10, playBtn, f10, f30)) addView(v, LinearLayout.LayoutParams(-2, -2).apply { setMargins(px(12), 0, px(12), 0) })
+        }
+        bar = DefaultTimeBar(this).apply {
+            setPlayedColor(Color.parseColor("#F2F2F7")); setScrubberColor(Color.parseColor("#F2F2F7")); setBufferedColor(Color.parseColor("#55FFFFFF")); setUnplayedColor(Color.parseColor("#2EFFFFFF"))
+            setKeyTimeIncrement(10000)
+            addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
+                override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) { scrubbing = true }
+                override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) { posTv.text = fmt(position) }
+                override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) { scrubbing = false; if (!canceled) player.seekTo(position) }
+            })
+        }
+        posTv = TextView(this).apply { setTextColor(Color.parseColor("#D4D4DC")); textSize = 16f; gravity = Gravity.END; minWidth = px(78) }
+        durTv = TextView(this).apply { setTextColor(Color.parseColor("#A1A1AA")); textSize = 16f; minWidth = px(78) }
+        val timeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(posTv); addView(bar, LinearLayout.LayoutParams(0, px(40), 1f).apply { setMargins(px(14), 0, px(14), 0) }); addView(durTv)
+        }
+        ctl = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(px(56), px(70), px(56), px(30))
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(Color.parseColor("#E6000000"), Color.TRANSPARENT))
+            addView(transport, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(10) }); addView(timeRow, LinearLayout.LayoutParams(-1, -2))
             visibility = View.GONE
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(view, FrameLayout.LayoutParams(-1, -1))
             addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
-            addView(label, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(48, 0, 0, 48) })
-            addView(nextLabel, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 48, 120) })
+            addView(ctl, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            addView(label, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { setMargins(0, px(110), 0, 0) })
+            addView(nextLabel, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, px(56), px(190)) })
         }
         setContentView(root)
         player.addListener(object : Player.Listener {
@@ -222,7 +301,7 @@ class ExoActivity : Activity() {
         player.setMediaItem(MediaItem.fromUri(urls[idx]), if (start > 0) start else 0L)
         player.prepare(); player.playWhenReady = true
         titleTv.text = names[idx]; subTv.text = subs[idx]; subTv.visibility = if (subs[idx].isBlank()) View.GONE else View.VISIBLE
-        flashUntil = System.currentTimeMillis() + 3500
+        flashUntil = System.currentTimeMillis() + 3500; wake()
     }
 
     private fun show(t: String) {
@@ -240,6 +319,17 @@ class ExoActivity : Activity() {
             }
             if (!live && nextLabel.visibility == View.VISIBLE && (e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == KeyEvent.KEYCODE_ENTER)) { advance(); return true }
             if (live && (e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == KeyEvent.KEYCODE_ENTER)) { flashUntil = System.currentTimeMillis() + 3500; return true }
+            if (!live) {
+                val shown = ctl.visibility == View.VISIBLE
+                when (e.keyCode) {
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { toggle(); wake(); return true }
+                    KeyEvent.KEYCODE_MEDIA_PLAY -> { player.play(); wake(); return true }
+                    KeyEvent.KEYCODE_MEDIA_PAUSE -> { player.pause(); wake(); return true }
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (!shown) { jump(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -10000 else 10000); wake(); return true }
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!shown) { wake(); ctl.visibility = View.VISIBLE; playBtn.requestFocus(); return true }
+                }
+                if (shown) wake()
+            }
             if (!live && (e.keyCode == KeyEvent.KEYCODE_MENU || e.keyCode == KeyEvent.KEYCODE_CAPTIONS)) { openTracks(); return true }
             if (!live) when (e.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { player.seekTo(player.currentPosition + 30000); return true }
@@ -271,17 +361,24 @@ class ExoActivity : Activity() {
         val dlg = Dialog(this)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(px(26), px(20), px(26), px(26))
-            background = GradientDrawable().apply { cornerRadius = px(26).toFloat(); setColor(Color.parseColor("#F2101420")) }
+            orientation = LinearLayout.VERTICAL; setPadding(px(28), px(24), px(28), px(26))
+            background = GradientDrawable().apply { cornerRadius = px(26).toFloat(); setColor(Color.parseColor("#F5141418")); setStroke(1, Color.parseColor("#1FFFFFFF")) }
         }
+        box.addView(TextView(this).apply { text = "Audio et sous-titres"; setTextColor(Color.parseColor("#F2F2F7")); textSize = 22f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(px(8), 0, 0, px(6)) })
         var first: View? = null
-        fun head(t: String) { box.addView(TextView(this).apply { text = t.uppercase(); setTextColor(Color.parseColor("#8E98AB")); textSize = 13f; letterSpacing = 0.08f; setPadding(px(8), px(16), 0, px(8)) }) }
-        fun note(t: String) { box.addView(TextView(this).apply { text = t; setTextColor(Color.parseColor("#8E98AB")); textSize = 15f; setPadding(px(8), px(4), 0, px(8)) }) }
+        fun head(t: String) { box.addView(TextView(this).apply { text = t.uppercase(); setTextColor(Color.parseColor("#71717A")); textSize = 13f; letterSpacing = 0.1f; setPadding(px(8), px(18), 0, px(8)) }) }
+        fun note(t: String) { box.addView(TextView(this).apply { text = t; setTextColor(Color.parseColor("#A1A1AA")); textSize = 15f; setPadding(px(8), px(4), 0, px(8)) }) }
         fun row(t: String, on: Boolean, pick: () -> Unit) {
-            val r = TextView(this).apply {
-                text = (if (on) "✓   " else "      ") + t; textSize = 18f; setTextColor(Color.WHITE); setPadding(px(18), px(13), px(18), px(13))
-                isFocusable = true; isClickable = true; background = pill(if (on) Color.parseColor("#26FFFFFF") else Color.TRANSPARENT)
-                setOnFocusChangeListener { _, f -> background = pill(if (f) Color.WHITE else if (on) Color.parseColor("#26FFFFFF") else Color.TRANSPARENT); setTextColor(if (f) Color.parseColor("#06080D") else Color.WHITE) }
+            val ck = TextView(this).apply { text = if (on) "✓" else ""; textSize = 18f; setTextColor(Color.parseColor("#E5484D")); minWidth = px(30) }
+            val tv = TextView(this).apply { text = t; textSize = 18f; setTextColor(Color.parseColor("#F2F2F7")) }
+            val r = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(13), px(18), px(13))
+                isFocusable = true; isClickable = true; background = pill(if (on) Color.parseColor("#1AFFFFFF") else Color.TRANSPARENT)
+                addView(ck); addView(tv)
+                setOnFocusChangeListener { _, f ->
+                    background = pill(if (f) Color.parseColor("#F2F2F7") else if (on) Color.parseColor("#1AFFFFFF") else Color.TRANSPARENT)
+                    tv.setTextColor(if (f) Color.parseColor("#0A0A0C") else Color.parseColor("#F2F2F7"))
+                }
                 setOnClickListener { pick(); dlg.dismiss() }
             }
             box.addView(r, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, px(3), 0, px(3)) })
