@@ -38,13 +38,13 @@ class _SourcesState extends State<SourcesScreen> {
 
   /// retour à l'accueil, rechargé avec la source active
   void _done() {
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    leaveToHome(context);
     widget.onSwitch();
   }
 
   Future<String?> _ask(String title, String hint, [String init = '']) {
     final c = TextEditingController(text: init);
-    return showDialog<String>(
+    return appDialog<String>(
       context: context,
       builder: (dctx) => AppDialog(
         backgroundColor: kBg2,
@@ -93,7 +93,7 @@ class _SourcesState extends State<SourcesScreen> {
         _load();
       }
     } else if (v == 'del') {
-      final ok = await showDialog<bool>(
+      final ok = await appDialog<bool>(
         context: context,
         builder: (_) => AppDialog(
           backgroundColor: kBg2,

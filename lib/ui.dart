@@ -1586,22 +1586,28 @@ class FixedAurora extends StatelessWidget {
     final route = ModalRoute.of(context);
     final a = route?.animation, b = route?.secondaryAnimation;
     if (Device.tv || route is! CupertinoPageRoute || a == null || b == null) return const Aurora(page: 0, still: true, shared: true);
-    return _FixedToScreen(repaint: Listenable.merge([a, b]), child: const Aurora(page: 0, still: true, shared: true));
+    final nav = Navigator.of(context).context.findRenderObject();
+    return _FixedToScreen(repaint: Listenable.merge([a, b]), nav: nav is RenderBox ? nav : null, child: const Aurora(page: 0, still: true, shared: true));
   }
 }
 
 class _FixedToScreen extends SingleChildRenderObjectWidget {
   final Listenable repaint;
-  const _FixedToScreen({required this.repaint, super.child});
+  final RenderBox? nav;      // le Navigator qui porte la page : plein écran, ou la fenêtre flottante des réglages
+  const _FixedToScreen({required this.repaint, this.nav, super.child});
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderFixedToScreen(repaint);
+  RenderObject createRenderObject(BuildContext context) => _RenderFixedToScreen(repaint)..nav = nav;
   @override
-  void updateRenderObject(BuildContext context, _RenderFixedToScreen renderObject) => renderObject.repaint = repaint;
+  void updateRenderObject(BuildContext context, _RenderFixedToScreen renderObject) {
+    renderObject.repaint = repaint;
+    renderObject.nav = nav;
+  }
 }
 
 class _RenderFixedToScreen extends RenderProxyBox {
   _RenderFixedToScreen(this._repaint);
   Listenable _repaint;
+  RenderBox? nav;
   set repaint(Listenable v) {
     if (identical(v, _repaint)) return;
     if (attached) _repaint.removeListener(markNeedsPaint);
@@ -1630,7 +1636,8 @@ class _RenderFixedToScreen extends RenderProxyBox {
     if (c == null) return;
     Offset g;
     try {
-      g = localToGlobal(Offset.zero);
+      final n = nav;
+      g = localToGlobal(Offset.zero) - (n != null && n.attached ? n.localToGlobal(Offset.zero) : Offset.zero);      // position de la page DANS son Navigator
     } catch (_) {
       g = Offset.zero;
     }
@@ -1897,6 +1904,7 @@ Future<T?> appSheet<T>({required BuildContext context, required WidgetBuilder bu
 
 Future<T?> _appSheet<T>({required BuildContext context, required WidgetBuilder builder, bool isScrollControlled = false}) => showModalBottomSheet<T>(
       context: context,
+      useRootNavigator: false,      // dans la fenêtre des réglages, les feuilles restent dans la fenêtre
       isScrollControlled: isScrollControlled,
       backgroundColor: Colors.transparent,
       barrierColor: const Color(0x99000000),
@@ -2205,6 +2213,17 @@ class _HRailState extends State<HRail> {
 
 
 
+
+/// retour à l'accueil depuis un sous-écran des réglages : ferme les pages, puis la fenêtre flottante des réglages si on est dedans
+void leaveToHome(BuildContext c) {
+  final nav = Navigator.of(c), root = Navigator.of(c, rootNavigator: true);
+  nav.popUntil((r) => r.isFirst);
+  root.popUntil((r) => r.isFirst);
+}
+
+/// boîte de dialogue qui s'ouvre dans le Navigator le plus proche : dans la fenêtre flottante des réglages, elle reste dans la fenêtre (et « Navigator.pop(context) » la ferme bien)
+Future<T?> appDialog<T>({required BuildContext context, required WidgetBuilder builder, bool barrierDismissible = true, Color? barrierColor}) =>
+    showDialog<T>(context: context, builder: builder, barrierDismissible: barrierDismissible, barrierColor: barrierColor, useRootNavigator: false);
 
 /// en-tête des fenêtres de réglage du lecteur : flèche de retour (si sous-menu), titre, croix pour fermer
 class SheetHead extends StatelessWidget {

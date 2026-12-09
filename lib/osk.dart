@@ -50,7 +50,7 @@ class _AppFieldState extends State<AppField> {
   Future<void> _open() async {
     if (!mounted) return;
     final label = widget.decoration.labelText ?? widget.decoration.hintText ?? '';
-    final r = await showDialog<String>(
+    final r = await appDialog<String>(
       context: context,
       builder: (_) => TvKeyboard(initial: widget.controller.text, title: label, obscure: widget.obscureText, numeric: widget.keyboardType == TextInputType.number, max: widget.maxLength),
     );

@@ -240,7 +240,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Future<void> _filter() async {
     final c = TextEditingController(text: filter);
-    final v = await showDialog<String>(
+    final v = await appDialog<String>(
       context: context,
       builder: (ctx) => AppDialog(
         backgroundColor: kBg2,
@@ -742,7 +742,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _checkUpdate() async {
     final b = await newerBuild();
     if (b == null || !mounted) return;
-    final go = await showDialog<bool>(
+    final go = await appDialog<bool>(
       context: context,
       builder: (ctx) => AppDialog(
         backgroundColor: kBg2,
@@ -1236,10 +1236,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// réglages : fenêtre flottante sur iPhone et iPad (ses sous-pages s'ouvrent par-dessus, en plein écran), page comme avant sur la télé
+  /// réglages : fenêtre flottante sur iPhone et iPad (tous les sous-écrans, dialogues et feuilles restent dans la fenêtre), page comme avant sur la télé
   Route<void> _settingsRoute(Widget Function(bool popup) build) => Device.tv
       ? softRoute((_) => build(false))
-      : SheetRoute<void>(builder: (_) => PopupCard(child: build(true)));
+      : SheetRoute<void>(builder: (_) => PopupCard(child: Navigator(onGenerateRoute: (_) => softRoute<void>((_) => build(true)))));
 
   void _settings() => Navigator.push(
         context,
@@ -1566,7 +1566,7 @@ class HomeTab extends StatelessWidget {
       'hero': feat.isNotEmpty ? HeroBanner(items: feat.take(7).toList(), detailFor: detailFor, onPlay: onPlay, onInfo: onInfo) : SizedBox(height: pad.top + 70),
       'continue': Builder(builder: (ctx) => Rail(title: 'Continuer à regarder', height: 150, count: cont.length, moreLabel: '', builder: (_, i) => ContinueCard(focusNode: _contNode(i), p: cont[i], onTap: () => onResume(cont[i]), onRemove: () async {
             // appui long : confirmation avant de retirer (la position de lecture est conservée côté fiche tant qu'on ne relance pas)
-            final ok = await showDialog<bool>(
+            final ok = await appDialog<bool>(
               context: ctx,
               builder: (c) => AppDialog(
                 title: Text('Retirer de « Continuer à regarder » ?', style: T(18, w: 700)),
@@ -2327,10 +2327,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _group(String t) => _SubHead(t);
   /// interrupteur purement visuel : c'est toute la ligne qui bascule (un seul arrêt à la télécommande)
-  Widget _sw(bool v) => ExcludeFocus(child: IgnorePointer(child: Switch(value: v, activeColor: Colors.white, activeTrackColor: const Color(0xFF30D158), onChanged: (_) {})));
+  Widget _sw(bool v) => ExcludeFocus(child: IgnorePointer(child: Switch(value: v, activeColor: Colors.white, activeTrackColor: kAccent, onChanged: (_) {})));
 
   Future<bool> _confirm(String title, String body, String action, {bool danger = false}) async {
-    final v = await showDialog<bool>(
+    final v = await appDialog<bool>(
       context: context,
       builder: (ctx) => AppDialog(
         backgroundColor: kBg2,
@@ -2349,7 +2349,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<String?> _pin(String titre, {bool forgot = false}) {
     final c = TextEditingController();
-    return showDialog<String>(
+    return appDialog<String>(
       context: context,
       builder: (ctx) => AppDialog(
         backgroundColor: kBg2,
@@ -2393,7 +2393,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return false;
     }
     final c = TextEditingController();
-    final pw = await showDialog<String>(
+    final pw = await appDialog<String>(
       context: context,
       builder: (ctx) => AppDialog(
         backgroundColor: kBg2,
@@ -2427,7 +2427,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
     final c = TextEditingController();
-    final v = await showDialog<String>(
+    final v = await appDialog<String>(
       context: context,
       builder: (ctx) => AppDialog(
         backgroundColor: kBg2,
@@ -2630,7 +2630,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     if (e != null) {
       Journal.add('Suppression de compte', e);
-      await showDialog<void>(
+      await appDialog<void>(
         context: context,
         builder: (ctx) => AppDialog(
           backgroundColor: kBg2,
@@ -2838,7 +2838,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // 10/12 : réglages en 6 rubriques, présentés à plat comme les Réglages d'iPadOS : lignes sans cadre, icônes en carrés de couleur, blocs séparés par de l'espace.
     // iPhone : liste groupée, chaque ligne ouvre sa rubrique ; iPad : rubriques à gauche, contenu à droite.
     final closeBtn = RoundButton(size: 44, label: widget.popup ? 'Fermer' : 'Retour', onTap: _leave, child: widget.popup ? const Icon(Icons.close_rounded, size: 22) : const Ic('back', size: 20));
-    const catColors = [Color(0xFF0A84FF), Color(0xFFFF375F), Color(0xFFAF52DE), Color(0xFF30B0C7), Color(0xFF30D158), Color(0xFF8E8E93)];
     const resumes = <String, String>{
       'Compte et profils': 'Profil, mode enfant, sources',
       'Lecture': 'Qualité, langues, tampon',
@@ -2878,7 +2877,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
-    Widget glyph(int i) => Container(width: 32, height: 32, decoration: BoxDecoration(color: catColors[i], borderRadius: BorderRadius.circular(8)), child: Icon(groups[i].$3, size: 19, color: Colors.white));
+    Widget glyph(int i) => Container(width: 32, height: 32, decoration: BoxDecoration(color: const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(8)), child: Icon(groups[i].$3, size: 19, color: Colors.white));
     Widget catRow(int i, {required bool selected, required bool summary, required VoidCallback onTap}) => FocusCard(
           radius: 12,
           focusScale: 1.0,
@@ -2907,7 +2906,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             decoration: BoxDecoration(color: selected ? const Color(0x33FF453A) : Colors.transparent, borderRadius: BorderRadius.circular(12)),
             child: Row(children: [
-              Container(width: 32, height: 32, decoration: BoxDecoration(color: const Color(0xFFFF453A), borderRadius: BorderRadius.circular(8)), child: Icon(groups[nCat].$3, size: 19, color: Colors.white)),
+              Container(width: 32, height: 32, decoration: BoxDecoration(color: const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(8)), child: Icon(groups[nCat].$3, size: 19, color: const Color(0xFFFF6B7A))),
               const SizedBox(width: 13),
               Expanded(child: Text('Déconnexion et suppression', maxLines: 1, overflow: TextOverflow.ellipsis, style: T(16, w: 600, color: const Color(0xFFFF453A)))),
             ]),
@@ -3010,7 +3009,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(children: [
         if (icon != null) ...[
-          Container(width: 30, height: 30, decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(8)), child: Icon(icon, size: 18, color: Colors.white)),
+          Container(width: 30, height: 30, decoration: BoxDecoration(color: const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(8)), child: Icon(icon, size: 18, color: danger ? const Color(0xFFFF6B7A) : Colors.white)),
           const SizedBox(width: 12),
         ],
         Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(tv ? 18 : 16.5, w: 500, color: danger ? const Color(0xFFFF6B7A) : kText))),
@@ -4038,17 +4037,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _bufMenu() async {
     const opts = [5, 10, 20, 30, 45, 60, 90];
     final cur = bufSecs;
+    final near = opts.reduce((a, b) => (a - cur).abs() <= (b - cur).abs() ? a : b);
     final v = await appSheet<int>(
       context: context,
-      builder: (_) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(28, 22, 28, 2), child: Align(alignment: Alignment.centerLeft, child: Text('Tampon de lecture', style: T(22, w: 750)))),
-            Padding(padding: const EdgeInsets.fromLTRB(28, 0, 28, 8), child: Align(alignment: Alignment.centerLeft, child: Text('Plus grand : lecture plus stable si la connexion est irrégulière, mais démarrage plus lent.', style: T(13, color: kMut, h: 1.35)))),
-            for (final o in opts) ListTile(autofocus: o == opts.reduce((a, b) => (a - cur).abs() <= (b - cur).abs() ? a : b), leading: Icon(o == cur ? Icons.check_circle_rounded : Icons.circle_outlined), title: Text('$o s'), onTap: () => Navigator.pop(context, o)),
-            const SizedBox(height: 10),
-          ]),
-        ),
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 14, 18, 16), children: [
+          SheetHead(title: 'Tampon de lecture', onBack: () => Navigator.pop(ctx)),
+          Padding(padding: const EdgeInsets.fromLTRB(2, 8, 2, 12), child: Text('Plus grand : lecture plus stable si la connexion est irrégulière, mais un peu plus de mémoire utilisée.', style: T(13, color: kMut, h: 1.35))),
+          for (final o in opts) _sheetRow(icon: CupertinoIcons.speedometer, color: kAccent, title: '$o secondes', checked: o == cur, autofocus: o == near, onTap: () => Navigator.pop(ctx, o)),
+        ]),
       ));
     if (v == null || !mounted) return;
     await Store.setStr('buf_s', '$v');
@@ -4077,11 +4074,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ];
     final i = await appSheet<int>(
       context: context,
-      builder: (_) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 10),
-          for (var k = 0; k < items.length; k++) ListTile(autofocus: k == 0, leading: Icon(items[k].$1), title: Text(items[k].$2), onTap: () => Navigator.pop(context, k)),
-          const SizedBox(height: 8),
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(18, 14, 18, 16), children: [
+          const SheetHead(title: 'Plus'),
+          const SizedBox(height: 14),
+          for (var k = 0; k < items.length; k++) _sheetRow(icon: items[k].$1, color: kAccent, title: items[k].$2, autofocus: k == 0, onTap: () => Navigator.pop(ctx, k)),
         ]),
       ));
     if (i != null && mounted) items[i].$3();
@@ -4297,7 +4294,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     if (!mounted) return true;
     if (!busy && (x.info['max'] != '1' || (int.tryParse(x.info['active'] ?? '') ?? 0) < 1)) return true;
-    final go = await showDialog<bool>(
+    final go = await appDialog<bool>(
       context: context,
       builder: (ctx) => AppDialog(
         backgroundColor: kBg2,
@@ -4666,7 +4663,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(color: checked ? const Color(0x24FFFFFF) : const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(16)),
             child: Row(children: [
-              Container(width: 38, height: 38, decoration: BoxDecoration(color: color.withOpacity(0.2), borderRadius: BorderRadius.circular(11)), child: Icon(icon, size: 21, color: color)),
+              Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(11)), child: Icon(icon, size: 21, color: Colors.white)),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -4674,7 +4671,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   if (sub != null && sub.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(12.5, color: kMut, h: 1.3))),
                 ]),
               ),
-              if (value != null) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: Padding(padding: const EdgeInsets.only(left: 8), child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(14, w: 600, color: kAccent)))),
+              if (value != null) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: Padding(padding: const EdgeInsets.only(left: 8), child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(14, w: 500, color: const Color(0xFFB8BFCC))))),
               if (checked) const Padding(padding: EdgeInsets.only(left: 10), child: Icon(Icons.check_circle_rounded, color: kAccent, size: 22)) else if (value != null) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.chevron_right_rounded, color: kMut)),
             ]),
           ),

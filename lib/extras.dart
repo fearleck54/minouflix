@@ -233,7 +233,7 @@ class _PlaylistState extends State<PlaylistScreen> {
 
   Future<String?> _ask(String title, String init) {
     final c = TextEditingController(text: init);
-    return showDialog<String>(
+    return appDialog<String>(
       context: context,
       builder: (_) => AppDialog(
         backgroundColor: kBg2,
@@ -268,7 +268,7 @@ class _PlaylistState extends State<PlaylistScreen> {
         if (mounted) setState(() => name = n.trim());
       }
     } else if (r == 'del') {
-      final ok = await showDialog<bool>(
+      final ok = await appDialog<bool>(
         context: context,
         builder: (_) => AppDialog(
           backgroundColor: kBg2,
