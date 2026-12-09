@@ -3871,6 +3871,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   static int get _cacheBytes => (Device.tv ? 96 : (Perf.lite ? 32 : (_phone ? 64 : 128))) * 1024 * 1024;
   /// 09/12 : sur Android TV, films et épisodes sont décodés par ExoPlayer (matériel, cadence et calage gérés par Android) mais s'affichent dans CE lecteur, le même que sur iPhone ; direct, bandes-annonces et autres appareils : mpv comme avant
   late final bool _useExo = Device.tv && ExoEngine.usable && Store.flag('exo_tv', true) && widget.alts.isEmpty && widget.zap.isEmpty && !widget.url.contains('/live/') && widget.audioUrl == null && !widget.debug;
+  /// calage du son enregistré : une valeur par moteur (le −500 ms de départ corrigeait mpv ; ExoPlayer cale déjà le son lui-même)
+  String get _adKey => _useExo ? 'adelay_exo' : 'adelay';
   late final dynamic player = _useExo ? ExoEngine(buf: bufSecs, ua: kIptvUa) : Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
   late final VideoController? controller = _useExo ? null : (Device.tv && Store.flag('vo_embed', true) ? VideoController(player as Player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player as Player));
   Timer? _t;
@@ -4622,7 +4624,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> _setDelay(double v) async {
     _aDelay = double.parse(v.clamp(-5.0, 5.0).toStringAsFixed(2));
-    Store.setStr('adelay', '$_aDelay');      // le calage reste pour tous les films suivants (même appareil)
+    Store.setStr(_adKey, '$_aDelay');      // le calage reste pour tous les films suivants (même appareil)
     try {
       final dynamic n = player.platform;
       await n.setProperty('audio-delay', '$_aDelay');
@@ -4880,7 +4882,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     unawaited(_loadSegs());
     _vp = player.stream.videoParams.listen((_) => _matchFps());
-    _aDelay = double.tryParse(Store.str('adelay')) ?? 0;
+    _aDelay = double.tryParse(Store.str(_adKey)) ?? 0;
     _freezeT = Timer.periodic(const Duration(seconds: 2), (_) async {
       try {
         final st = player.state;

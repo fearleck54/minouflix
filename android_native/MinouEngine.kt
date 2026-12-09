@@ -19,6 +19,12 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.Util
+import java.nio.ByteBuffer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import io.flutter.plugin.common.BinaryMessenger
@@ -28,6 +34,30 @@ import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import io.flutter.plugin.platform.PlatformViewRegistry
+
+/** calage du son : > 0 retarde le son (silence ajouté), < 0 l'avance (début supprimé) ; recalé à chaque vidage (changement de position) */
+class DelayProcessor : BaseAudioProcessor() {
+    @Volatile var delayMs = 0
+    private var frameBytes = 1
+    private var pad = 0L
+    private var skip = 0L
+    override fun onConfigure(f: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat = f
+    override fun onFlush() {
+        val f = inputAudioFormat
+        frameBytes = maxOf(1, Util.getPcmFrameSize(f.encoding, f.channelCount))
+        val b = Math.abs(delayMs).toLong() * f.sampleRate / 1000L * frameBytes
+        pad = if (delayMs > 0) b else 0L
+        skip = if (delayMs < 0) b else 0L
+    }
+    override fun queueInput(input: ByteBuffer) {
+        if (skip > 0) { val d = minOf(skip, input.remaining().toLong()).toInt(); input.position(input.position() + d); skip -= d }
+        val n = input.remaining()
+        if (n == 0 && pad == 0L) return
+        val out = replaceOutputBuffer(n + pad.toInt())
+        if (pad > 0) { out.put(ByteArray(pad.toInt())); pad = 0 }
+        out.put(input); out.flip()
+    }
+}
 
 /**
  * Moteur de lecture Android (ExoPlayer) pour le lecteur MinouFlix de la télé (09/12) : c'est l'interface Flutter (la même que sur iPhone)
@@ -49,6 +79,9 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
     private var lastPos = 0L
     private var vfps = 0f
     private var sentTracks = ""
+    private val delayProc = DelayProcessor()
+    private var eq: android.media.audiofx.Equalizer? = null
+    private var eqBands: List<Pair<Double, Double>> = emptyList()
 
     init {
         registry.registerViewFactory("minou/exoview", object : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
@@ -80,7 +113,12 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             .setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build()
         val src = DefaultMediaSourceFactory(ctx).setDataSourceFactory(
             DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(20000).setAllowCrossProtocolRedirects(true))
-        val rf = DefaultRenderersFactory(ctx).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true)
+        val rf = object : DefaultRenderersFactory(ctx) {
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
+                DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf<AudioProcessor>(delayProc)).build()
+        }
+        rf.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON); rf.setEnableDecoderFallback(true)
         val pl = ExoPlayer.Builder(ctx, rf).setMediaSourceFactory(src).setLoadControl(lc).build()
         pl.trackSelectionParameters = pl.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguages(*langs.toTypedArray()).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
@@ -88,6 +126,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             override fun onPlaybackStateChanged(s: Int) { push(); if (s == Player.STATE_ENDED) ev(mapOf("t" to "done")) }
             override fun onPlayWhenReadyChanged(w: Boolean, r: Int) { push() }
             override fun onTracksChanged(t: Tracks) { sendTracks(t) }
+            override fun onAudioSessionIdChanged(id: Int) { applyEq() }
             override fun onVideoSizeChanged(v: VideoSize) {
                 if (v.width > 0 && v.height > 0) {
                     aspect?.setAspectRatio(v.width * v.pixelWidthHeightRatio / v.height)
@@ -119,7 +158,27 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             "play" to pl.playWhenReady, "wait" to (pl.playbackState == Player.STATE_BUFFERING || pl.playbackState == Player.STATE_IDLE)))
     }
 
-    private val tick = object : Runnable { override fun run() { if (p != null) { push(); h.postDelayed(this, 500) } } }
+    private val tick = object : Runnable { override fun run() { if (p != null) { push(); h.postDelayed(this, 250) } } }
+
+    /** mode son : bandes de l'égaliseur Android les plus proches des fréquences demandées (hertz, décibels) */
+    private fun applyEq() {
+        try { eq?.release() } catch (_: Exception) {}
+        eq = null
+        val id = p?.audioSessionId ?: return
+        if (eqBands.isEmpty() || id == C.AUDIO_SESSION_ID_UNSET) return
+        try {
+            val e = android.media.audiofx.Equalizer(0, id)
+            val rng = e.bandLevelRange
+            val g = DoubleArray(e.numberOfBands.toInt())
+            for ((f, db) in eqBands) {
+                var best = 0; var bd = Double.MAX_VALUE
+                for (b in g.indices) { val c = e.getCenterFreq(b.toShort()) / 1000.0; val d = Math.abs(Math.log(f / c)); if (d < bd) { bd = d; best = b } }
+                g[best] += db
+            }
+            for (b in g.indices) e.setBandLevel(b.toShort(), (g[b] * 100).toInt().coerceIn(rng[0].toInt(), rng[1].toInt()).toShort())
+            e.enabled = true; eq = e
+        } catch (_: Exception) {}
+    }
 
     private val badSub = setOf("application/pgs", "application/dvbsubs", "application/vobsub", "application/x-quicktime-tx3g-unsupported")
 
@@ -189,6 +248,15 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
                     else pick(id)?.let { x -> pl.trackSelectionParameters = pl.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setOverrideForType(TrackSelectionOverride(x.first.mediaTrackGroup, x.second)).build() }
                 }
                 r.success(null)
+            }
+            "delay" -> {
+                delayProc.delayMs = (call.argument<Number>("ms") ?: 0).toInt()
+                p?.let { it.seekTo(it.currentPosition) }
+                r.success(null)
+            }
+            "eq" -> {
+                eqBands = (call.argument<List<List<Double>>>("bands") ?: emptyList()).filter { it.size == 2 }.map { it[0] to it[1] }
+                applyEq(); r.success(null)
             }
             "stats" -> {
                 val pl = p; val vf = pl?.videoFormat; val af = pl?.audioFormat

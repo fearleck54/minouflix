@@ -56,8 +56,14 @@ class ExoPlatform {
         _e._buf = int.tryParse(value) ?? _e._buf;
       case 'audio-delay':
         _e._delay = double.tryParse(value) ?? 0;
+        await _e._send('delay', {'ms': (_e._delay * 1000).round()});
       case 'af':
         _e._af = value;
+        // « lavfi=[equalizer=f=45:t=q:w=0.7:g=-10,…] » : fréquences et gains repris par l'égaliseur Android
+        final bands = [
+          for (final m in RegExp(r'f=(\d+(?:\.\d+)?):t=q:w=[\d.]+:g=(-?[\d.]+)').allMatches(value)) [double.parse(m.group(1)!), double.parse(m.group(2)!)],
+        ];
+        await _e._send('eq', {'bands': bands});
     }
   }
 
@@ -99,6 +105,9 @@ class ExoEngine {
   double _delay = 0, _fps = 0;
   String _af = '';
   bool _gone = false;
+  List<(int, int, String)> _ext = const [];      // sous-titres téléchargés : début, fin (ms), texte
+  bool _extOn = false;
+  int _extI = 0;
   double aspect = 16 / 9;
   final ValueNotifier<double> aspectN = ValueNotifier(16 / 9);
 
@@ -115,6 +124,12 @@ class ExoEngine {
     state.track = const Track();
     subtitle.value = '';
     await _ch.invokeMethod('open', {'url': m.uri, 'ua': ua, 'buf': _buf, 'start': _start, 'alang': _alang});
+  }
+
+  Future<void> _send(String m, Map<String, Object?> a) async {
+    try {
+      await _ch.invokeMethod(m, a);
+    } catch (_) {}
   }
 
   Future<void> play() => _ch.invokeMethod('play');
@@ -135,7 +150,16 @@ class ExoEngine {
   }
 
   Future<void> setSubtitleTrack(SubtitleTrack t) async {
-    if (t.data) return;      // sous-titre téléchargé (texte) : pas encore pris en charge par ce moteur
+    if (t.data) {      // sous-titre téléchargé (SRT / WebVTT) : lu ici et dessiné par Flutter, les pistes du fichier sont coupées
+      _ext = _parseSubs(t.id);
+      _extOn = _ext.isNotEmpty;
+      _extI = 0;
+      subtitle.value = '';
+      state.track = Track(audio: state.track.audio, subtitle: t);
+      await _ch.invokeMethod('sub', {'id': 'no'});
+      return;
+    }
+    _extOn = false;
     state.track = Track(audio: state.track.audio, subtitle: t.id == 'auto' ? SubtitleTrack.no() : t);
     if (t.id == 'no' || t.id == 'auto') subtitle.value = '';
     await _ch.invokeMethod('sub', {'id': t.id == 'auto' ? 'no' : t.id});
@@ -161,6 +185,30 @@ class ExoEngine {
     }
   }
 
+  void _showExt(int ms) {
+    if (_extI >= _ext.length || ms < _ext[_extI].$1) _extI = 0;      // retour en arrière : on repart du début
+    while (_extI < _ext.length - 1 && ms >= _ext[_extI].$2 && ms >= _ext[_extI + 1].$1) {
+      _extI++;
+    }
+    final c = _ext[_extI];
+    final t = ms >= c.$1 && ms < c.$2 ? c.$3 : '';
+    if (subtitle.value != t) subtitle.value = t;
+  }
+
+  /// SRT ou WebVTT -> liste (début, fin, texte) ; balises et codes de position retirés
+  static List<(int, int, String)> _parseSubs(String raw) {
+    final out = <(int, int, String)>[];
+    final re = RegExp(r'(?:(\d+):)?(\d{1,2}):(\d{2})[,.](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})[,.](\d{1,3})[^\n]*\n((?:.+\n?)*)');
+    int ms(String? h, String m, String s, String f) => ((int.tryParse(h ?? '0') ?? 0) * 3600 + int.parse(m) * 60 + int.parse(s)) * 1000 + int.parse(f.padRight(3, '0'));
+    for (final m in re.allMatches(raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n'))) {
+      final txt = m.group(9)!.replaceAll(RegExp(r'<[^>]*>|\{\\[^}]*\}'), '').trim();
+      if (txt.isEmpty) continue;
+      out.add((ms(m.group(1), m.group(2)!, m.group(3)!, m.group(4)!), ms(m.group(5), m.group(6)!, m.group(7)!, m.group(8)!), txt));
+    }
+    out.sort((a, b) => a.$1.compareTo(b.$1));
+    return out;
+  }
+
   Future<dynamic> _on(MethodCall c) async {
     if (_gone || c.method != 'ev' || c.arguments is! Map) return;
     final m = c.arguments as Map;
@@ -173,6 +221,7 @@ class ExoEngine {
         if (pos != state.position) {
           state.position = pos;
           stream.positionC.add(pos);
+          if (_extOn) _showExt(pos.inMilliseconds);
         }
         if (dur != state.duration) {
           state.duration = dur;
