@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
@@ -484,6 +485,53 @@ class Glass extends StatelessWidget {
           child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius), border: Border.all(color: edge)), child: child),
         ),
       );
+}
+
+/// verre liquide (09/12, essai) : shader de réfraction appliqué au fond de la barre d'onglets, iPhone et iPad seulement ; repli sur le verre dépoli si le shader ne se charge pas
+class LiquidFx {
+  static ui.FragmentProgram? _p;
+  static Future<void> load() async {
+    try {
+      _p = await ui.FragmentProgram.fromAsset('shaders/liquid_glass.frag');
+    } catch (e) {
+      Journal.add('Verre liquide : shader non chargé', e);
+    }
+  }
+
+  static bool get on => _p != null && !kIsWeb && Platform.isIOS && !Perf.lite && Store.flag('liquid', true);
+
+  static ui.ImageFilter filter(Size s, double r) {
+    final sh = _p!.fragmentShader()
+      ..setFloat(0, s.width)
+      ..setFloat(1, s.height)
+      ..setFloat(2, r)
+      ..setFloat(3, 16);
+    return ui.ImageFilter.shader(sh);
+  }
+}
+
+/// fond flou ou réfracté, selon que la taille est connue ; mesure sa propre taille après la première image
+class LiquidBackdrop extends StatefulWidget {
+  final double radius;
+  final Widget child;
+  const LiquidBackdrop({super.key, required this.radius, required this.child});
+  @override
+  State<LiquidBackdrop> createState() => _LiquidBackdropState();
+}
+
+class _LiquidBackdropState extends State<LiquidBackdrop> {
+  Size? _s;
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ro = context.findRenderObject();
+      if (ro is RenderBox && ro.hasSize && ro.size != _s) setState(() => _s = ro.size);
+    });
+    final s = _s;
+    return BackdropFilter(filter: s == null || s.isEmpty ? ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38) : LiquidFx.filter(s, widget.radius), child: widget.child);
+  }
 }
 
 /// note : pastille « ★ 7.2 »
@@ -1101,7 +1149,9 @@ class NavPill extends StatelessWidget {
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 28, offset: Offset(0, 10))]),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38), child: DecoratedBox(decoration: deco, child: child)),
+        child: LiquidFx.on
+            ? LiquidBackdrop(radius: radius, child: DecoratedBox(decoration: deco, child: child))
+            : BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38), child: DecoratedBox(decoration: deco, child: child)),
       ),
     );
   }

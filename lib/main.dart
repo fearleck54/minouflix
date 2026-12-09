@@ -38,6 +38,7 @@ void main() {
     if (!kIsWeb) MediaKit.ensureInitialized();
     await Store.init();
     await Perf.detect();
+    await LiquidFx.load();
     PerfLog.start();
     unawaited(Rights.load());
     L.init();

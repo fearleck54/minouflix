@@ -2736,6 +2736,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Aurora.tick.value++;
             }, foot: 'Le même fond sur tous les écrans.')),
         if (!Device.tv && !isPc) sw('Fond animé (halos qui dérivent)', CupertinoIcons.sparkles, const Color(0xFFBF5AF2), 'bg_anim', false),
+        if (!kIsWeb && Platform.isIOS) sw('Verre liquide (barre d\'onglets, essai)', CupertinoIcons.sparkles, const Color(0xFF8E8E93), 'liquid', true),
         _row(CupertinoIcons.rectangle_split_3x1_fill, const Color(0xFF5E5CE6), 'Onglets', value: '${Store.tabsVisible().length} onglets', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TabsSettings()))),
         if (!kid) _row(CupertinoIcons.sportscourt_fill, const Color(0xFFFF9F0A), 'Sport', value: '${Store.sportKeys.length} championnats', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => SportSettings(onKeys: (k) async {
               await Store.saveSportKeys(k);
