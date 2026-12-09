@@ -112,7 +112,7 @@ class _CatPainter extends CustomPainter {
   final double wink;   // 0 → 1 → 0 : clin d'œil (œil droit seulement)
   _CatPainter(this.t, [this.wink = 0]);
 
-  static const _ink = Color(0xFF1A0508), _ear = Color(0xFFC92A35), _earIn = Color(0xFFFF8D92);
+  static const _dark = Color(0xFF6B0000), _red = Color(0xFFFF2D45), _ink = Color(0xFF060610);
 
   double _bump(double c, double w) {      // 0 → 1 → 0 autour de c (largeur w), en boucle
     var d = (t - c).abs();
@@ -124,62 +124,65 @@ class _CatPainter extends CustomPainter {
     c.drawPath(Path()..addPolygon(p, true), Paint()..color = col);
   }
 
-  /// refonte du 08/12/2026 (direction « Cinéma de nuit ») : tête de chat rouge aux yeux de lentille ambrée, dessinée en 120 × 120
   @override
   void paint(Canvas c, Size size) {
-    final k = size.width / 120, a = 2 * math.pi * t;
+    final k = size.width / 100, a = 2 * math.pi * t;
     c.save();
     c.scale(k);
-    // tête : penche doucement et respire
+    final grad = Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFF2D45), Color(0xFF8B0000)]).createShader(const Rect.fromLTWH(0, 0, 100, 100));
+    // queue : balaie d'un côté à l'autre
     c.save();
-    c.translate(60, 100);
-    c.rotate(0.05 * math.sin(a));
-    c.scale(1 + 0.01 * math.sin(a * 2), 1 + 0.02 * math.sin(a * 2));
-    c.translate(-60, -100);
+    c.translate(78, 70);
+    c.rotate(0.28 * math.sin(a * 2));
+    c.translate(-78, -70);
+    c.drawPath(Path()..moveTo(78, 72)..quadraticBezierTo(92, 60, 88, 45)..quadraticBezierTo(84, 38, 80, 42)..quadraticBezierTo(84, 55, 76, 68)..close(), Paint()..color = _dark);
+    c.restore();
+    // pattes avant : petit pétrissage en alternance
+    c.drawOval(Rect.fromCenter(center: Offset(36, 83 - 1.6 * math.max(0, math.sin(a * 3))), width: 20, height: 12), Paint()..color = _dark);
+    c.drawOval(Rect.fromCenter(center: Offset(64, 83 - 1.6 * math.max(0, -math.sin(a * 3))), width: 20, height: 12), Paint()..color = _dark);
+    // corps : respire
+    c.save();
+    c.translate(50, 86);
+    c.scale(1 + 0.012 * math.sin(a * 2), 1 + 0.025 * math.sin(a * 2));
+    c.translate(-50, -86);
+    c.drawOval(Rect.fromCenter(center: const Offset(50, 62), width: 56, height: 48), grad);
+    c.restore();
+    // tête : penche doucement
+    c.save();
+    c.translate(50, 56);
+    c.rotate(0.07 * math.sin(a));
+    c.translate(-50, -56);
     // oreilles (la droite frétille deux fois par boucle)
-    _poly(c, const [Offset(20, 54), Offset(27, 10), Offset(56, 34)], _ear);
-    _poly(c, const [Offset(28, 44), Offset(31, 22), Offset(46, 35)], _earIn);
+    _poly(c, const [Offset(30, 24), Offset(22, 6), Offset(40, 18)], _dark);
+    _poly(c, const [Offset(32, 22), Offset(26, 10), Offset(38, 19)], _red);
     final tw = 0.22 * _bump(0.62, 0.05) * math.sin(a * 14);
     c.save();
-    c.translate(86, 40);
+    c.translate(66, 22);
     c.rotate(tw);
-    c.translate(-86, -40);
-    _poly(c, const [Offset(100, 54), Offset(93, 10), Offset(64, 34)], _ear);
-    _poly(c, const [Offset(92, 44), Offset(89, 22), Offset(74, 35)], _earIn);
+    c.translate(-66, -22);
+    _poly(c, const [Offset(70, 24), Offset(78, 6), Offset(60, 18)], _dark);
+    _poly(c, const [Offset(68, 22), Offset(74, 10), Offset(62, 19)], _red);
     c.restore();
-    c.drawOval(Rect.fromCenter(center: const Offset(60, 68), width: 84, height: 76),
-        Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFF5A5F), Color(0xFFA81D28)]).createShader(const Rect.fromLTWH(18, 30, 84, 76)));
-    // yeux : lentilles ambrées qui pulsent, clignent et regardent à gauche puis à droite
-    final pulse = 0.5 + 0.5 * math.sin(a * 2);
+    c.drawOval(Rect.fromCenter(center: const Offset(50, 38), width: 44, height: 40), grad);
+    // yeux : clignent, et regardent à gauche puis à droite
     final blink = 1 - 0.92 * math.max(_bump(0.30, 0.025), _bump(0.80, 0.025));
     final look = 1.6 * math.sin(a);
-    for (final x in const [42.0, 78.0]) {
-      final b = blink * (x > 60 ? 1 - 0.95 * wink : 1.0);
-      c.drawCircle(Offset(x, 64), 15 + 2 * pulse, Paint()..color = Color.fromRGBO(255, 200, 87, 0.10 + 0.12 * pulse));
-      final eye = Rect.fromCenter(center: Offset(x, 64), width: 22, height: 24 * b);
-      c.drawOval(eye, Paint()..shader = const RadialGradient(colors: [Color(0xFFFFF2C4), Color(0xFFFFC857), Color(0xFFFF9D2E)], stops: [0, 0.55, 1]).createShader(eye));
-      if (b > 0.3) {
-        c.drawOval(Rect.fromCenter(center: Offset(x + look * 0.7, 64), width: 6, height: 18 * b), Paint()..color = _ink);
-        c.drawOval(Rect.fromCenter(center: Offset(x + 3 + look * 0.7, 59), width: 4.4, height: 5.2 * b), Paint()..color = const Color(0xD9FFFFFF));
-      }
+    for (final x in const [42.0, 58.0]) {
+      final b = blink * (x > 50 ? 1 - 0.95 * wink : 1.0);
+      c.drawOval(Rect.fromCenter(center: Offset(x, 36), width: 10, height: 12 * b), Paint()..color = _ink);
+      if (b > 0.5) c.drawOval(Rect.fromCenter(center: Offset(x + 1.5 + look * 0.5, 34), width: 3, height: 4 * b), Paint()..color = const Color(0x99FFFFFF));
     }
-    c.drawPath(Path()..addPolygon(const [Offset(54, 79), Offset(66, 79), Offset(60, 86)], true), Paint()..color = const Color(0xFF5A0D14));
-    final mouth = Paint()
-      ..style = PaintingStyle.stroke
-      ..color = const Color(0xFF5A0D14)
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    c.drawPath(Path()..moveTo(60, 86)..quadraticBezierTo(55, 92, 50, 88)..moveTo(60, 86)..quadraticBezierTo(65, 92, 70, 88), mouth);
+    c.drawOval(Rect.fromCenter(center: const Offset(50, 43), width: 6, height: 4), Paint()..color = _ink);
     // moustaches : frémissent
     final w = Paint()
-      ..color = const Color(0xBF2A0509)
-      ..strokeWidth = 1.6
+      ..color = _ink
+      ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round;
     final f = 1.2 * math.sin(a * 4);
-    c.drawLine(const Offset(30, 80), Offset(10, 76 + f), w);
-    c.drawLine(const Offset(30, 85), Offset(11, 90 - f), w);
-    c.drawLine(const Offset(90, 80), Offset(110, 76 + f), w);
-    c.drawLine(const Offset(90, 85), Offset(109, 90 - f), w);
+    c.drawLine(const Offset(47, 43), Offset(28, 40 + f), w);
+    c.drawLine(const Offset(47, 44), Offset(28, 46 - f), w);
+    c.drawLine(const Offset(53, 43), Offset(72, 40 + f), w);
+    c.drawLine(const Offset(53, 44), Offset(72, 46 - f), w);
     c.restore();
     c.restore();
   }
