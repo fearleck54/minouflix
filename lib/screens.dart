@@ -19,6 +19,7 @@ import 'journal.dart';
 import 'perf_log.dart';
 import 'intro.dart' show StartGate;
 import 'names.dart';
+import 'popup.dart';
 import 'tmdb.dart';
 import 'sport.dart';
 import 'rights.dart';
@@ -1160,7 +1161,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void info(Item it) {
     if (!_once()) return;
     warmBackdrop(context, it);
-    Navigator.push(context, softRoute((_) => DetailScreen(x: x, item: it, detailFor: detailFor, lib: libs[it.kind], onOpen: info))).then((_) {
+    final Route<void> route = Device.tv
+        ? softRoute((_) => DetailScreen(x: x, item: it, detailFor: detailFor, lib: libs[it.kind], onOpen: info))
+        : SheetRoute<void>(builder: (_) => PopupCard(child: DetailScreen(x: x, item: it, detailFor: detailFor, lib: libs[it.kind], onOpen: info, popup: true)));
+    Navigator.push(context, route).then((_) {
       if (mounted) setState(() {});
     });
   }
@@ -1227,9 +1231,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// réglages : fenêtre flottante sur iPhone et iPad (ses sous-pages restent dans la fenêtre), page comme avant sur la télé
+  Route<void> _settingsRoute(Widget Function(bool popup) build) => Device.tv
+      ? softRoute((_) => build(false))
+      : SheetRoute<void>(builder: (_) => PopupCard(child: Navigator(onGenerateRoute: (_) => CupertinoPageRoute<void>(builder: (_) => build(true)))));
+
   void _settings() => Navigator.push(
         context,
-        softRoute((_) => SettingsScreen(
+        _settingsRoute((popup) => SettingsScreen(
+              popup: popup,
               progress: progress,
               onKid: () => setState(() {
                 for (final k in Kind.values) {
@@ -2275,7 +2285,8 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback onRefresh, onSelection, onLogout, onKid;
   final Future<void> Function(List<String>) onSport;
   final VoidCallback? onWipe, onSwitch, onLive;
-  const SettingsScreen({super.key, required this.progress, required this.onKid, required this.onRefresh, required this.onSelection, required this.onLogout, required this.onSport, this.onWipe, this.onSwitch, this.onLive});
+  final bool popup;      // 09/12 : ouvert en fenêtre flottante (iPhone, iPad)
+  const SettingsScreen({super.key, required this.progress, required this.onKid, required this.onRefresh, required this.onSelection, required this.onLogout, required this.onSport, this.onWipe, this.onSwitch, this.onLive, this.popup = false});
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -2580,7 +2591,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _logout() async {
     if (!await _confirm('Se déconnecter de l\'abonnement ?', 'Les identifiants IPTV de cet appareil seront effacés. Ton compte MinouFlix, ta liste et ta reprise sont conservés.', 'Se déconnecter')) return;
     if (!mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);     // ferme aussi la page de catégorie ouverte
+    _leave();     // ferme aussi la page de catégorie ouverte
     widget.onLogout();
   }
 
@@ -2597,7 +2608,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await Journal.clear();
     PaintingBinding.instance.imageCache.clear();
     if (!mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    _leave();
     widget.onWipe?.call();
   }
 
@@ -2630,7 +2641,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await Journal.clear();
     PaintingBinding.instance.imageCache.clear();
     if (!mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    _leave();
     widget.onWipe?.call();
   }
 
@@ -2683,22 +2694,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
     // (nom dans la liste, titre de section, icône, lignes) : même arbre sur téléphone, tablette et télé
     final groups = <(String, String, IconData, List<Widget>)>[
-      ('Profil et compte', '', CupertinoIcons.person_crop_circle, [
+      ('Compte et profils', '', CupertinoIcons.person_crop_circle, [
         if (Device.tv) _row(CupertinoIcons.person_crop_circle_fill, const Color(0xFFAF52DE), 'Profil et compte', value: profName, chevron: true, onTap: () => Navigator.push(context, softRoute((_) => ProfilsScreen(onSwitch: widget.onSwitch ?? () {})))),
         _row(CupertinoIcons.smiley_fill, const Color(0xFF30D158), 'Mode enfant', on: kidMode, onTap: _kid),
         if (!Connect.tvNow) _row(CupertinoIcons.tv_fill, const Color(0xFFAF52DE), 'Connecter une télé', value: Account.signedIn ? '' : 'Compte requis', chevron: true, onTap: _pairTv),
+        _row(CupertinoIcons.cube_box_fill, const Color(0xFF32ADE6), 'Sources', value: _srcs.where((s) => s.$1 == Store.activeId).map((s) => s.$2).firstOrNull ?? (_srcs.isEmpty ? 'Ajouter' : ''), chevron: true, onTap: () async {
+          if (!await _unlocked() || !mounted) return;
+          await Navigator.push(context, softRoute((_) => SourcesScreen(onSwitch: () {
+                widget.onSwitch?.call();
+              })));
+          _loadSrcs();
+        }),
       ]),
-      ('Langues', 'Langues', CupertinoIcons.globe, [
-        _row(CupertinoIcons.globe, const Color(0xFF0A84FF), 'Langue de l\'appli', value: L.names[L.lang] ?? 'English', chevron: true, onTap: () => _pickPage('Langue de l\'appli', [for (final c in L.supported) (c, L.names[c]!)], () => L.lang, (v) async {
-          await L.set(v);
-          Tmdb.reset();
-        }, flags: true, foot: 'Change la langue de l\'appli, des fiches et du clavier de la télé.')),
+      ('Lecture', '', CupertinoIcons.play_circle, [
+        _row(CupertinoIcons.slider_horizontal_3, const Color(0xFF0A84FF), 'Qualité', value: q('pref_q', qOpts).replaceAll(' si possible', '').replaceAll(' · moins de données', ''), chevron: true, onTap: () => _pickPage('Qualité', qOpts, () => Store.quality, (v) => Store.setStr('pref_q', v), foot: 'Films et chaînes proposés en plusieurs qualités.')),
         _row(CupertinoIcons.speaker_2_fill, const Color(0xFFFF9F0A), 'Langue audio', value: q('pref_aud', aOpts), chevron: true, onTap: () => _pickPage('Langue audio', aOpts, () => Store.str('pref_aud'), (v) => Store.setStr('pref_aud', v), flags: true, foot: 'Choisie automatiquement quand le film la propose.')),
         _row(CupertinoIcons.captions_bubble_fill, const Color(0xFF5E5CE6), 'Sous-titres', value: q('pref_sub', sOpts), chevron: true, onTap: () => _pickPage('Sous-titres', sOpts, () => Store.str('pref_sub'), (v) => Store.setStr('pref_sub', v), flags: true, foot: 'Appliqués au lancement de la lecture.')),
-        _row(CupertinoIcons.flag_fill, const Color(0xFF30D158), 'Pays des droits TV', value: Rights.countries.firstWhere((c) => c.$1 == Rights.country, orElse: () => ('', '—')).$2, chevron: true, onTap: () => _pickPage('Pays', [for (final c in Rights.countries) (c.$1, c.$2)], () => Rights.country, (v) => Store.setStr('country', v), foot: 'Sert à trouver la chaîne qui diffuse un match, selon les droits TV de ton pays.')),
-      ]),
-      ('Lecture', 'Lecture', CupertinoIcons.play_circle, [
-        _row(CupertinoIcons.slider_horizontal_3, const Color(0xFF0A84FF), 'Qualité', value: q('pref_q', qOpts).replaceAll(' si possible', '').replaceAll(' · moins de données', ''), chevron: true, onTap: () => _pickPage('Qualité', qOpts, () => Store.quality, (v) => Store.setStr('pref_q', v), foot: 'Films et chaînes proposés en plusieurs qualités.')),
         sw('Passer l\'intro', CupertinoIcons.forward_fill, const Color(0xFFFF375F), 'skipauto', false),
         sw('Épisode suivant', CupertinoIcons.forward_end_fill, const Color(0xFF64D2FF), 'autonext', true),
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
@@ -2710,7 +2721,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (Device.tv) sw('Tampon sur disque (essai)', CupertinoIcons.cloud_download, const Color(0xFF64D2FF), 'disk_cache', false),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
       ]),
-      ('Personnaliser', 'Personnaliser', CupertinoIcons.slider_horizontal_3, [
+      ('Apparence', '', CupertinoIcons.paintbrush, [
+        _row(CupertinoIcons.globe, const Color(0xFF0A84FF), 'Langue de l\'appli', value: L.names[L.lang] ?? 'English', chevron: true, onTap: () => _pickPage('Langue de l\'appli', [for (final c in L.supported) (c, L.names[c]!)], () => L.lang, (v) async {
+          await L.set(v);
+          Tmdb.reset();
+        }, flags: true, foot: 'Change la langue de l\'appli, des fiches et du clavier de la télé.')),
         _row(CupertinoIcons.paintbrush_fill, const Color(0xFFFF375F), 'Fond de l\'appli', value: Aurora.current.$2.split(' (').first, chevron: true, onTap: () => _pickPage('Fond de l\'appli', [for (final e in Aurora.styles) (e.$1, e.$2)], () => Aurora.currentId, (v) async {
               await Store.setStr('bg_style', v);
               Aurora.tick.value++;
@@ -2723,17 +2738,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             })))),
         _row(CupertinoIcons.square_grid_2x2_fill, const Color(0xFF30B0C7), 'Écran d\'accueil', value: '${Store.homeIds.length - Store.homeHidden().length} sections', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const HomeSettings()))),
       ]),
-      ('Contenu', 'Contenu', CupertinoIcons.square_stack, [
-        _row(CupertinoIcons.cube_box_fill, const Color(0xFF32ADE6), 'Sources', value: _srcs.where((s) => s.$1 == Store.activeId).map((s) => s.$2).firstOrNull ?? (_srcs.isEmpty ? 'Ajouter' : ''), chevron: true, onTap: () async {
-          if (!await _unlocked() || !mounted) return;
-          await Navigator.push(context, softRoute((_) => SourcesScreen(onSwitch: () {
-                widget.onSwitch?.call();
-              })));
-          _loadSrcs();
-        }),
+      ('Bibliothèque', '', CupertinoIcons.square_stack, [
         _row(CupertinoIcons.list_bullet, const Color(0xFFFF9F0A), 'Catégories', value: counts.isEmpty ? 'Aucune' : counts, chevron: true, onTap: () async {
           if (!await _unlocked() || !mounted) return;
-          Navigator.of(context).popUntil((r) => r.isFirst);
+          _leave();
           widget.onSelection();
         }),
         if (Store.hidden.isNotEmpty) _row(CupertinoIcons.eye_slash_fill, grey, 'Chaînes masquées', value: Store.hidden.isEmpty ? 'Aucune' : '${Store.hidden.length}', chevron: Store.hidden.isNotEmpty, onTap: Store.hidden.isEmpty ? null : _hiddenPage),
@@ -2747,29 +2755,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _snack('Actualisation lancée : tu peux continuer à naviguer.');
           }),
         ),
+        _row(CupertinoIcons.flag_fill, const Color(0xFF30D158), 'Pays des droits TV', value: Rights.countries.firstWhere((c) => c.$1 == Rights.country, orElse: () => ('', '—')).$2, chevron: true, onTap: () => _pickPage('Pays', [for (final c in Rights.countries) (c.$1, c.$2)], () => Rights.country, (v) => Store.setStr('country', v), foot: 'Sert à trouver la chaîne qui diffuse un match, selon les droits TV de ton pays.')),
       ]),
-      ('Aide et dépannage', 'Aide et dépannage', CupertinoIcons.question_circle, [
+      ('Aide', '', CupertinoIcons.question_circle, [
         _row(CupertinoIcons.wifi, const Color(0xFF30D158), 'Tester ma source', chevron: true, onTap: () => testSource(context)),
         _row(CupertinoIcons.chat_bubble_text_fill, const Color(0xFF5B8CFF), 'Envoyer un retour', chevron: true, onTap: _feedbackPage),
+        _row(CupertinoIcons.info_circle_fill, const Color(0xFF8E8E93), 'Nouveautés', value: 'Version $kBuild', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => TextPage(title: 'Nouveautés', sections: [for (final n in kNews) (n.$1, [for (final l in n.$2) '• $l'].join('\n'))])))),
+        if (!kStore && !kIsWeb && Platform.isAndroid) _row(CupertinoIcons.arrow_down_circle_fill, const Color(0xFF30D158), 'Rechercher une mise à jour', chevron: true, onTap: _update),
+        _row(CupertinoIcons.lock_shield_fill, const Color(0xFF32ADE6), 'Confidentialité', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TextPage(title: 'Confidentialité', sections: kPrivacy)))),
+      ]),
+      ('Avancé', '', CupertinoIcons.wrench, [
         _row(CupertinoIcons.doc_text_fill, const Color(0xFF8E8E93), 'Voir le journal', chevron: true, onTap: _journal),
         if (!Device.tv) _row(CupertinoIcons.doc_on_doc_fill, const Color(0xFF8E8E93), 'Copier le journal', onTap: _copyJournal),
         _row(CupertinoIcons.folder_fill, grey, 'Vider le cache', value: _imgBytes < 0 || _catBytes < 0 ? '' : sizeLabel(_imgBytes + _catBytes), chevron: true, onTap: _stockPage),
         _row(CupertinoIcons.wrench_fill, const Color(0xFFFF9F0A), 'Réparer l\'application', chevron: true, onTap: _repair),
         if (!kid) _row(CupertinoIcons.wand_stars, const Color(0xFF5B8CFF), 'Refaire la configuration', value: '', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => OnboardingFlow(redo: true, onDone: () => Navigator.of(context).pop())))),
       ]),
-      ('À propos', 'À propos', CupertinoIcons.info_circle, [
-        _row(CupertinoIcons.info_circle_fill, const Color(0xFF8E8E93), 'Nouveautés', value: 'Version $kBuild', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => TextPage(title: 'Nouveautés', sections: [for (final n in kNews) (n.$1, [for (final l in n.$2) '• $l'].join('\n'))])))),
-        if (!kStore && !kIsWeb && Platform.isAndroid) _row(CupertinoIcons.arrow_down_circle_fill, const Color(0xFF30D158), 'Rechercher une mise à jour', chevron: true, onTap: _update),
-        _row(CupertinoIcons.lock_shield_fill, const Color(0xFF32ADE6), 'Confidentialité', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TextPage(title: 'Confidentialité', sections: kPrivacy)))),
-      ]),
       ('Déconnexion', '', CupertinoIcons.person_crop_circle_badge_xmark, [
         _row(CupertinoIcons.person_crop_circle_badge_xmark, const Color(0xFFFF453A), 'Déconnexion et suppression', chevron: true, onTap: _disconnectPage),
-      ]),
+      ])
     ];
     _groups = groups;
     final notes = <String, List<String>>{
-      'Aide et dépannage': ['Source injoignable alors que ta connexion marche ? Vérifie qu\'aucun autre appareil ne lit ton abonnement. Sur iPhone, désactive aussi le Relais privé iCloud (Réglages › ton nom › iCloud) et tout VPN : ils font passer l\'appli par des adresses que beaucoup de fournisseurs refusent.', 'Le journal ne contient jamais tes identifiants. Déconnexion, effacement et suppression du compte : Réglages › Profil et compte.'],
-      'À propos': ['MinouFlix est un lecteur : il ne fournit aucun contenu. Les chaînes, films et séries viennent de l\'abonnement que tu y connectes.', 'Affiches, résumés et logos : The Movie Database (TMDB). $kTmdbNotice'],
+      'Aide': ['Source injoignable alors que ta connexion marche ? Vérifie qu\'aucun autre appareil ne lit ton abonnement. Sur iPhone, désactive aussi le Relais privé iCloud (Réglages › ton nom › iCloud) et tout VPN : ils font passer l\'appli par des adresses que beaucoup de fournisseurs refusent.', 'Le journal ne contient jamais tes identifiants. Déconnexion, effacement et suppression du compte : Réglages › Profil et compte.', 'MinouFlix est un lecteur : il ne fournit aucun contenu. Les chaînes, films et séries viennent de l\'abonnement que tu y connectes.', 'Affiches, résumés et logos : The Movie Database (TMDB). $kTmdbNotice'],
     };
     Widget content(int i) => groups[i].$1 == 'Déconnexion' ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: _disconnectItems()) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_box(groups[i].$4), for (final n in notes[groups[i].$1] ?? const <String>[]) Padding(padding: const EdgeInsets.fromLTRB(32, 10, 24, 0), child: Text(n, style: T(12.5, color: kMut, h: 1.4)))]);
     if (Device.tv) {
@@ -2823,57 +2831,136 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ));
     }
-    return DsBg(child: Scaffold(backgroundColor: Colors.transparent, 
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(padding: EdgeInsets.fromLTRB(pad.left, 0, pad.right, 60 + pad.bottom), children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(16, pad.top + 8, 16, 14),
-              child: Row(children: [
-                RoundButton(size: 44, label: 'Retour', onTap: () => Navigator.pop(context), child: const Ic('back', size: 20)),
-                const SizedBox(width: 14),
-                Text('Réglages', style: T(28, w: 750, ls: -0.035)),
+    // 09/12 : réglages simplifiés en 6 rubriques. iPhone : une page de grandes tuiles, chaque tuile ouvre sa rubrique ; iPad : deux colonnes (rubriques à gauche, contenu à droite)
+    final closeBtn = RoundButton(size: 44, label: widget.popup ? 'Fermer' : 'Retour', onTap: _leave, child: widget.popup ? const Icon(Icons.close_rounded, size: 22) : const Ic('back', size: 20));
+    const resumes = <String, String>{
+      'Compte et profils': 'Profil · mode enfant · télé · sources',
+      'Lecture': 'Qualité · langues · tampon',
+      'Apparence': 'Fond · onglets · accueil · sport',
+      'Bibliothèque': 'Catégories · téléchargements · mise à jour',
+      'Aide': 'Tester ma source · retour · confidentialité',
+      'Avancé': 'Journal · cache · réparation',
+    };
+    final nCat = groups.length - 1;      // la dernière entrée (déconnexion) est un bouton rouge à part
+    final profileCard = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: FocusCard(
+        radius: 18,
+        onTap: () => Navigator.push(context, softRoute((_) => ProfilsScreen(onSwitch: widget.onSwitch ?? () {}))),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: kGlass, borderRadius: BorderRadius.circular(18), border: Border.all(color: kEdge, width: 0.8)),
+          child: Row(children: [
+            Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFF6B73), Color(0xFFB3202A)])),
+              child: Text(profName.isEmpty ? '?' : profName.characters.first.toUpperCase(), style: T(22, w: 800)),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(profName, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(19, w: 700, ls: -0.02)),
+                const SizedBox(height: 2),
+                Text(acctVal, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(13.5, color: Account.expired ? const Color(0xFFFF6B7A) : kMut)),
               ]),
             ),
-            // carte profil compacte : le nom du profil actif sert aussi pour « Bonjour … »
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: FocusCard(
-                radius: 14,
-                onTap: () => Navigator.push(context, softRoute((_) => ProfilsScreen(onSwitch: widget.onSwitch ?? () {}))),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: kGlass, borderRadius: BorderRadius.circular(14), border: Border.all(color: kEdge, width: 0.8)),
-                  child: Row(children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7FA6FF), Color(0xFF4A6FE0)])),
-                      child: Text(profName.isEmpty ? '?' : profName.characters.first.toUpperCase(), style: T(22, w: 800)),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(profName, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(19, w: 700, ls: -0.02)),
-                        const SizedBox(height: 2),
-                        Text(acctVal, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(13.5, color: Account.expired ? const Color(0xFFFF6B7A) : kMut)),
-                      ]),
-                    ),
-                    const Icon(CupertinoIcons.chevron_right, color: kMut, size: 16),
-                  ]),
-                ),
-              ),
-            ),
-            for (var i = 0; i < groups.length; i++) ...[
-              if (groups[i].$2.isNotEmpty) _group(groups[i].$2) else const SizedBox(height: 18),
-              content(i),
-            ],
+            const Icon(CupertinoIcons.chevron_right, color: kMut, size: 16),
           ]),
         ),
       ),
-    ));
+    );
+    Widget tile(int i, {required bool selected, required VoidCallback onTap}) {
+      final danger = i == nCat;
+      final col = danger ? const Color(0xFFFF453A) : kText;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: FocusCard(
+          radius: 16,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: BoxDecoration(color: selected ? const Color(0x26FFFFFF) : kGlass, borderRadius: BorderRadius.circular(16), border: Border.all(color: selected ? const Color(0x55FFFFFF) : kEdge, width: 0.8)),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), color: danger ? const Color(0x33FF453A) : const Color(0x1FFFFFFF)),
+                child: Icon(groups[i].$3, size: 22, color: danger ? const Color(0xFFFF453A) : Colors.white),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(danger ? 'Déconnexion et suppression' : groups[i].$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(17, w: 700, color: col)),
+                  if (!danger && (resumes[groups[i].$1] ?? '').isNotEmpty) ...[const SizedBox(height: 2), Text(resumes[groups[i].$1]!, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(13, color: kMut))],
+                ]),
+              ),
+              if (!selected) const Icon(CupertinoIcons.chevron_right, color: kMut, size: 15),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    if (MediaQuery.sizeOf(context).width >= 700) {
+      final cur = _sec.clamp(0, groups.length - 1);
+      return DsBg(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              width: 300,
+              child: ListView(padding: EdgeInsets.only(top: pad.top + 14, bottom: 30 + pad.bottom), children: [
+                Padding(padding: const EdgeInsets.fromLTRB(20, 0, 16, 14), child: Text('Réglages', style: T(28, w: 800))),
+                profileCard,
+                for (var i = 0; i < groups.length; i++) tile(i, selected: i == cur, onTap: () => setState(() => _sec = i)),
+              ]),
+            ),
+            Expanded(
+              child: ListView(key: ValueKey(cur), padding: EdgeInsets.fromLTRB(0, pad.top + 14, 12, 50 + pad.bottom), children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(26, 0, 12, 14),
+                  child: Row(children: [
+                    Expanded(child: Text(cur == nCat ? 'Déconnexion et suppression' : groups[cur].$1, style: T(26, w: 800, ls: -0.03))),
+                    closeBtn,
+                  ]),
+                ),
+                content(cur),
+              ]),
+            ),
+          ]),
+        ),
+      );
+    }
+    return DsBg(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: ListView(padding: EdgeInsets.fromLTRB(pad.left, 0, pad.right, 40 + pad.bottom), children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, pad.top + 14, 16, 14),
+            child: Row(children: [
+              Expanded(child: Text('Réglages', style: T(30, w: 800, ls: -0.03))),
+              closeBtn,
+            ]),
+          ),
+          profileCard,
+          const SizedBox(height: 6),
+          for (var i = 0; i < nCat; i++) tile(i, selected: false, onTap: () => _page(groups[i].$1, () => [content(i)])),
+          const SizedBox(height: 14),
+          tile(nCat, selected: false, onTap: () => _page('Déconnexion et suppression', () => [content(nCat)])),
+        ]),
+      ),
+    );
+  }
+
+  /// quitte les réglages (avant : retour à l'accueil ; en fenêtre : on ferme la fenêtre)
+  void _leave() {
+    if (widget.popup) {
+      Navigator.of(context, rootNavigator: true).pop();
+    } else {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    }
   }
 
   List<(String, String, IconData, List<Widget>)> _groups = const [];
@@ -3135,7 +3222,8 @@ class DetailScreen extends StatefulWidget {
   final Future<Detail?> Function(Item) detailFor;
   final Lib? lib;
   final void Function(Item) onOpen;
-  const DetailScreen({super.key, required this.x, required this.item, required this.detailFor, this.lib, required this.onOpen});
+  final bool popup;      // 09/12 : ouverte en fenêtre flottante (iPhone, iPad) : fond flou de l'image, bouton Fermer
+  const DetailScreen({super.key, required this.x, required this.item, required this.detailFor, this.lib, required this.onOpen, this.popup = false});
   @override
   State<DetailScreen> createState() => _DetailScreenState();
 }
@@ -3436,13 +3524,15 @@ class _DetailScreenState extends State<DetailScreen> {
     ]);
     final plotText = !_fReady ? '' : (fi != null && fi.plot.isNotEmpty ? fi.plot : (det?.plot ?? ''));
     return Scaffold(
+      backgroundColor: widget.popup ? Colors.transparent : null,
       body: Stack(children: [
+        if (widget.popup && bd.isNotEmpty) Positioned.fill(child: BlurredBackdrop(url: bd)),
         ListView(padding: EdgeInsets.zero, cacheExtent: 8000, children: [
           SizedBox(
-            height: wide ? (MediaQuery.sizeOf(context).height * 0.78).clamp(420.0, 760.0) : 300 + top,
+            height: wide ? (MediaQuery.sizeOf(context).height * 0.78).clamp(420.0, 760.0) : (widget.popup && MediaQuery.sizeOf(context).width >= 700 ? MediaQuery.sizeOf(context).height * 0.44 : 300 + top),
             child: Stack(fit: StackFit.expand, children: [
               fadeBackdrop(bd, _fReady ? it.icon : ''),
-              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .3, .72, 1], colors: [Color(0x8006080D), Color(0x0006080D), Color(0xB306080D), kBg]))),
+              DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .3, .72, 1], colors: widget.popup ? const [Color(0x8006080D), Color(0x0006080D), Color(0x7006080D), Color(0x2206080D)] : const [Color(0x8006080D), Color(0x0006080D), Color(0xB306080D), kBg]))),
               if (wide)
                 Positioned(
                   left: 56,
@@ -3609,7 +3699,11 @@ class _DetailScreenState extends State<DetailScreen> {
           top: top + 8,
           left: 16,
           right: 16,
-          child: Row(children: [RoundButton(size: 44, label: 'Retour', onTap: () => Navigator.pop(context), child: const Ic('back', size: 20))]),
+          child: Row(mainAxisAlignment: widget.popup ? MainAxisAlignment.end : MainAxisAlignment.start, children: [
+            widget.popup
+                ? RoundButton(size: 44, label: 'Fermer', onTap: () => Navigator.pop(context), child: const Icon(Icons.close_rounded, size: 22))
+                : RoundButton(size: 44, label: 'Retour', onTap: () => Navigator.pop(context), child: const Ic('back', size: 20)),
+          ]),
         ),
       ]),
     );
