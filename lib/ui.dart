@@ -401,15 +401,23 @@ Widget _placeholder(String title) => Container(
     );
 
 int _imgErrs = 0;
+final _badHosts = <String, DateTime>{};      // serveur d'images injoignable (DNS) : on n'y retourne pas pendant 10 min (chaque échec relançait un chargement et un message)
+
+bool _hostBad(String url) {
+  final h = Uri.tryParse(url)?.host ?? '';
+  final t = _badHosts[h];
+  return t != null && DateTime.now().difference(t) < const Duration(minutes: 10);
+}
 
 /// les premiers échecs de chargement d'image sont notés dans le journal (adresse sans paramètres) : l'écran « Test de la source » permet de les relire
 void _imgErr(String url, Object e) {
+  if ('$e'.contains('Failed host lookup')) _badHosts[Uri.tryParse(url)?.host ?? ''] = DateTime.now();
   if (_imgErrs++ >= 6) return;
   Journal.add('Image non chargée (${Uri.tryParse(url)?.host ?? '?'})', e);
 }
 
 /// w : largeur de décodage en pixels (les images ne sont plus décodées à leur taille d'origine : moins de mémoire, défilement plus fluide)
-Widget netImage(String url, String title, {BoxFit fit = BoxFit.cover, Alignment alignment = Alignment.center, int w = 520, Item? item}) => url.isEmpty
+Widget netImage(String url, String title, {BoxFit fit = BoxFit.cover, Alignment alignment = Alignment.center, int w = 520, Item? item}) => url.isEmpty || _hostBad(url)
     ? (item == null ? _placeholder(title) : _tmdbPoster(item, title, fit, alignment))
     : CachedNetworkImage(imageUrl: url, fit: fit, alignment: alignment, memCacheWidth: Perf.img(w), fadeInDuration: Duration(milliseconds: Perf.lite ? 0 : 200), placeholder: (_, __) => _placeholder(''), errorWidget: (_, u, e) {
       _imgErr(u, e);
@@ -1568,59 +1576,8 @@ class DsBg extends StatelessWidget {
   Widget build(BuildContext context) => Stack(children: [const Positioned.fill(child: FixedAurora()), child]);
 }
 
-/// couleur dominante d'une image (affiche) : le fond de l'appli la reprend en fondu sur les fiches. Petit échantillon (48 px de large) : quelques Ko de mémoire.
-class Ambient {
-  static final tint = ValueNotifier<Color?>(null);
-  static final _cache = <String, Color?>{};
-
-  static Future<Color?> fromUrl(String url) async {
-    if (url.isEmpty || Perf.lite) return null;
-    if (_cache.containsKey(url)) return _cache[url];
-    Color? out;
-    try {
-      final done = Completer<ui.Image?>();
-      final stream = ResizeImage(CachedNetworkImageProvider(url), width: 48, allowUpscaling: false).resolve(ImageConfiguration.empty);
-      late ImageStreamListener l;
-      l = ImageStreamListener((info, _) {
-        if (!done.isCompleted) done.complete(info.image.clone());
-        stream.removeListener(l);
-      }, onError: (_, __) {
-        if (!done.isCompleted) done.complete(null);
-        stream.removeListener(l);
-      });
-      stream.addListener(l);
-      final img = await done.future.timeout(const Duration(seconds: 6), onTimeout: () => null);
-      if (img != null) {
-        final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
-        img.dispose();
-        if (bd != null) {
-          final wgt = List<double>.filled(12, 0), hs = List<double>.filled(12, 0), ss = List<double>.filled(12, 0), vs = List<double>.filled(12, 0);
-          for (var i = 0; i + 3 < bd.lengthInBytes; i += 4 * 3) {
-            final c = HSVColor.fromColor(Color.fromARGB(255, bd.getUint8(i), bd.getUint8(i + 1), bd.getUint8(i + 2)));
-            if (c.value < 0.22 || c.saturation < 0.22) continue;
-            final b = (c.hue / 30).floor().clamp(0, 11).toInt();
-            final k = c.saturation * c.saturation * c.value;
-            wgt[b] += k;
-            hs[b] += c.hue * k;
-            ss[b] += c.saturation * k;
-            vs[b] += c.value * k;
-          }
-          var best = 0;
-          for (var b = 1; b < 12; b++) {
-            if (wgt[b] > wgt[best]) best = b;
-          }
-          if (wgt[best] > 0.5) out = HSVColor.fromAHSV(1, hs[best] / wgt[best], (ss[best] / wgt[best] * 1.1).clamp(0.45, 1.0), (vs[best] / wgt[best]).clamp(0.55, 0.9)).toColor();
-        }
-      }
-    } catch (_) {}
-    _cache[url] = out;
-    if (_cache.length > 60) _cache.remove(_cache.keys.first);
-    return out;
-  }
-}
-
-/// fond fixe à l'écran (09/12, retour par balayage sur iPhone) : chaque page dessine son fond, qui glissait avec elle ; ici on annule le glissement de la page
-/// (la page entre par la droite, la page dessous recule d'un tiers) : les deux fonds se raccordent et ne bougent plus pendant la transition
+/// fond fixe à l'écran : pendant une transition, la page glisse mais son fond ne bouge pas. 10/12 : plus de formule (elle ne suivait pas la courbe d'animation d'iOS, d'où l'effet
+/// bizarre) : le fond MESURE la position réelle de la page à chaque image et se peint exactement au même endroit de l'écran, quelle que soit la courbe ou le geste.
 class FixedAurora extends StatelessWidget {
   const FixedAurora({super.key});
   @override
@@ -1628,12 +1585,56 @@ class FixedAurora extends StatelessWidget {
     final route = ModalRoute.of(context);
     final a = route?.animation, b = route?.secondaryAnimation;
     if (Device.tv || route is! CupertinoPageRoute || a == null || b == null) return const Aurora(page: 0, still: true, shared: true);
-    final w = MediaQuery.of(context).size.width;
-    return AnimatedBuilder(
-      animation: Listenable.merge([a, b]),
-      child: const Aurora(page: 0, still: true, shared: true),
-      builder: (_, child) => Transform.translate(offset: Offset(-((1 - a.value) * w - b.value * w / 3), 0), child: child),
-    );
+    return _FixedToScreen(repaint: Listenable.merge([a, b]), child: const Aurora(page: 0, still: true, shared: true));
+  }
+}
+
+class _FixedToScreen extends SingleChildRenderObjectWidget {
+  final Listenable repaint;
+  const _FixedToScreen({required this.repaint, super.child});
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFixedToScreen(repaint);
+  @override
+  void updateRenderObject(BuildContext context, _RenderFixedToScreen renderObject) => renderObject.repaint = repaint;
+}
+
+class _RenderFixedToScreen extends RenderProxyBox {
+  _RenderFixedToScreen(this._repaint);
+  Listenable _repaint;
+  set repaint(Listenable v) {
+    if (identical(v, _repaint)) return;
+    if (attached) _repaint.removeListener(markNeedsPaint);
+    _repaint = v;
+    if (attached) _repaint.addListener(markNeedsPaint);
+  }
+
+  @override
+  bool get isRepaintBoundary => true;      // seule cette couche se repeint à chaque image ; le fond (déjà mis en cache) est juste repositionné
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _repaint.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _repaint.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final c = child;
+    if (c == null) return;
+    Offset g;
+    try {
+      g = localToGlobal(Offset.zero);
+    } catch (_) {
+      g = Offset.zero;
+    }
+    // le fond est peint avec son coin haut-gauche au coin de l'écran, puis découpé à la page : visible = exactement ce qu'il y a sous la page
+    context.pushClipRect(true, offset, Offset.zero & size, (ctx, off) => ctx.paintChild(c, off - g));
   }
 }
 

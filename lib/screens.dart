@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
 import 'package:http/http.dart' as http;
@@ -2724,7 +2723,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (Device.tv) sw('Direct : lecteur Android (essai, sans guide ni qualités)', CupertinoIcons.tv, const Color(0xFF64D2FF), 'exo_live', false),
         if (Device.tv) sw('Lecteur Android (ExoPlayer) pour les films', CupertinoIcons.play_rectangle_fill, const Color(0xFF30D158), 'exo_tv', true),
         if (Device.tv) sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', true),
-        if (Device.tv) sw('Tampon sur disque (essai)', CupertinoIcons.cloud_download, const Color(0xFF64D2FF), 'disk_cache', false),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
       ]),
       ('Apparence', '', CupertinoIcons.paintbrush, [
@@ -2837,77 +2835,90 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ));
     }
-    // 09/12 : réglages simplifiés en 6 rubriques. iPhone : une page de grandes tuiles, chaque tuile ouvre sa rubrique ; iPad : deux colonnes (rubriques à gauche, contenu à droite)
+    // 10/12 : réglages en 6 rubriques, présentés à plat comme les Réglages d'iPadOS : lignes sans cadre, icônes en carrés de couleur, blocs séparés par de l'espace.
+    // iPhone : liste groupée, chaque ligne ouvre sa rubrique ; iPad : rubriques à gauche, contenu à droite.
     final closeBtn = RoundButton(size: 44, label: widget.popup ? 'Fermer' : 'Retour', onTap: _leave, child: widget.popup ? const Icon(Icons.close_rounded, size: 22) : const Ic('back', size: 20));
+    const catColors = [Color(0xFF0A84FF), Color(0xFFFF375F), Color(0xFFAF52DE), Color(0xFF30B0C7), Color(0xFF30D158), Color(0xFF8E8E93)];
     const resumes = <String, String>{
-      'Compte et profils': 'Profil · mode enfant · télé · sources',
-      'Lecture': 'Qualité · langues · tampon',
-      'Apparence': 'Fond · onglets · accueil · sport',
-      'Bibliothèque': 'Catégories · téléchargements · mise à jour',
-      'Aide': 'Tester ma source · retour · confidentialité',
-      'Avancé': 'Journal · cache · réparation',
+      'Compte et profils': 'Profil, mode enfant, sources',
+      'Lecture': 'Qualité, langues, tampon',
+      'Apparence': 'Fond, onglets, accueil',
+      'Bibliothèque': 'Catégories, téléchargements',
+      'Aide': 'Tester ma source, retour',
+      'Avancé': 'Journal, cache, réparation',
     };
     final nCat = groups.length - 1;      // la dernière entrée (déconnexion) est un bouton rouge à part
     final profileCard = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
       child: FocusCard(
-        radius: 18,
+        radius: 16,
+        focusScale: 1.0,
         onTap: () => Navigator.push(context, softRoute((_) => ProfilsScreen(onSwitch: widget.onSwitch ?? () {}))),
         child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: kGlass, borderRadius: BorderRadius.circular(18), border: Border.all(color: kEdge, width: 0.8)),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(16)),
           child: Row(children: [
             Container(
-              width: 52,
-              height: 52,
+              width: 46,
+              height: 46,
               alignment: Alignment.center,
               decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFF6B73), Color(0xFFB3202A)])),
-              child: Text(profName.isEmpty ? '?' : profName.characters.first.toUpperCase(), style: T(22, w: 800)),
+              child: Text(profName.isEmpty ? '?' : profName.characters.first.toUpperCase(), style: T(20, w: 800)),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(profName, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(19, w: 700, ls: -0.02)),
-                const SizedBox(height: 2),
-                Text(acctVal, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(13.5, color: Account.expired ? const Color(0xFFFF6B7A) : kMut)),
+                Text(profName, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(18, w: 700, ls: -0.02)),
+                const SizedBox(height: 1),
+                Text(acctVal, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(13, color: Account.expired ? const Color(0xFFFF6B7A) : kMut)),
               ]),
             ),
-            const Icon(CupertinoIcons.chevron_right, color: kMut, size: 16),
+            const Icon(CupertinoIcons.chevron_right, color: kMut, size: 15),
           ]),
         ),
       ),
     );
-    Widget tile(int i, {required bool selected, required VoidCallback onTap}) {
-      final danger = i == nCat;
-      final col = danger ? const Color(0xFFFF453A) : kText;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: FocusCard(
-          radius: 16,
+    Widget glyph(int i) => Container(width: 32, height: 32, decoration: BoxDecoration(color: catColors[i], borderRadius: BorderRadius.circular(8)), child: Icon(groups[i].$3, size: 19, color: Colors.white));
+    Widget catRow(int i, {required bool selected, required bool summary, required VoidCallback onTap}) => FocusCard(
+          radius: 12,
+          focusScale: 1.0,
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            decoration: BoxDecoration(color: selected ? const Color(0x26FFFFFF) : kGlass, borderRadius: BorderRadius.circular(16), border: Border.all(color: selected ? const Color(0x55FFFFFF) : kEdge, width: 0.8)),
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: summary ? 11 : 9),
+            decoration: BoxDecoration(color: selected ? const Color(0x2EFFFFFF) : Colors.transparent, borderRadius: BorderRadius.circular(12)),
             child: Row(children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), color: danger ? const Color(0x33FF453A) : const Color(0x1FFFFFFF)),
-                child: Icon(groups[i].$3, size: 22, color: danger ? const Color(0xFFFF453A) : Colors.white),
-              ),
-              const SizedBox(width: 14),
+              glyph(i),
+              const SizedBox(width: 13),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(danger ? 'Déconnexion et suppression' : groups[i].$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(17, w: 700, color: col)),
-                  if (!danger && (resumes[groups[i].$1] ?? '').isNotEmpty) ...[const SizedBox(height: 2), Text(resumes[groups[i].$1]!, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(13, color: kMut))],
+                  Text(groups[i].$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(17, w: 600)),
+                  if (summary) Padding(padding: const EdgeInsets.only(top: 1), child: Text(resumes[groups[i].$1] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: T(12.5, color: kMut))),
                 ]),
               ),
-              if (!selected) const Icon(CupertinoIcons.chevron_right, color: kMut, size: 15),
+              if (!selected) const Icon(CupertinoIcons.chevron_right, color: kMut, size: 14),
             ]),
           ),
-        ),
-      );
-    }
+        );
+    Widget dangerRow(VoidCallback onTap, {bool selected = false}) => FocusCard(
+          radius: 12,
+          focusScale: 1.0,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            decoration: BoxDecoration(color: selected ? const Color(0x33FF453A) : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              Container(width: 32, height: 32, decoration: BoxDecoration(color: const Color(0xFFFF453A), borderRadius: BorderRadius.circular(8)), child: Icon(groups[nCat].$3, size: 19, color: Colors.white)),
+              const SizedBox(width: 13),
+              Expanded(child: Text('Déconnexion et suppression', maxLines: 1, overflow: TextOverflow.ellipsis, style: T(16, w: 600, color: const Color(0xFFFF453A)))),
+            ]),
+          ),
+        );
+    Widget block(List<Widget> rows) => Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: const Color(0x0FFFFFFF), borderRadius: BorderRadius.circular(16)),
+          child: Column(children: rows),
+        );
 
     if (MediaQuery.sizeOf(context).width >= 700) {
       final cur = _sec.clamp(0, groups.length - 1);
@@ -2916,17 +2927,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           backgroundColor: Colors.transparent,
           body: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
-              width: 300,
-              child: ListView(padding: EdgeInsets.only(top: pad.top + 14, bottom: 30 + pad.bottom), children: [
-                Padding(padding: const EdgeInsets.fromLTRB(20, 0, 16, 14), child: Text('Réglages', style: T(28, w: 800))),
+              width: 310,
+              child: ListView(padding: EdgeInsets.only(top: pad.top + 18, bottom: 24 + pad.bottom), children: [
+                Padding(padding: const EdgeInsets.fromLTRB(26, 0, 16, 18), child: Text('Réglages', style: T(30, w: 800, ls: -0.03))),
                 profileCard,
-                for (var i = 0; i < groups.length; i++) tile(i, selected: i == cur, onTap: () => setState(() => _sec = i)),
+                block([for (var i = 0; i < 4; i++) catRow(i, selected: i == cur, summary: false, onTap: () => setState(() => _sec = i))]),
+                block([for (var i = 4; i < nCat; i++) catRow(i, selected: i == cur, summary: false, onTap: () => setState(() => _sec = i))]),
+                block([dangerRow(() => setState(() => _sec = nCat), selected: cur == nCat)]),
               ]),
             ),
+            Container(width: 1, margin: EdgeInsets.only(top: pad.top + 22, bottom: 22), color: const Color(0x14FFFFFF)),
             Expanded(
-              child: ListView(key: ValueKey(cur), padding: EdgeInsets.fromLTRB(0, pad.top + 14, 12, 50 + pad.bottom), children: [
+              child: ListView(key: ValueKey(cur), padding: EdgeInsets.fromLTRB(0, pad.top + 18, 12, 50 + pad.bottom), children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(26, 0, 12, 14),
+                  padding: const EdgeInsets.fromLTRB(26, 0, 14, 16),
                   child: Row(children: [
                     Expanded(child: Text(cur == nCat ? 'Déconnexion et suppression' : groups[cur].$1, style: T(26, w: 800, ls: -0.03))),
                     closeBtn,
@@ -2944,17 +2958,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: Colors.transparent,
         body: ListView(padding: EdgeInsets.fromLTRB(pad.left, 0, pad.right, 40 + pad.bottom), children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(20, pad.top + 14, 16, 14),
+            padding: EdgeInsets.fromLTRB(22, pad.top + 16, 16, 18),
             child: Row(children: [
               Expanded(child: Text('Réglages', style: T(30, w: 800, ls: -0.03))),
               closeBtn,
             ]),
           ),
           profileCard,
-          const SizedBox(height: 6),
-          for (var i = 0; i < nCat; i++) tile(i, selected: false, onTap: () => _page(groups[i].$1, () => [content(i)])),
-          const SizedBox(height: 14),
-          tile(nCat, selected: false, onTap: () => _page('Déconnexion et suppression', () => [content(nCat)])),
+          block([for (var i = 0; i < 4; i++) catRow(i, selected: false, summary: true, onTap: () => _page(groups[i].$1, () => [content(i)]))]),
+          block([for (var i = 4; i < nCat; i++) catRow(i, selected: false, summary: true, onTap: () => _page(groups[i].$1, () => [content(i)]))]),
+          block([dangerRow(() => _page('Déconnexion et suppression', () => [content(nCat)]))]),
         ]),
       ),
     );
@@ -3242,7 +3255,6 @@ class _DetailScreenState extends State<DetailScreen> {
   int season = 0, ver = 0;
   bool _more = false;      // résumé déplié
   String? error;
-  Color? _amb;      // couleur dominante de l'affiche : le fond de l'appli la reprend en fondu
 
   @override
   void initState() {
@@ -3250,18 +3262,6 @@ class _DetailScreenState extends State<DetailScreen> {
     _initVer();
     _loadFiche();
     _load();
-    Ambient.fromUrl(widget.item.icon).then((c) {
-      if (mounted && c != null) {
-        _amb = c;
-        Ambient.tint.value = c;
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    if (_amb != null && Ambient.tint.value == _amb) Ambient.tint.value = null;
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -3808,7 +3808,7 @@ String trackName(String? lang, String? title, int i) {
 int vfScore(String? title, String? lang) {
   final t = '${title ?? ''} ${lang ?? ''}'.toLowerCase();
   if (RegExp(r'vfq|vfc|qu[eé]b|canad|fr[-_ ]?ca|\bcan\b').hasMatch(t)) return -50;
-  if (RegExp(r'vff|vf1|france|fr[-_ ]?fr|\bfrench \(fr|français \(fr|francais \(fr').hasMatch(t)) return 50;
+  if (RegExp(r'vff|vf1|true ?french|france|fr[-_ ]?fr|\bfrench \(fr|français \(fr|francais \(fr').hasMatch(t)) return 50;
   if (RegExp(r'vfi|vf2|belg|suisse|swiss|fr[-_ ]?(be|ch)').hasMatch(t)) return -10;
   return 0;
 }
@@ -3858,7 +3858,16 @@ List<Prog> dedupCont(List<Prog> l) {
 class _PlayerScreenState extends State<PlayerScreen> {
   static const _pip = MethodChannel('minou/pip');
   /// mémoire du tampon (06/12) : un film HD fait ~1,5 Mo/s, donc 32 Mo = ~20 s seulement ; le tampon de 90 s demandé n'était jamais atteint (coupures répétées sur le Retro)
-  static int get _cacheBytes => (Device.tv ? 96 : (Perf.lite ? 32 : 128)) * 1024 * 1024;
+  static bool get _phone {
+    try {
+      final v = WidgetsBinding.instance.platformDispatcher.views.first;
+      return v.physicalSize.shortestSide / v.devicePixelRatio < 600;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static int get _cacheBytes => (Device.tv ? 96 : (Perf.lite ? 32 : (_phone ? 64 : 128))) * 1024 * 1024;
   late final Player player = Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
   late final VideoController controller = Device.tv && Store.flag('vo_embed', true) ? VideoController(player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player);
   Timer? _t;
@@ -3978,12 +3987,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// tampon réglable (Réglages › Lecture) : secondes d'avance gardées en mémoire, et d'attente après une coupure
   /// attente après une coupure (films) : courte la 1re fois (15 s), doublée à chaque nouvelle coupure, jamais au-delà du réglage ni de ce que la mémoire peut contenir
   int _stalls = 0;
-  bool _diskCache = false;      // télé : tampon sur le disque (2 Go, ~10 min d'avance) pour absorber les creux du fournisseur
   StreamSubscription<bool>? _stallSub;
   Timer? _freezeT;      // image figée alors que le son continue (rendu direct de la télé) : on recale la lecture
   int _freezeN = 0;
   int get _resumeWait {
-    final cap = _diskCache ? 90 : (_cacheBytes / (1.5 * 1024 * 1024)).floor();
+    final cap = (_cacheBytes / (1.5 * 1024 * 1024)).floor();
     final w = bufSecs > cap ? cap : bufSecs;
     if (_live) return w;
     final a = 15 * (1 << (_stalls > 6 ? 6 : _stalls));
@@ -4007,23 +4015,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await n.setProperty('cache-pause-initial', 'yes');      // le film ne démarre qu'avec un premier tampon : moins de coupures dans les premières minutes
       await n.setProperty('network-timeout', '20');
       await n.setProperty('stream-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=4');      // une coupure réseau brève reprend toute seule
-      if (Device.tv && !kIsWeb && Store.flag('disk_cache', false)) {      // 07/12 : essai (désactivé par défaut : il faisait saccader la lecture)
-        try {      // sur la télé le tampon va sur le disque (la mémoire ne tient que ~1 min 30) ; si le lecteur refuse, on garde le tampon en mémoire
-          final dir = Directory('${(await getTemporaryDirectory()).path}/minou_cache');
-          if (!dir.existsSync()) dir.createSync(recursive: true);
-          await n.setProperty('cache', 'yes');
-          await n.setProperty('demuxer-cache-dir', dir.path);
-          await n.setProperty('cache-on-disk', 'yes');
-          await n.setProperty('demuxer-max-bytes', '2GiB');
-          await n.setProperty('demuxer-max-back-bytes', '128MiB');
-          await n.setProperty('demuxer-readahead-secs', '600');
-          await n.setProperty('cache-secs', '600');
-          _diskCache = true;
-          await n.setProperty('cache-pause-wait', '$_resumeWait');
-        } catch (_) {
-          _diskCache = false;
-        }
-      }
     } catch (_) {}
   }
 
@@ -4320,9 +4311,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (Connect.canSend) {
       await Connect.kick();
       Journal.add('Source à un écran : demande d\'arrêt envoyée aux autres appareils');
-      await Future<void>.delayed(const Duration(seconds: 4));
+      await _waitLineFree(x);
     }
     return true;
+  }
+
+  /// 10/12 : après la demande d'arrêt, on regarde toutes les 600 ms si le fournisseur a libéré la ligne et on repart aussitôt (4 s au plus ; avant : toujours 4 s d'attente)
+  Future<void> _waitLineFree(Xtream x) async {
+    final t0 = DateTime.now();
+    while (DateTime.now().difference(t0) < const Duration(seconds: 4)) {
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      try {
+        await x.refreshInfo().timeout(const Duration(seconds: 2));
+        if ((int.tryParse(x.info['active'] ?? '') ?? 0) < 1) {
+          Journal.add('Source à un écran : ligne libérée en ${DateTime.now().difference(t0).inMilliseconds} ms');
+          return;
+        }
+      } catch (_) {}
+    }
   }
 
   /// source à un seul écran : on demande à l'autre appareil de lâcher la source, puis on relance

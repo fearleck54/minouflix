@@ -46,11 +46,11 @@ class _SourcesState extends State<SourcesScreen> {
     final c = TextEditingController(text: init);
     return showDialog<String>(
       context: context,
-      builder: (_) => AppDialog(
+      builder: (dctx) => AppDialog(
         backgroundColor: kBg2,
         title: Text(title, style: T(18, w: 700)),
-        content: AppField(controller: c, autofocus: true, textCapitalization: TextCapitalization.words, onSubmitted: (v) => Navigator.pop(context, v), decoration: InputDecoration(hintText: hint)),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')), TextButton(onPressed: () => Navigator.pop(context, c.text), child: const Text('OK'))],
+        content: AppField(controller: c, autofocus: true, textCapitalization: TextCapitalization.words, onSubmitted: (v) => Navigator.pop(dctx, v), decoration: InputDecoration(hintText: hint)),
+        actions: [TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('Annuler')), TextButton(onPressed: () => Navigator.pop(dctx, c.text), child: const Text('OK'))],
       ),
     );
   }

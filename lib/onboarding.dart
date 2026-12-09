@@ -1075,15 +1075,12 @@ class AuroraState extends State<Aurora> with SingleTickerProviderStateMixin {
         valueListenable: Aurora.tick,
         builder: (_, __, ___) {
           final st = Aurora.current;
-          return ValueListenableBuilder<Color?>(
-            valueListenable: Ambient.tint,
-            builder: (_, amb, __) => TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: amb ?? st.$5 ?? widget.tint ?? const Color(0xFF7A5CFF)),
-              duration: Duration(milliseconds: Perf.lite ? 0 : 900),
-              builder: (_, col, __) => AnimatedBuilder(
-                animation: anim ? AuroraClock.t : _c,
-                builder: (_, __) => CustomPaint(painter: _AuroraPainter(anim ? AuroraClock.t.value : _c.value, col ?? const Color(0xFF7A5CFF), widget.page, st.$3, st.$4, st.$6, amb != null)),
-              ),
+          return TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: st.$5 ?? widget.tint ?? const Color(0xFF7A5CFF)),
+            duration: Duration(milliseconds: Perf.lite ? 0 : 800),
+            builder: (_, col, __) => AnimatedBuilder(
+              animation: anim ? AuroraClock.t : _c,
+              builder: (_, __) => CustomPaint(painter: _AuroraPainter(anim ? AuroraClock.t.value : _c.value, col ?? const Color(0xFF7A5CFF), widget.page, st.$3, st.$4, st.$6)),
             ),
           );
         },
@@ -1098,8 +1095,7 @@ class _AuroraPainter extends CustomPainter {
   final int page;
   final Color c1, c2;
   final double k;      // force des halos
-  final bool amb;      // couleur tirée de l'affiche : halos plus marqués
-  _AuroraPainter(this.t, this.third, this.page, this.c1, this.c2, this.k, [this.amb = false]);
+  _AuroraPainter(this.t, this.third, this.page, this.c1, this.c2, this.k);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1112,9 +1108,9 @@ class _AuroraPainter extends CustomPainter {
       canvas.drawCircle(c, r, Paint()..shader = ui.Gradient.radial(c, r, [col.withOpacity(op * k), col.withOpacity(0)]));
     }
 
-    blob(Offset(w * 0.15 - shift + 0.08 * w * math.sin(a), h * 0.10 + 0.08 * h * math.cos(a)), amb ? Color.lerp(c1, third, 0.5)! : c1, amb ? 0.28 : 0.20);
+    blob(Offset(w * 0.15 - shift + 0.08 * w * math.sin(a), h * 0.10 + 0.08 * h * math.cos(a)), c1, 0.20);
     blob(Offset(w * 0.90 - shift + 0.08 * w * math.sin(a + 2.1), h * 0.55 + 0.08 * h * math.cos(a + 2.1)), c2, 0.26);     // rouge du logo
-    blob(Offset(w * 0.30 - shift + 0.08 * w * math.sin(a + 4.2), h * 0.95 + 0.08 * h * math.cos(a + 4.2)), third, amb ? 0.36 : 0.18);
+    blob(Offset(w * 0.30 - shift + 0.08 * w * math.sin(a + 4.2), h * 0.95 + 0.08 * h * math.cos(a + 4.2)), third, 0.18);
     // voile du bas : le texte et le bouton restent lisibles
     canvas.drawRect(
       Rect.fromLTWH(0, h * 0.62, w, h * 0.38),
@@ -1123,7 +1119,7 @@ class _AuroraPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_AuroraPainter o) => o.t != t || o.third != third || o.page != page || o.c1 != c1 || o.c2 != c2 || o.k != k || o.amb != amb;
+  bool shouldRepaint(_AuroraPainter o) => o.t != t || o.third != third || o.page != page || o.c1 != c1 || o.c2 != c2 || o.k != k;
 }
 
 // ======================================================================= coche du récap

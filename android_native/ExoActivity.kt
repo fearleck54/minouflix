@@ -80,7 +80,7 @@ class ExoActivity : Activity() {
         val t = ((f.label ?: "") + " " + (f.language ?: "") + " " + (f.id ?: "")).lowercase()
         return when {
             Regex("vfq|vfc|qu[eé]b|canad|fr[-_ ]?ca").containsMatchIn(t) -> -50
-            Regex("vff|vf1|france|fr[-_ ]?fr").containsMatchIn(t) -> 50
+            Regex("vff|vf1|true ?french|france|fr[-_ ]?fr").containsMatchIn(t) -> 50
             Regex("vfi|vf2|belg|suisse|swiss|fr[-_ ]?(be|ch)").containsMatchIn(t) -> -10
             else -> 0
         }
