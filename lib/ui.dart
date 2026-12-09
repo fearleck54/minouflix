@@ -48,7 +48,7 @@ TextStyle T(double size, {double w = 400, Color color = kText, double ls = 0, do
       fontWeight: FontWeight.values[((w / 100).round() - 1).clamp(0, 8)],
       fontVariations: [ui.FontVariation('wght', w)],
       color: color,
-      letterSpacing: ls * size,
+      letterSpacing: (ls != 0 ? ls : (size >= 30 ? -0.024 : (size >= 22 ? -0.014 : (size >= 17 && w >= 650 ? -0.006 : 0)))) * size,      // 09/12 : titres plus serrés, comme une police d'affichage
       height: h,
     );
 
@@ -358,8 +358,8 @@ class _FocusCardState extends State<FocusCard> {
           onTapCancel: () => setState(() => pressed = false),
           child: AnimatedScale(
             scale: pressed ? 0.955 : (focused && !Perf.lite ? widget.focusScale : 1),      // télé : pas d'agrandissement (retracer l'affiche à chaque image fait saccader), l'anneau suffit
-            duration: Duration(milliseconds: Perf.lite ? 60 : 160),
-            curve: Curves.easeOut,
+            duration: Duration(milliseconds: Perf.lite ? 60 : 200),
+            curve: Perf.lite ? Curves.easeOut : (pressed ? Curves.easeOut : Curves.easeOutBack),      // 09/12 : léger ressort quand on relâche
             child: AnimatedContainer(
               duration: Duration(milliseconds: Perf.lite ? 0 : 150),
               // anneau à deux tons (blanc + noir : contraste de luminosité, lisible aussi en cas de daltonisme) : visible aussi bien sur une affiche claire que sur un fond sombre
@@ -454,7 +454,7 @@ class Glass extends StatelessWidget {
   final Color color;
   final double blur;
   final Color edge;
-  const Glass({super.key, required this.child, this.radius = 28, this.color = kGlass, this.blur = 22, this.edge = kEdge});
+  const Glass({super.key, required this.child, this.radius = 28, this.color = kGlass, this.blur = 26, this.edge = kEdge});
 
   @override
   Widget build(BuildContext context) => Perf.lite
@@ -463,7 +463,16 @@ class Glass extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         child: BackdropFilter(
           filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius), border: Border.all(color: edge)), child: child),
+          child: Container(
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: edge),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1FFFFFFF), Color(0x05FFFFFF)]),      // 09/12 : reflet doux en haut du verre
+              boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 24, spreadRadius: -8, offset: Offset(0, 10))],
+            ),
+            child: child,
+          ),
         ),
       );
 }
@@ -982,7 +991,7 @@ class _Slide extends StatelessWidget {
           final meta = [item.kind == Kind.series ? 'Série' : 'Film', if (d != null && d.year.isNotEmpty) d.year else if (item.year.isNotEmpty) item.year, if (item.rating >= 1) '★ ${item.rating.toStringAsFixed(1)}'].join('  ·  ');
           final plot = f != null && f.plot.isNotEmpty ? f.plot : (d?.plot ?? '');
           return Stack(fit: StackFit.expand, children: [
-            Perf.lite ? fadeBackdrop(img, item.icon) : Opacity(opacity: 0.92, child: fadeBackdrop(img, item.icon)),
+            Perf.lite ? fadeBackdrop(img, item.icon) : KenBurns(child: Opacity(opacity: 0.92, child: fadeBackdrop(img, item.icon))),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .22, .42, .97], colors: [Color(0x6606080D), Color(0x0006080D), Color(0x0006080D), kBg]))),
             Padding(
               padding: EdgeInsets.fromLTRB(20, 0, wide ? 400 : 20, 34),
@@ -1559,6 +1568,57 @@ class DsBg extends StatelessWidget {
   Widget build(BuildContext context) => Stack(children: [const Positioned.fill(child: FixedAurora()), child]);
 }
 
+/// couleur dominante d'une image (affiche) : le fond de l'appli la reprend en fondu sur les fiches. Petit échantillon (48 px de large) : quelques Ko de mémoire.
+class Ambient {
+  static final tint = ValueNotifier<Color?>(null);
+  static final _cache = <String, Color?>{};
+
+  static Future<Color?> fromUrl(String url) async {
+    if (url.isEmpty || Perf.lite) return null;
+    if (_cache.containsKey(url)) return _cache[url];
+    Color? out;
+    try {
+      final done = Completer<ui.Image?>();
+      final stream = ResizeImage(CachedNetworkImageProvider(url), width: 48, allowUpscaling: false).resolve(ImageConfiguration.empty);
+      late ImageStreamListener l;
+      l = ImageStreamListener((info, _) {
+        if (!done.isCompleted) done.complete(info.image.clone());
+        stream.removeListener(l);
+      }, onError: (_, __) {
+        if (!done.isCompleted) done.complete(null);
+        stream.removeListener(l);
+      });
+      stream.addListener(l);
+      final img = await done.future.timeout(const Duration(seconds: 6), onTimeout: () => null);
+      if (img != null) {
+        final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+        img.dispose();
+        if (bd != null) {
+          final wgt = List<double>.filled(12, 0), hs = List<double>.filled(12, 0), ss = List<double>.filled(12, 0), vs = List<double>.filled(12, 0);
+          for (var i = 0; i + 3 < bd.lengthInBytes; i += 4 * 3) {
+            final c = HSVColor.fromColor(Color.fromARGB(255, bd.getUint8(i), bd.getUint8(i + 1), bd.getUint8(i + 2)));
+            if (c.value < 0.22 || c.saturation < 0.22) continue;
+            final b = (c.hue / 30).floor().clamp(0, 11).toInt();
+            final k = c.saturation * c.saturation * c.value;
+            wgt[b] += k;
+            hs[b] += c.hue * k;
+            ss[b] += c.saturation * k;
+            vs[b] += c.value * k;
+          }
+          var best = 0;
+          for (var b = 1; b < 12; b++) {
+            if (wgt[b] > wgt[best]) best = b;
+          }
+          if (wgt[best] > 0.5) out = HSVColor.fromAHSV(1, hs[best] / wgt[best], (ss[best] / wgt[best] * 1.1).clamp(0.45, 1.0), (vs[best] / wgt[best]).clamp(0.55, 0.9)).toColor();
+        }
+      }
+    } catch (_) {}
+    _cache[url] = out;
+    if (_cache.length > 60) _cache.remove(_cache.keys.first);
+    return out;
+  }
+}
+
 /// fond fixe à l'écran (09/12, retour par balayage sur iPhone) : chaque page dessine son fond, qui glissait avec elle ; ici on annule le glissement de la page
 /// (la page entre par la droite, la page dessous recule d'un tiers) : les deux fonds se raccordent et ne bougent plus pendant la transition
 class FixedAurora extends StatelessWidget {
@@ -1567,11 +1627,11 @@ class FixedAurora extends StatelessWidget {
   Widget build(BuildContext context) {
     final route = ModalRoute.of(context);
     final a = route?.animation, b = route?.secondaryAnimation;
-    if (Device.tv || route is! CupertinoPageRoute || a == null || b == null) return const Aurora(page: 0, still: true);
+    if (Device.tv || route is! CupertinoPageRoute || a == null || b == null) return const Aurora(page: 0, still: true, shared: true);
     final w = MediaQuery.of(context).size.width;
     return AnimatedBuilder(
       animation: Listenable.merge([a, b]),
-      child: const Aurora(page: 0, still: true),
+      child: const Aurora(page: 0, still: true, shared: true),
       builder: (_, child) => Transform.translate(offset: Offset(-((1 - a.value) * w - b.value * w / 3), 0), child: child),
     );
   }
@@ -2141,4 +2201,40 @@ class _HRailState extends State<HRail> {
       if (_r) _arrow(false),
     ]);
   }
+}
+
+
+/// zoom très lent et léger sur l'image du grand visuel (iPhone, iPad, PC) : l'image « respire » ; rien sur la télé ni en mode « réduire les animations »
+class KenBurns extends StatefulWidget {
+  final Widget child;
+  const KenBurns({super.key, required this.child});
+  @override
+  State<KenBurns> createState() => _KenBurnsState();
+}
+
+class _KenBurnsState extends State<KenBurns> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 18));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (Perf.lite || Device.tv || MediaQuery.of(context).disableAnimations) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) => Transform.scale(scale: 1.0 + 0.07 * Curves.easeInOut.transform(_c.value), alignment: const Alignment(0.2, -0.3), child: child),
+      );
 }

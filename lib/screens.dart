@@ -2678,6 +2678,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     const sOpts = [('', 'Automatique'), ('no', 'Aucun'), ('fr', 'Français'), ('en', 'Anglais'), ('es', 'Espagnol'), ('de', 'Allemand'), ('pt', 'Portugais')];
     Widget sw(String t, IconData i, Color c, String k, bool def) => _row(i, c, t, on: Store.flag(k, def), onTap: () async {
           await Store.setFlag(k, !Store.flag(k, def));
+          if (k == 'bg_anim') Aurora.tick.value++;
           if (mounted) setState(() {});
         });
     // (nom dans la liste, titre de section, icône, lignes) : même arbre sur téléphone, tablette et télé
@@ -2714,6 +2715,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               await Store.setStr('bg_style', v);
               Aurora.tick.value++;
             }, foot: 'Le même fond sur tous les écrans.')),
+        if (!Device.tv && !isPc) sw('Fond animé (halos qui dérivent)', CupertinoIcons.sparkles, const Color(0xFFBF5AF2), 'bg_anim', false),
         _row(CupertinoIcons.rectangle_split_3x1_fill, const Color(0xFF5E5CE6), 'Onglets', value: '${Store.tabsVisible().length} onglets', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TabsSettings()))),
         if (!kid) _row(CupertinoIcons.sportscourt_fill, const Color(0xFFFF9F0A), 'Sport', value: '${Store.sportKeys.length} championnats', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => SportSettings(onKeys: (k) async {
               await Store.saveSportKeys(k);
@@ -3146,6 +3148,7 @@ class _DetailScreenState extends State<DetailScreen> {
   int season = 0, ver = 0;
   bool _more = false;      // résumé déplié
   String? error;
+  Color? _amb;      // couleur dominante de l'affiche : le fond de l'appli la reprend en fondu
 
   @override
   void initState() {
@@ -3153,6 +3156,18 @@ class _DetailScreenState extends State<DetailScreen> {
     _initVer();
     _loadFiche();
     _load();
+    Ambient.fromUrl(widget.item.icon).then((c) {
+      if (mounted && c != null) {
+        _amb = c;
+        Ambient.tint.value = c;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_amb != null && Ambient.tint.value == _amb) Ambient.tint.value = null;
+    super.dispose();
   }
 
   Future<void> _load() async {
