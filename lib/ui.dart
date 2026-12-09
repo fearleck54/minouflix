@@ -9,6 +9,7 @@ import 'package:flutter/material.dart' as mat show Text;
 import 'journal.dart';
 import 'l10n.dart';
 export 'l10n.dart' show L;
+import 'package:flutter/rendering.dart' show RenderProxyBox, PipelineOwner, PaintingContext;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'epg.dart';
