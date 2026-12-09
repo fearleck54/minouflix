@@ -1234,7 +1234,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// réglages : fenêtre flottante sur iPhone et iPad (ses sous-pages restent dans la fenêtre), page comme avant sur la télé
   Route<void> _settingsRoute(Widget Function(bool popup) build) => Device.tv
       ? softRoute((_) => build(false))
-      : SheetRoute<void>(builder: (_) => PopupCard(child: Navigator(onGenerateRoute: (_) => CupertinoPageRoute<void>(builder: (_) => build(true)))));
+      : SheetRoute<void>(builder: (_) => PopupCard(child: Navigator(onGenerateRoute: (_) => softRoute<void>((_) => build(true)))));
 
   void _settings() => Navigator.push(
         context,
