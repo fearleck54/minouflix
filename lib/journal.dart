@@ -46,6 +46,7 @@ class Journal {
       if (st != null) body += '\n${st.toString().split('\n').take(8).join('\n')}';
       if (body.length > 2000) body = body.substring(0, 2000);
       final line = '$head  ${scrub(body)}\n';
+      debugPrint('JRN ${line.trim()}');      // aussi dans le journal système (adb logcat), identifiants déjà retirés
       final f = _f;
       if (f == null) {
         if (_mem.length < 200) _mem.add(line);

@@ -70,7 +70,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
         override fun dispose() { p?.clearVideoSurfaceView(sv); frame = null; aspect = null; sv = null }
     }
 
-    private fun ev(m: Map<String, Any?>) { h.post { ch.invokeMethod("ev", m) } }
+    private fun ev(m: Map<String, Any?>) { if (m["t"] != "p") android.util.Log.i("MinouEngine", m.toString().take(300)); h.post { ch.invokeMethod("ev", m) } }
 
     private fun build() {
         p?.release()
@@ -102,6 +102,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
     }
 
     private fun recover(e: PlaybackException) {
+        android.util.Log.e("MinouEngine", "erreur lecture " + e.errorCodeName + " " + e.message, e)
         val pl = p ?: return
         if (pl.currentPosition > 0) lastPos = pl.currentPosition
         if (tries >= 3) { ev(mapOf("t" to "err", "msg" to "Failed to open: ${e.errorCodeName}")); return }
@@ -158,6 +159,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
     private fun onCall(call: MethodCall, r: MethodChannel.Result) {
         when (call.method) {
             "open" -> {
+                android.util.Log.i("MinouEngine", "open start=${call.argument<Any>("start")} buf=${call.argument<Any>("buf")}")
                 url = call.argument<String>("url") ?: ""
                 ua = call.argument<String>("ua") ?: ua
                 bufS = (call.argument<Int>("buf") ?: bufS).coerceIn(20, 150)
