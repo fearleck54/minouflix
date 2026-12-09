@@ -153,6 +153,7 @@ jobs:
           main = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)[0]
           kdir = os.path.dirname(main)
           shutil.copy("android_native/ExoActivity.kt", os.path.join(kdir, "ExoActivity.kt"))
+          shutil.copy("android_native/MinouEngine.kt", os.path.join(kdir, "MinouEngine.kt"))
           k = open(main, encoding="utf-8").read()
           if "import android.content.Intent" not in k:
               k = k.replace("import android.os.Build", "import android.content.Intent\nimport android.os.Build", 1)
@@ -166,7 +167,7 @@ jobs:
                   """
           marker = 'MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "minou/fps")'
           assert marker in k
-          k = k.replace(marker, blk + marker, 1)
+          k = k.replace(marker, "MinouEngine(this, flutterEngine.dartExecutor.binaryMessenger, flutterEngine.platformViewsController.registry)\n                  " + blk + marker, 1)
           k = k.replace("class MainActivity : FlutterActivity() {", """class MainActivity : FlutterActivity() {
               private var exoResult: MethodChannel.Result? = null
               override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

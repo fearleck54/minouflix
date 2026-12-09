@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'about.dart';
 import 'epg.dart';
+import 'exo_engine.dart';
 import 'extras.dart';
 import 'journal.dart';
 import 'perf_log.dart';
@@ -3722,6 +3723,7 @@ const _exoCh = MethodChannel('minou/exo');
 /// Renvoie false si le lecteur natif n'est pas utilisable (autre appareil, réglage coupé, échec) : l'appelant ouvre alors l'ancien lecteur (mpv).
 Future<bool> exoPlay(String url, String title, {Prog? prog, List<(String, String, Prog)> next = const []}) async {
   if (kIsWeb || !Platform.isAndroid || !Device.tv || !Store.flag('exo_tv', true) || url.contains('/live/')) return false;
+  if (!Store.flag('exo_old', false)) return false;      // 09/12 : le lecteur MinouFlix (même interface que l'iPhone) fait désormais le travail avec le moteur ExoPlayer
   try {
     const codes = {'fr': 'fre,fra,fr', 'en': 'eng,en', 'es': 'spa,es', 'de': 'ger,deu,de', 'pt': 'por,pt'};
     final pref = Store.str('pref_aud').isNotEmpty ? Store.str('pref_aud') : L.lang;
@@ -3867,8 +3869,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   static int get _cacheBytes => (Device.tv ? 96 : (Perf.lite ? 32 : (_phone ? 64 : 128))) * 1024 * 1024;
-  late final Player player = Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
-  late final VideoController controller = Device.tv && Store.flag('vo_embed', true) ? VideoController(player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player);
+  /// 09/12 : sur Android TV, films et épisodes sont décodés par ExoPlayer (matériel, cadence et calage gérés par Android) mais s'affichent dans CE lecteur, le même que sur iPhone ; direct, bandes-annonces et autres appareils : mpv comme avant
+  late final bool _useExo = Device.tv && ExoEngine.usable && Store.flag('exo_tv', true) && widget.alts.isEmpty && widget.zap.isEmpty && !widget.url.contains('/live/') && widget.audioUrl == null && !widget.debug;
+  late final dynamic player = _useExo ? ExoEngine(buf: bufSecs, ua: kIptvUa) : Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
+  late final VideoController? controller = _useExo ? null : (Device.tv && Store.flag('vo_embed', true) ? VideoController(player as Player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player as Player));
   Timer? _t;
   int _alt = 0;
   int _hint = 0;
@@ -4246,6 +4250,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _failed(String why) {
     if (!mounted || _fail != null) return;
+    if (_useExo && !ExoEngine.broken) {      // ExoPlayer n'y arrive pas : le lecteur mpv reprend au même endroit (jusqu'au prochain lancement de l'appli)
+      ExoEngine.broken = true;
+      Journal.add('Lecteur : ExoPlayer en échec ($why), bascule vers mpv');
+      _save();
+      final nx = _n > 0 && _n <= widget.next.length ? widget.next[_n - 1] : null;
+      Navigator.pushReplacement(context, softRoute((_) => PlayerScreen(url: nx?.$2 ?? widget.url, title: nx?.$1 ?? widget.title, prog: _prog, next: widget.next.sublist(_n.clamp(0, widget.next.length)), tmdb: widget.tmdb, x: widget.x)));
+      return;
+    }
     // direct : un nouvel essai silencieux (coupure passagère), puis le message ; de nouveau permis après 2 min de lecture
     final longRun = DateTime.now().difference(_openedAt) > const Duration(minutes: 2);
     if (_live && (_silent < 1 || longRun)) {
@@ -4422,7 +4434,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// piste audio que le lecteur sait décoder (pas Dolby TrueHD / MLP)
   bool _decodable(AudioTrack x) {
     final c = '${x.codec ?? ''} ${x.title ?? ''}'.toLowerCase();
-    return !(c.contains('truehd') || c.contains('mlp'));
+    return !(c.contains('truehd') || c.contains('mlp') || c.contains('unsupported'));
   }
 
   /// langues préférées retenues d'une fois sur l'autre
@@ -4892,7 +4904,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         } catch (_) {}
       }
     });
-    if (Store.str('adelay').isEmpty && Device.tv) {      // 07/12 : sur la télé et le rétroprojecteur le son a toujours ~500 ms de retard : calage de départ −500 ms, modifiable (puis enregistré)
+    if (Store.str('adelay').isEmpty && Device.tv && !_useExo) {      // 07/12 : sur la télé et le rétroprojecteur le son a toujours ~500 ms de retard : calage de départ −500 ms, modifiable (puis enregistré)
       _aDelay = -0.5;
       Store.setStr('adelay', '-0.5');
     }
@@ -5513,7 +5525,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget _scaffold(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         body: Stack(children: [
-          Video(controller: controller, controls: _syncMode || Device.tv || _touch ? NoVideoControls : AdaptiveVideoControls),
+          if (_useExo) ExoVideo(engine: player as ExoEngine) else Video(controller: controller!, controls: _syncMode || Device.tv || _touch ? NoVideoControls : AdaptiveVideoControls),
           if (_touch) Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _tvUi ? _tvHide() : _tvShow())),
           if ((Device.tv || _touch) && _tvUi) Positioned(left: 0, right: 0, bottom: 0, height: 34, child: _bufBar()),      // jamais par-dessus le film : seulement avec la barre de commandes
           if (_statsOn) _statsPanel(),

@@ -1,0 +1,266 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:media_kit/media_kit.dart' show AudioTrack, Media, PlayerLog, SubtitleTrack, Track, Tracks, VideoParams, VideoTrack;
+
+/// Moteur de lecture Android (ExoPlayer) pour la télé (09/12) : il offre au lecteur MinouFlix la même surface que media_kit (état, flux, pistes),
+/// pour que l'interface soit LA MÊME que sur iPhone. Le décodage et l'image restent côté Android (MinouEngine.kt).
+class ExoState {
+  Duration position = Duration.zero, duration = Duration.zero, buffer = Duration.zero;
+  bool playing = false, buffering = true;
+  int? width, height;
+  Track track = const Track();
+  Tracks tracks = const Tracks();
+}
+
+class ExoStream {
+  final position = StreamController<Duration>.broadcast();
+  final duration = StreamController<Duration>.broadcast();
+  final buffer = StreamController<Duration>.broadcast();
+  final playing = StreamController<bool>.broadcast();
+  final buffering = StreamController<bool>.broadcast();
+  final completed = StreamController<bool>.broadcast();
+  final error = StreamController<String>.broadcast();
+  final tracks = StreamController<Tracks>.broadcast();
+  final log = StreamController<PlayerLog>.broadcast();
+  final videoParams = StreamController<VideoParams>.broadcast();
+}
+
+/// remplace `player.platform` (propriétés mpv) : les réglages sans équivalent sont ignorés, les lectures répondent par des valeurs neutres
+class ExoPlatform {
+  ExoPlatform(this._e);
+  final ExoEngine _e;
+
+  Future<void> setProperty(String name, String value) async {
+    switch (name) {
+      case 'start':
+        _e._start = value == 'none' ? 0 : ((double.tryParse(value) ?? 0) * 1000).round();
+      case 'alang':
+        _e._alang = value.split(',').where((x) => x.isNotEmpty).toList();
+      case 'cache-secs':
+        _e._buf = int.tryParse(value) ?? _e._buf;
+      case 'audio-delay':
+        _e._delay = double.tryParse(value) ?? 0;
+      case 'af':
+        _e._af = value;
+    }
+  }
+
+  Future<String> getProperty(String name) async {
+    switch (name) {
+      case 'container-fps':
+      case 'estimated-vf-fps':
+        return _e._fps > 0 ? '${_e._fps}' : '24';
+      case 'audio-delay':
+        return '${_e._delay}';
+      case 'aid':
+        return _e.state.track.audio.id;
+      case 'audio-out-params/channels':
+        return 'stereo';
+      case 'af':
+        return _e._af;
+      default:
+        return '';
+    }
+  }
+
+  Future<void> command(List<String> args) async {}
+}
+
+class ExoEngine {
+  static const _ch = MethodChannel('minou/exo2');
+
+  /// vrai après un échec complet : le lecteur mpv reprend la main jusqu'au prochain lancement de l'appli
+  static bool broken = false;
+  static bool get usable => !kIsWeb && Platform.isAndroid && !broken;
+
+  final ExoState state = ExoState();
+  final ExoStream stream = ExoStream();
+  final ValueNotifier<String> subtitle = ValueNotifier('');
+  late final ExoPlatform platform = ExoPlatform(this);
+  final String ua;
+  int _buf, _start = 0;
+  List<String> _alang = const ['fre', 'fra', 'fr'];
+  double _delay = 0, _fps = 0;
+  String _af = '';
+  bool _gone = false;
+  double aspect = 16 / 9;
+  final ValueNotifier<double> aspectN = ValueNotifier(16 / 9);
+
+  ExoEngine({required int buf, required this.ua}) : _buf = buf {
+    _ch.setMethodCallHandler(_on);
+  }
+
+  Future<void> open(Media m) async {
+    state.position = Duration.zero;
+    state.duration = Duration.zero;
+    state.buffer = Duration.zero;
+    state.buffering = true;
+    state.tracks = const Tracks();
+    state.track = const Track();
+    subtitle.value = '';
+    await _ch.invokeMethod('open', {'url': m.uri, 'ua': ua, 'buf': _buf, 'start': _start, 'alang': _alang});
+  }
+
+  Future<void> play() => _ch.invokeMethod('play');
+  Future<void> pause() => _ch.invokeMethod('pause');
+  Future<void> playOrPause() => state.playing ? pause() : play();
+  Future<void> seek(Duration d) {
+    state.position = d;
+    stream.position.add(d);
+    return _ch.invokeMethod('seek', {'ms': d.inMilliseconds});
+  }
+
+  Future<void> setRate(double v) => _ch.invokeMethod('rate', {'v': v});
+
+  Future<void> setAudioTrack(AudioTrack t) async {
+    if (t.id == 'auto' || t.id == 'no') return;
+    state.track = Track(audio: t, subtitle: state.track.subtitle);
+    await _ch.invokeMethod('audio', {'id': t.id});
+  }
+
+  Future<void> setSubtitleTrack(SubtitleTrack t) async {
+    if (t.data) return;      // sous-titre téléchargé (texte) : pas encore pris en charge par ce moteur
+    state.track = Track(audio: state.track.audio, subtitle: t.id == 'auto' ? SubtitleTrack.no() : t);
+    if (t.id == 'no' || t.id == 'auto') subtitle.value = '';
+    await _ch.invokeMethod('sub', {'id': t.id == 'auto' ? 'no' : t.id});
+  }
+
+  Future<Map?> stats() async {
+    try {
+      return await _ch.invokeMethod<Map>('stats');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> dispose() async {
+    if (_gone) return;
+    _gone = true;
+    _ch.setMethodCallHandler(null);
+    try {
+      await _ch.invokeMethod('dispose');
+    } catch (_) {}
+    for (final c in [stream.position, stream.duration, stream.buffer, stream.playing, stream.buffering, stream.completed, stream.error, stream.tracks, stream.log, stream.videoParams]) {
+      c.close();
+    }
+  }
+
+  Future<dynamic> _on(MethodCall c) async {
+    if (_gone || c.method != 'ev' || c.arguments is! Map) return;
+    final m = c.arguments as Map;
+    switch (m['t']) {
+      case 'p':
+        final pos = Duration(milliseconds: (m['pos'] as num).toInt());
+        final dur = Duration(milliseconds: (m['dur'] as num).toInt());
+        final buf = Duration(milliseconds: (m['buf'] as num).toInt());
+        final play = m['play'] == true, wait = m['wait'] == true;
+        if (pos != state.position) {
+          state.position = pos;
+          stream.position.add(pos);
+        }
+        if (dur != state.duration) {
+          state.duration = dur;
+          stream.duration.add(dur);
+        }
+        if (buf != state.buffer) {
+          state.buffer = buf;
+          stream.buffer.add(buf);
+        }
+        if (play != state.playing) {
+          state.playing = play;
+          stream.playing.add(play);
+        }
+        if (wait != state.buffering) {
+          state.buffering = wait;
+          stream.buffering.add(wait);
+        }
+      case 'done':
+        stream.completed.add(true);
+      case 'err':
+        stream.error.add('${m['msg']}');
+      case 'size':
+        final w = (m['w'] as num).toInt(), h = (m['h'] as num).toInt();
+        state.width = w;
+        state.height = h;
+        _fps = (m['fps'] as num?)?.toDouble() ?? _fps;
+        stream.videoParams.add(VideoParams(w: w, h: h));
+      case 'sub':
+        subtitle.value = '${m['text']}';
+      case 'tracks':
+        _fps = (m['fps'] as num?)?.toDouble() ?? _fps;
+        final a = <AudioTrack>[AudioTrack.auto(), AudioTrack.no()];
+        for (final x in (m['a'] as List)) {
+          x as Map;
+          a.add(AudioTrack('${x['id']}', x['title'] as String?, x['lang'] as String?, codec: x['codec'] as String?, audiochannels: (x['ch'] as num?)?.toInt()));
+        }
+        final s = <SubtitleTrack>[SubtitleTrack.auto(), SubtitleTrack.no()];
+        for (final x in (m['s'] as List)) {
+          x as Map;
+          s.add(SubtitleTrack('${x['id']}', x['title'] as String?, x['lang'] as String?));
+        }
+        final aSel = a.where((x) => x.id == m['aSel']).firstOrNull ?? AudioTrack.auto();
+        final sSel = s.where((x) => x.id == m['sSel']).firstOrNull ?? SubtitleTrack.no();
+        state.tracks = Tracks(video: const [VideoTrack('auto', null, null), VideoTrack('no', null, null)], audio: a, subtitle: s);
+        state.track = Track(audio: aSel, subtitle: sSel);
+        stream.tracks.add(state.tracks);
+    }
+  }
+}
+
+/// l'image (SurfaceView Android : HDR et cadence d'origine, bandes noires incluses) et les sous-titres texte, dessinés par Flutter
+class ExoVideo extends StatelessWidget {
+  final ExoEngine engine;
+  const ExoVideo({super.key, required this.engine});
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        const ColoredBox(color: Colors.black),
+        PlatformViewLink(
+          viewType: 'minou/exoview',
+          surfaceFactory: (ctx, controller) => AndroidViewSurface(
+            controller: controller as AndroidViewController,
+            gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+            hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+          ),
+          onCreatePlatformView: (params) => PlatformViewsService.initExpensiveAndroidView(
+            id: params.id,
+            viewType: 'minou/exoview',
+            layoutDirection: TextDirection.ltr,
+            creationParamsCodec: const StandardMessageCodec(),
+            onFocus: () => params.onFocusChanged(true),
+          )
+            ..addOnPlatformViewCreatedListener(params.onPlatformViewCreated)
+            ..create(),
+        ),
+        IgnorePointer(
+          child: ValueListenableBuilder<String>(
+            valueListenable: engine.subtitle,
+            builder: (_, t, __) => t.trim().isEmpty
+                ? const SizedBox.shrink()
+                : Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(80, 0, 80, MediaQuery.sizeOf(context).height * 0.09),
+                      child: Text(
+                        t.trim(),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: MediaQuery.sizeOf(context).height * 0.052,
+                          height: 1.22,
+                          fontWeight: FontWeight.w600,
+                          shadows: const [Shadow(color: Colors.black, blurRadius: 5), Shadow(color: Colors.black, blurRadius: 2, offset: Offset(0, 1.5)), Shadow(color: Colors.black, blurRadius: 9)],
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+      ]);
+}
