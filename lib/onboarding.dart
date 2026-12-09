@@ -1018,6 +1018,10 @@ class Aurora extends StatefulWidget {
     ('braise', 'Braise (rouge et orange)', Color(0xFFFF2D45), Color(0xFFFF8A3D), Color(0xFFC2185B), 1.0),
     ('foret', 'Forêt (vert et turquoise)', Color(0xFF1FBF75), Color(0xFF0E8F8F), Color(0xFF5BD6A0), 0.9),
     ('ardoise', 'Ardoise (gris sobre)', Color(0xFF5B6B85), Color(0xFF3A4660), Color(0xFF7A8AA6), 0.9),
+    ('cinema', 'Cinéma de nuit (rouge et ambre)', Color(0xFFE5484D), Color(0xFFFFC857), Color(0xFF8E2A3A), 1.0),
+    ('saphir', 'Saphir (bleu profond et cyan)', Color(0xFF1E3FD6), Color(0xFF22C7E6), Color(0xFF3A6BFF), 0.95),
+    ('prune', 'Prune (violet et rose)', Color(0xFF7C3AED), Color(0xFFFF4D8D), Color(0xFF3B1F8F), 0.95),
+    ('givre', 'Givre (bleu glacé, très doux)', Color(0xFF9DB7D9), Color(0xFF6C8FBF), Color(0xFFC9D8EC), 0.55),
     ('noir', 'Noir pur (écrans OLED)', Color(0xFF5B8CFF), Color(0xFFFF2D45), null, 0.0),
   ];
   static final tick = ValueNotifier<int>(0);      // change quand le fond est modifié : tous les écrans se repeignent

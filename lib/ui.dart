@@ -1556,7 +1556,25 @@ class DsBg extends StatelessWidget {
   final Widget child;
   const DsBg({super.key, required this.child});
   @override
-  Widget build(BuildContext context) => Stack(children: [const Positioned.fill(child: Aurora(page: 0, still: true)), child]);
+  Widget build(BuildContext context) => Stack(children: [const Positioned.fill(child: FixedAurora()), child]);
+}
+
+/// fond fixe à l'écran (09/12, retour par balayage sur iPhone) : chaque page dessine son fond, qui glissait avec elle ; ici on annule le glissement de la page
+/// (la page entre par la droite, la page dessous recule d'un tiers) : les deux fonds se raccordent et ne bougent plus pendant la transition
+class FixedAurora extends StatelessWidget {
+  const FixedAurora({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final route = ModalRoute.of(context);
+    final a = route?.animation, b = route?.secondaryAnimation;
+    if (Device.tv || route is! CupertinoPageRoute || a == null || b == null) return const Aurora(page: 0, still: true);
+    final w = MediaQuery.of(context).size.width;
+    return AnimatedBuilder(
+      animation: Listenable.merge([a, b]),
+      child: const Aurora(page: 0, still: true),
+      builder: (_, child) => Transform.translate(offset: Offset(-((1 - a.value) * w - b.value * w / 3), 0), child: child),
+    );
+  }
 }
 
 class AuthLayout extends StatelessWidget {
@@ -1933,7 +1951,7 @@ class _LargeTitleState extends State<LargeTitle> {
       ]),
     );
     return Stack(children: [
-      const Positioned.fill(child: Aurora(page: 0, still: true)),
+      const Positioned.fill(child: FixedAurora()),
       Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: widget.maxWidth),
