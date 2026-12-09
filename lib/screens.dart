@@ -17,6 +17,7 @@ import 'epg.dart';
 import 'extras.dart';
 import 'journal.dart';
 import 'perf_log.dart';
+import 'intro.dart' show StartGate;
 import 'names.dart';
 import 'tmdb.dart';
 import 'sport.dart';
@@ -645,7 +646,8 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onReset, onChangeSelection;
   final VoidCallback? onWipe;
   final VoidCallback? onSwitch;      // source ajoutée, activée ou supprimée : on repart de zéro
-  const HomeScreen({super.key, required this.creds, required this.onReset, required this.onChangeSelection, this.onWipe, this.onSwitch});
+  final StartGate? gate;      // 09/12 : au premier lancement l'appli ne s'ouvre qu'une fois le catalogue chargé
+  const HomeScreen({super.key, required this.creds, required this.onReset, required this.onChangeSelection, this.onWipe, this.onSwitch, this.gate});
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -717,6 +719,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     unawaited(Connect.isTv().then((_) => Connect.start(_onRemote)));
     _loadAll();
     _checkUpdate();
+    widget.gate?.retry = () {
+      widget.gate!.error.value = null;
+      widget.gate!.step.value = 'Nouvel essai…';
+      _loadAll(force: true);
+    };
     kCatalog = () => [...uniqueTitles(libs[Kind.vod]?.rows ?? []), ...uniqueTitles(libs[Kind.series]?.rows ?? [])];
     Epg.version.addListener(_epgChanged);
     Store.persoTick.addListener(_persoChanged);      // barre du bas et accueil personnalisés : on redessine
@@ -907,6 +914,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     busy
       ..clear()
       ..addAll([for (final k in Kind.values) if (left[k]! > 0) k]);
+    final g = widget.gate;
+    if (g != null && !g.ready.value) {
+      final cached = _cats.values.any((m) => m.isNotEmpty);
+      if (cached || queue.isEmpty) {
+        g.ready.value = true;      // catalogue déjà en cache : l'accueil s'ouvre tout de suite, la mise à jour se fait derrière
+      } else {
+        g.progress.value = (0, queue.length);
+        g.step.value = 'Connexion au fournisseur…';
+      }
+    }
     progress.value = (0, queue.length);
     _t0 = DateTime.now();
     if (mounted) setState(() {});
@@ -929,6 +946,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         Journal.add('Catalogue : connexion au fournisseur', e);
         failed.addAll(queue);
         queue.clear();
+        if (g != null && !g.ready.value) g.error.value = '$e'.startsWith('Serveur injoignable') ? 'Le fournisseur est injoignable. Vérifie ta connexion, puis réessaie.' : 'Connexion au fournisseur impossible. Vérifie tes identifiants ou ta connexion, puis réessaie.';
         if (mounted && libs.isEmpty && chans.isEmpty) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
@@ -939,6 +957,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       for (final k in Kind.values) {
         final ks = {for (final q in queue) if (q.$1 == k) q.$2};
         if (ks.length < 15 || !mounted) continue;
+        if (g != null && !g.ready.value) g.step.value = k == Kind.vod ? 'Chargement des films…' : (k == Kind.series ? 'Chargement des séries…' : 'Chargement du direct…');
         final got = await x.bulk(k, ks);
         if (got == null) continue;
         for (final e in got.entries) {
@@ -950,6 +969,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         done += n0 - queue.length;
         left[k] = left[k]! - (n0 - queue.length);
         progress.value = (done, total);
+        if (g != null && !g.ready.value) g.progress.value = (done, total);
         if (left[k]! <= 0 && busy.contains(k)) busy.remove(k);
         Studios.forget(k);
         _derive(k);
@@ -977,6 +997,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         if (!mounted) return;
         progress.value = (++done, total);
+        if (g != null && !g.ready.value) {
+          g.progress.value = (done, total);
+          g.step.value = 'Chargement du catalogue…';
+        }
         left[k] = left[k]! - 1;
         if (left[k]! <= 0 && busy.contains(k)) {
           busy.remove(k);
@@ -997,6 +1021,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     progress.value = (0, 0);
     setState(() {});
+    if (g != null && !g.ready.value) {
+      if (_cats.values.any((m) => m.isNotEmpty)) {
+        g.progress.value = (total, total);
+        g.ready.value = true;
+      } else if (g.error.value == null) {
+        g.error.value = 'Le catalogue n\'a pas pu être chargé (serveur saturé ou hors ligne). Réessaie dans un instant.';
+      }
+    }
     if (total > 0) Journal.add('Catalogue', 'mise à jour : $total catégories en ${DateTime.now().difference(_t0).inSeconds} s, ${failed.length} en échec');
     if (failed.isEmpty) {
       _tries = 0;

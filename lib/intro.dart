@@ -7,9 +7,19 @@ import 'ui.dart';
 
 /// écran d'attente de marque (à la place du rond de chargement) : le chat apparaît en fondu avec un léger zoom,
 /// un halo rouge respire derrière lui et un reflet de lumière le traverse ; la télé garde seulement le fondu et le halo
+/// 09/12 (Romain) : au premier lancement l'appli n'ouvre pas tant que le catalogue n'est pas chargé ; l'accueil prévient ici de son avancement réel et signale une panne
+class StartGate {
+  final ready = ValueNotifier<bool>(false);
+  final progress = ValueNotifier<(int, int)>((0, 0));      // (fait, total) du chargement du catalogue
+  final step = ValueNotifier<String>('Connexion au fournisseur…');
+  final error = ValueNotifier<String?>(null);
+  VoidCallback? retry;
+}
+
 class BrandIntro extends StatefulWidget {
   final String? status;
-  const BrandIntro({super.key, this.status});
+  final StartGate? gate;
+  const BrandIntro({super.key, this.status, this.gate});
   @override
   State<BrandIntro> createState() => _BrandIntroState();
 }
@@ -37,13 +47,13 @@ class _BrandIntroState extends State<BrandIntro> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final h = Device.tv ? 170.0 : 120.0;
     final lite = Perf.lite || MediaQuery.of(context).disableAnimations;
-    final msg = widget.status ?? _lines[_n];
     return Scaffold(
       backgroundColor: kBg,
       body: AnimatedBuilder(
         animation: _c,
         builder: (_, __) {
           final t = _c.value;
+          final msg = widget.status ?? (widget.gate != null ? widget.gate!.step.value : _lines[_n]);
           final glow = 0.5 - 0.5 * (t * 2 - 1).abs();      // 0 → 1 → 0
           final a = lite ? 0.0 : 2 * 3.14159265 * t;
           return Stack(children: [
@@ -84,8 +94,18 @@ class _BrandIntroState extends State<BrandIntro> with SingleTickerProviderStateM
                   child: Text('MinouFlix', style: T(Device.tv ? 44 : 34, w: 800, ls: 0.01)),
                 ),
                 const SizedBox(height: 34),
-                // barre de chargement : une bande de film qui défile
-                SizedBox(width: Device.tv ? 300 : 230, height: 24, child: CustomPaint(painter: _FilmPainter(t))),
+                // barre de chargement : une bande de film qui défile (ou, au premier lancement, la vraie progression du catalogue)
+                if (widget.gate != null)
+                  ValueListenableBuilder<(int, int)>(
+                    valueListenable: widget.gate!.progress,
+                    builder: (_, pr, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+                      SizedBox(width: Device.tv ? 300 : 230, height: 24, child: CustomPaint(painter: _FilmPainter(t, pr.$2 == 0 ? 0.03 : (pr.$1 / pr.$2).clamp(0.03, 1.0)))),
+                      const SizedBox(height: 10),
+                      Text(pr.$2 == 0 ? '' : '${(100 * pr.$1 / pr.$2).clamp(0, 100).round()} %', style: T(Device.tv ? 16 : 13, w: 700, color: kMut)),
+                    ]),
+                  )
+                else
+                  SizedBox(width: Device.tv ? 300 : 230, height: 24, child: CustomPaint(painter: _FilmPainter(t))),
                 const SizedBox(height: 18),
                 SizedBox(
                   height: 24,
@@ -94,6 +114,20 @@ class _BrandIntroState extends State<BrandIntro> with SingleTickerProviderStateM
                     child: Text(msg, key: ValueKey(msg), textAlign: TextAlign.center, style: T(Device.tv ? 17 : 15, w: 600, color: kMut)),
                   ),
                 ),
+                if (widget.gate != null)
+                  ValueListenableBuilder<String?>(
+                    valueListenable: widget.gate!.error,
+                    builder: (_, err, __) => err == null
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              SizedBox(width: 300, child: Text(err, textAlign: TextAlign.center, style: T(Device.tv ? 16 : 14, color: kMut))),
+                              const SizedBox(height: 12),
+                              FocusCard(radius: 99, onTap: () => widget.gate!.retry?.call(), child: Container(padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12), color: kAccent, child: Text('Réessayer', style: T(15, w: 700)))),
+                            ]),
+                          ),
+                  ),
               ]),
             ),
           ]);
@@ -306,7 +340,8 @@ class _BeamPainter extends CustomPainter {
 /// bande de film : perforations qui défilent et reflet rouge qui parcourt la bande
 class _FilmPainter extends CustomPainter {
   final double t;
-  _FilmPainter(this.t);
+  final double? p;      // progression réelle 0 → 1 (sinon reflet qui parcourt la bande)
+  _FilmPainter(this.t, [this.p]);
 
   @override
   void paint(Canvas c, Size size) {
@@ -319,6 +354,16 @@ class _FilmPainter extends CustomPainter {
     for (double x = x0; x < size.width; x += 12) {
       c.drawRect(Rect.fromLTWH(x, 3, 6, 4), hole);
       c.drawRect(Rect.fromLTWH(x, size.height - 7, 6, 4), hole);
+    }
+    if (p != null) {
+      final w = size.width * p!;
+      c.drawRect(Rect.fromLTWH(0, 0, w, size.height), Paint()..shader = const LinearGradient(colors: [Color(0x66E5484D), Color(0xFFE5484D)]).createShader(Rect.fromLTWH(0, 0, size.width, size.height)));
+      c.restore();
+      c.drawRRect(r, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0xFF2C1A20));
+      return;
     }
     final sweep = size.width * (-0.3 + 1.6 * t);
     c.drawRect(
@@ -333,5 +378,5 @@ class _FilmPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FilmPainter o) => o.t != t;
+  bool shouldRepaint(_FilmPainter o) => o.t != t || o.p != p;
 }

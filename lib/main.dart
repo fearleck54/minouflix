@@ -235,6 +235,7 @@ class _BootState extends State<Boot> {
 
   Creds? creds;
   bool loaded = false;
+  final _gate = StartGate();      // 09/12 : premier lancement = on n'ouvre l'appli qu'une fois le catalogue chargé
   bool _splashDone = false;      // l'écran de chargement a déjà quitté l'accueil une fois (pas de retour de l'écran à chaque changement de source)
   bool pick = false;      // « Changer les catégories » depuis les réglages
   bool restoring = false;
@@ -306,6 +307,7 @@ class _BootState extends State<Boot> {
     final home = HomeScreen(
       key: ValueKey('h${Store.activeId}_${Store.profId}'),
       creds: creds!,
+      gate: _gate,
       onSwitch: _switched,
       onReset: () => setState(() => creds = null),
       onChangeSelection: () => setState(() => pick = true),
@@ -317,7 +319,15 @@ class _BootState extends State<Boot> {
     // animation d'ouverture à durée fixe par-dessus l'accueil, qui se prépare derrière : il apparaît d'un coup, sans se remplir à vue d'œil
     return Stack(fit: StackFit.expand, children: [
       home,
-      if (!_splashDone) LaunchIntro(onDone: () => mounted ? setState(() => _splashDone = true) : null),
+      ValueListenableBuilder<bool>(
+        valueListenable: _gate.ready,
+        builder: (_, ready, __) => AnimatedSwitcher(
+          duration: const Duration(milliseconds: 450),
+          child: !_splashDone
+              ? LaunchIntro(key: const ValueKey('lancement'), onDone: () => mounted ? setState(() => _splashDone = true) : null)
+              : (ready ? const SizedBox.shrink(key: ValueKey('ouvert')) : BrandIntro(key: const ValueKey('attente'), gate: _gate)),
+        ),
+      ),
     ]);
   }
 }
