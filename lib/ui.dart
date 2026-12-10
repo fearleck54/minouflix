@@ -1109,7 +1109,7 @@ class TitleLogo extends StatelessWidget {
 }
 
 /// barre de navigation « pastille » en verre (en bas sur téléphone, en haut sur grand écran)
-class NavPill extends StatelessWidget {
+class NavPill extends StatefulWidget {
   final int index;
   final void Function(int) onSelect;
   final VoidCallback onSearch;
@@ -1157,69 +1157,101 @@ class NavPill extends StatelessWidget {
   }
 
   @override
+  State<NavPill> createState() => _NavPillState();
+}
+
+class _NavPillState extends State<NavPill> {
+  /// position (en onglets, fractionnaire) du doigt pendant qu'il glisse sur la barre : la pastille et la couleur le suivent, au lieu d'attendre le changement de page
+  final _drag = ValueNotifier<double?>(null);
+  Timer? _rel;
+
+  @override
+  void dispose() {
+    _rel?.cancel();
+    _drag.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
-    final vis = order;
+    final vis = widget.order;
     final n = vis.length;
-    final bar = glass(
+    final pages = widget.pages;
+    final bar = NavPill.glass(
       child: SizedBox(
         height: 64,
         child: LayoutBuilder(builder: (ctx, c) {
           final w = wide ? 0.0 : (c.maxWidth - 8) / n;
+          double fingerPos(Offset p) => ((p.dx - 4) / w - 0.5).clamp(0.0, n - 1.0);
           void drag(DragUpdateDetails d) {
             // le doigt qui glisse sur la barre change d'onglet
-            final i = ((d.localPosition.dx - 4) / w).floor().clamp(0, n - 1);
-            if (vis[i] != index) {
+            _rel?.cancel();
+            final f = fingerPos(d.localPosition);
+            _drag.value = f;
+            final i = f.round();
+            if (vis[i] != widget.index) {
               HapticFeedback.selectionClick();
-              onSelect(vis[i]);
+              widget.onSelect(vis[i]);
             }
+          }
+          void release([DragEndDetails? _]) {
+            // doigt levé : la pastille se pose sur l'onglet choisi, puis la page reprend la main une fois arrivée
+            final cur = vis.indexOf(widget.index);
+            _drag.value = (cur < 0 ? 0 : cur).toDouble();
+            _rel?.cancel();
+            _rel = Timer(const Duration(milliseconds: 450), () => mounted ? _drag.value = null : null);
           }
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onHorizontalDragUpdate: wide ? null : drag,
+            onHorizontalDragEnd: wide ? null : release,
+            onHorizontalDragCancel: wide ? null : release,
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: Stack(children: [
-                if (!wide)
-                  Positioned.fill(
-                    child: AnimatedBuilder(
-                      animation: pages ?? const AlwaysStoppedAnimation(0),
-                      builder: (_, __) {
-                        final cur = vis.indexOf(index).toDouble();
-                        final pos = (pages != null && pages!.hasClients ? (pages!.page ?? cur) : cur).clamp(0.0, n - 1.0);
-                        return Align(
+              child: AnimatedBuilder(
+                animation: Listenable.merge([pages ?? const AlwaysStoppedAnimation(0), _drag]),
+                builder: (_, __) {
+                  final cur = vis.indexOf(widget.index).toDouble();
+                  final pagePos = (pages != null && pages.hasClients ? (pages.page ?? cur) : cur).clamp(0.0, n - 1.0);
+                  final pos = (_drag.value ?? pagePos).clamp(0.0, n - 1.0);
+                  final active = pos.round().clamp(0, n - 1);      // la couleur suit la pastille, jamais l'inverse
+                  return Stack(children: [
+                    if (!wide)
+                      Positioned.fill(
+                        child: Align(
                           alignment: Alignment(n <= 1 ? 0 : -1 + 2 * pos / (n - 1), 0),
                           child: FractionallySizedBox(
                             widthFactor: 1 / n,
                             heightFactor: 1,
                             child: Container(decoration: BoxDecoration(color: const Color(0x4D000000), borderRadius: BorderRadius.circular(30), border: Border.all(color: const Color(0x26FFFFFF), width: 0.8))),
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                Row(mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max, children: [for (final k in vis) _item(k, wide)]),
-              ]),
+                        ),
+                      ),
+                    Row(mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max, children: [for (var j = 0; j < n; j++) _item(vis[j], wide, vis[active])]),
+                  ]);
+                },
+              ),
             ),
           );
         }),
       ),
     );
-    final search = glass(
-      child: Semantics(label: 'Recherche', button: true, child: FocusCard(onTap: onSearch, radius: 32, child: const SizedBox(width: 64, height: 64, child: Center(child: Icon(CupertinoIcons.search, size: 26, color: _ink))))),
+    final search = NavPill.glass(
+      child: Semantics(label: 'Recherche', button: true, child: FocusCard(onTap: widget.onSearch, radius: 32, child: const SizedBox(width: 64, height: 64, child: Center(child: Icon(CupertinoIcons.search, size: 26, color: _ink))))),
     );
     return wide ? Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [bar, const SizedBox(width: 10), search]) : Row(children: [Expanded(child: bar), const SizedBox(width: 10), search]);
   }
 
-  Widget _item(int k, bool wide) {
-    final on = k == index;
-    final col = on ? kAccent : _ink;
+  Widget _item(int k, bool wide, int active) {
+    final on = wide ? k == widget.index : k == active;
+    final col = on ? kAccent : NavPill._ink;
     final w = FocusCard(
       onTap: () {
         HapticFeedback.selectionClick();
-        onSelect(k);
+        widget.onSelect(k);
       },
-      focusNode: nodes[k],
+      focusNode: NavPill.nodes[k],
       preferred: on,
       autofocus: Device.tv && on,      // télé : au lancement, le focus est sur l'onglet ouvert (flèche bas = entrer dans la page)
       radius: 30,
@@ -1229,8 +1261,8 @@ class NavPill extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(color: on && wide ? const Color(0x4D000000) : Colors.transparent, borderRadius: BorderRadius.circular(30)),
         child: wide
-            ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(_tabs[k].$1, size: 24, color: col), const SizedBox(width: 8), Text(_tabs[k].$2, style: T(15, w: 700, color: col))])
-            : Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(_tabs[k].$1, size: 26, color: col), const SizedBox(height: 3), Text(_tabs[k].$2, maxLines: 1, style: T(11.5, w: 650, color: col))]),
+            ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(NavPill._tabs[k].$1, size: 24, color: col), const SizedBox(width: 8), Text(NavPill._tabs[k].$2, style: T(15, w: 700, color: col))])
+            : Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(NavPill._tabs[k].$1, size: 26, color: col), const SizedBox(height: 3), Text(NavPill._tabs[k].$2, maxLines: 1, style: T(11.5, w: 650, color: col))]),
       ),
     );
     return wide ? w : Expanded(child: w);
