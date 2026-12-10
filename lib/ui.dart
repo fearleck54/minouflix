@@ -1238,7 +1238,7 @@ class _NavPillState extends State<NavPill> {
       ),
     );
     final search = NavPill.glass(
-      child: Semantics(label: 'Recherche', button: true, child: FocusCard(onTap: widget.onSearch, radius: 32, child: const SizedBox(width: 64, height: 64, child: Center(child: Icon(CupertinoIcons.search, size: 26, color: _ink))))),
+      child: Semantics(label: 'Recherche', button: true, child: FocusCard(onTap: widget.onSearch, radius: 32, child: const SizedBox(width: 64, height: 64, child: Center(child: Icon(CupertinoIcons.search, size: 26, color: NavPill._ink))))),
     );
     return wide ? Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [bar, const SizedBox(width: 10), search]) : Row(children: [Expanded(child: bar), const SizedBox(width: 10), search]);
   }
