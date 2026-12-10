@@ -2143,13 +2143,35 @@ class CachedFuture<T> extends StatelessWidget {
 
 
 /// rangée provisoire de l'accueil : titre et cartes grisées de la bonne taille, pour que le contenu arrive sans faire bouger la page (fixe, sans animation : léger pour les petites télés)
-class HomeSkel extends StatelessWidget {
+class HomeSkel extends StatefulWidget {
   final double w, h;
   final int n;
   const HomeSkel({super.key, required this.w, required this.h, this.n = 8});
 
+  /// nombre de rangées grisées à l'écran : l'écran de chargement ne part que lorsqu'il n'en reste aucune
+  static int count = 0;
+
   @override
-  Widget build(BuildContext context) => ExcludeFocus(
+  State<HomeSkel> createState() => _HomeSkelState();
+}
+
+class _HomeSkelState extends State<HomeSkel> {
+  @override
+  void initState() {
+    super.initState();
+    HomeSkel.count++;
+  }
+
+  @override
+  void dispose() {
+    HomeSkel.count--;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget.w, h = widget.h, n = widget.n;
+    return ExcludeFocus(
         child: IgnorePointer(
           child: Padding(
             padding: const EdgeInsets.only(top: 18, bottom: 40),
@@ -2169,6 +2191,7 @@ class HomeSkel extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 

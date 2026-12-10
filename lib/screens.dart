@@ -885,6 +885,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return [...ids]..sort((a, b) => r[a]!.compareTo(r[b]!));
   }
 
+  /// l'accueil se prépare derrière l'écran de chargement : on attend que plus aucune rangée grisée (Top 10, À l'affiche, Sport, derniers ajouts) ne reste, puis un court instant pour les affiches (10 s au plus)
+  bool _gating = false;
+  Future<void> _openGate() async {
+    final g = widget.gate;
+    if (g == null || g.ready.value || _gating) return;
+    _gating = true;
+    g.step.value = 'Préparation de l\'accueil…';
+    final t0 = DateTime.now();
+    var calm = 0;
+    while (mounted && DateTime.now().difference(t0) < const Duration(seconds: 10)) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      calm = HomeSkel.count == 0 && DateTime.now().difference(t0) > const Duration(milliseconds: 800) ? calm + 1 : 0;
+      if (calm >= 3) break;
+    }
+    if (mounted) await Future<void>.delayed(const Duration(milliseconds: 700));      // temps de décoder les premières affiches
+    if (mounted) g.ready.value = true;
+  }
+
   /// cache disque affiché tout de suite, puis catégories manquantes (par priorité, films/séries/direct en alternance),
   /// puis rafraîchissement en arrière-plan des catégories de plus de 12 h. Une catégorie en échec ne bloque pas les autres.
   Future<void> _loadAll({bool force = false}) async {
@@ -925,7 +943,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (g != null && !g.ready.value) {
       final cached = _cats.values.any((m) => m.isNotEmpty);
       if (cached || queue.isEmpty) {
-        g.ready.value = true;      // catalogue déjà en cache : l'accueil s'ouvre tout de suite, la mise à jour se fait derrière
+        unawaited(_openGate());      // catalogue déjà en cache : la mise à jour se fait derrière, mais l'accueil ne s'ouvre qu'une fois ses rangées remplies
       } else {
         g.progress.value = (0, queue.length);
         g.step.value = 'Connexion au fournisseur…';
@@ -1031,7 +1049,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (g != null && !g.ready.value) {
       if (_cats.values.any((m) => m.isNotEmpty)) {
         g.progress.value = (total, total);
-        g.ready.value = true;
+        unawaited(_openGate());
       } else if (g.error.value == null) {
         g.error.value = 'Le catalogue n\'a pas pu être chargé (serveur saturé ou hors ligne). Réessaie dans un instant.';
       }
