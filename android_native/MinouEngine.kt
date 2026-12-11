@@ -136,6 +136,13 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             override fun onCues(c: CueGroup) { ev(mapOf("t" to "sub", "text" to c.cues.mapNotNull { it.text?.toString() }.joinToString("\n"))) }
             override fun onPlayerError(e: PlaybackException) { recover(e) }
         })
+        pl.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onVideoDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, name: String, ms: Long, initMs: Long) { android.util.Log.i("MinouEngine", "décodeur vidéo : $name (init $initMs ms)") }
+            override fun onAudioDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, name: String, ms: Long, initMs: Long) { android.util.Log.i("MinouEngine", "décodeur audio : $name") }
+            override fun onDroppedVideoFrames(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, n: Int, ms: Long) { android.util.Log.w("MinouEngine", "images perdues : $n en $ms ms") }
+            override fun onVideoInputFormatChanged(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, f: androidx.media3.common.Format, d: androidx.media3.exoplayer.DecoderReuseEvaluation?) { android.util.Log.i("MinouEngine", "vidéo : ${f.sampleMimeType} ${f.width}x${f.height} ${f.frameRate} i/s ${f.bitrate / 1000} kb/s codecs=${f.codecs} couleur=${f.colorInfo}") }
+            override fun onPlaybackStateChanged(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, st: Int) { android.util.Log.i("MinouEngine", "état lecture $st") }
+        })
         sv?.let { pl.setVideoSurfaceView(it) }
         p = pl
     }
@@ -158,7 +165,15 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             "play" to pl.playWhenReady, "wait" to (pl.playbackState == Player.STATE_BUFFERING || pl.playbackState == Player.STATE_IDLE)))
     }
 
-    private val tick = object : Runnable { override fun run() { if (p != null) { push(); h.postDelayed(this, 250) } } }
+    private var tickN = 0
+    private val tick = object : Runnable {
+        override fun run() {
+            val pl = p ?: return
+            push()
+            if (++tickN % 40 == 0) android.util.Log.i("MinouEngine", "point : pos ${pl.currentPosition / 1000}s, tampon +${(pl.bufferedPosition - pl.currentPosition) / 1000}s, perdues ${pl.videoDecoderCounters?.droppedBufferCount ?: -1}, rendues ${pl.videoDecoderCounters?.renderedOutputBufferCount ?: -1}, débit ${pl.videoFormat?.bitrate ?: -1}")
+            h.postDelayed(this, 250)
+        }
+    }
 
     /** mode son : bandes de l'égaliseur Android les plus proches des fréquences demandées (hertz, décibels) */
     private fun applyEq() {
