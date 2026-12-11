@@ -916,9 +916,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final refreshMs = Store.catRefreshMs;
     for (final k in Kind.values) {
       final ids = Store.selection(k) ?? [];
+      final t1 = sw.elapsedMilliseconds;
       final have = await Store.cachedCats(k, ids);
+      final t2 = sw.elapsedMilliseconds;
       _cats[k] = {for (final id in ids) if (have.containsKey(id)) id: have[id]!.$2};
       if (have.isNotEmpty) _derive(k);
+      Journal.add('Catalogue ${k.name} : lecture ${t2 - t1} ms, classement ${sw.elapsedMilliseconds - t2} ms, ${have.length} catégories, ${have.values.fold<int>(0, (a, e) => a + e.$2.length)} titres');
       missing[k] = _byPriority(k, [for (final id in ids) if (!have.containsKey(id)) id]);
       stale[k] = _byPriority(k, [for (final id in ids) if (have.containsKey(id) && (force || (refreshMs > 0 && now - have[id]!.$1 > refreshMs))) id]);
     }
