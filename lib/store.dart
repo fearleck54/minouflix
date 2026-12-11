@@ -905,10 +905,18 @@ class Store {
   static Future<Directory> _catDir() async => Directory('${(await getApplicationSupportDirectory()).path}/cats${_active.isEmpty ? '' : '_$_active'}');
 
   /// catalogue en cache, par catégorie : id → (date en ms, éléments), même ancien ; lu dans un isolat
+  static bool tightMem = false;      // mémoire très juste : une seule lecture à la fois (posé au démarrage)
   static Future<Map<String, (int, List<Item>)>> cachedCats(Kind k, List<String> ids) async {
     if (kIsWeb || ids.isEmpty) return {};
     try {
-      return await compute(readCats, ((await _catDir()).path, k, ids));
+      final dir = (await _catDir()).path;
+      // 11/12 : les gros types sont lus par plusieurs isolats à la fois (30 000 titres de films = 7 s sur la télé, un seul cœur)
+      final n = ids.length >= 24 && !tightMem ? (ids.length >= 40 ? 3 : 2) : 1;
+      if (n == 1) return await compute(readCats, (dir, k, ids));
+      final parts = await Future.wait([
+        for (var i = 0; i < n; i++) compute(readCats, (dir, k, [for (var j = i; j < ids.length; j += n) ids[j]])),
+      ]);
+      return {for (final m in parts) ...m};
     } catch (_) {
       return {};
     }

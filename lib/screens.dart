@@ -914,10 +914,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final now = DateTime.now().millisecondsSinceEpoch;
     final sw = Stopwatch()..start();
     final refreshMs = Store.catRefreshMs;
+    final reads = {for (final k in Kind.values) k: Store.cachedCats(k, Store.selection(k) ?? [])};      // les trois types se lisent en même temps
     for (final k in Kind.values) {
       final ids = Store.selection(k) ?? [];
       final t1 = sw.elapsedMilliseconds;
-      final have = await Store.cachedCats(k, ids);
+      final have = await reads[k]!;
       final t2 = sw.elapsedMilliseconds;
       _cats[k] = {for (final id in ids) if (have.containsKey(id)) id: have[id]!.$2};
       if (have.isNotEmpty) _derive(k);

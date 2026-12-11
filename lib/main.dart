@@ -39,6 +39,7 @@ void main() {
     if (!kIsWeb) MediaKit.ensureInitialized();
     await Store.init();
     await Perf.detect();
+    Store.tightMem = Perf.tight;
     final iosGlass = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     if (iosGlass) {
       try {

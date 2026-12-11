@@ -14,15 +14,25 @@ const _acc = {
 const _small = {'ʜ': 'h', 'ᴅ': 'd', 'ꜱ': 's', 'ᴜ': 'u', 'ғ': 'f', 'ᴋ': 'k', 'ᵁ': 'U', 'ᴴ': 'H', 'ᴰ': 'D', 'ᶠ': 'F', 'ᴷ': 'K', 'ˢ': 'S', '⁴': '4', 'ᴿ': 'R', 'ᴮ': 'B', 'ᴱ': 'E', 'ᴬ': 'A', 'ᴸ': 'L', 'ᴹ': 'M', 'ᴺ': 'N', 'ᵀ': 'T', 'ⱽ': 'V', 'ᵂ': 'W', 'ᴼ': 'O', 'ᴾ': 'P', 'ᴵ': 'I', 'ᴳ': 'G'};
 
 /// minuscules sans accents ni ponctuation (le + est gardé : canal+)
+bool _ascii(String s) {
+  for (var i = 0; i < s.length; i++) {
+    if (s.codeUnitAt(i) > 127) return false;
+  }
+  return true;
+}
+
 String norm(String s) {
+  final low = plain(s).toLowerCase();
+  if (_ascii(low)) return low.replaceAll(_rx0, ' ').trim();      // cas courant : aucun accent, pas de passage lettre par lettre
   final b = StringBuffer();
-  for (final ch in plain(s).toLowerCase().split('')) {
+  for (final ch in low.split('')) {
     b.write(_acc[ch] ?? ch);
   }
   return b.toString().replaceAll(_rx0, ' ').trim();
 }
 
 String plain(String s) {
+  if (_ascii(s)) return s.replaceAll(_rx1, ' ').trim();
   final b = StringBuffer();
   for (final ch in s.split('')) {
     b.write(_small[ch] ?? ch);
