@@ -119,6 +119,9 @@ class ExoEngine {
   final ExoState state = ExoState();
   final ExoStream stream = ExoStream();
   final ValueNotifier<String> subtitle = ValueNotifier('');
+  /// voile noir tant que la 1re image n'est pas à l'écran : au clic sur Lecture on voit tout de suite un écran noir (et le titre), jamais la fiche du film
+  final ValueNotifier<bool> covered = ValueNotifier(true);
+  int _from = 0;
   late final ExoPlatform platform = ExoPlatform(this);
   final String ua;
   final bool match;      // réglage « Adapter la fréquence de l'écran »
@@ -256,6 +259,7 @@ class ExoEngine {
           state.buffer = buf;
           stream.bufferC.add(buf);
         }
+        if (covered.value && play && !wait && pos.inMilliseconds - _from > 500) covered.value = false;      // la lecture avance : l'image est là
         if (play != state.playing) {
           state.playing = play;
           stream.playingC.add(play);
@@ -264,6 +268,8 @@ class ExoEngine {
           state.buffering = wait;
           stream.bufferingC.add(wait);
         }
+      case 'first':
+        Timer(const Duration(milliseconds: 150), () => covered.value = false);
       case 'done':
         stream.completedC.add(true);
       case 'err':
@@ -324,6 +330,12 @@ class ExoVideo extends StatelessWidget {
               params.onPlatformViewCreated(id);
             })
             ..create(),
+        ),
+        IgnorePointer(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: engine.covered,
+            builder: (_, c, __) => AnimatedOpacity(opacity: c ? 1 : 0, duration: Duration(milliseconds: c ? 0 : 250), child: const SizedBox.expand(child: ColoredBox(color: Colors.black))),
+          ),
         ),
         IgnorePointer(
           child: ValueListenableBuilder<String>(

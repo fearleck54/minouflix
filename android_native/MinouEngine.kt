@@ -150,7 +150,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             }
             override fun onCues(c: CueGroup) { ev(mapOf("t" to "sub", "text" to c.cues.mapNotNull { it.text?.toString() }.joinToString("\n"))) }
             override fun onPlayerError(e: PlaybackException) { recover(e) }
-            override fun onRenderedFirstFrame() { android.util.Log.i("MinouEngine", "première image affichée (${android.os.SystemClock.uptimeMillis() % 100000} ms)") }
+            override fun onRenderedFirstFrame() { android.util.Log.i("MinouEngine", "première image affichée (${android.os.SystemClock.uptimeMillis() % 100000} ms)") ; ev(mapOf("t" to "first")) }
         })
         pl.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             override fun onVideoDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, name: String, ms: Long, initMs: Long) { android.util.Log.i("MinouEngine", "décodeur vidéo : $name (init $initMs ms)") }
