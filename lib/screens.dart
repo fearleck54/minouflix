@@ -3550,7 +3550,7 @@ class _DetailScreenState extends State<DetailScreen> {
       if (it.kind == Kind.vod && old != null) PillButton(label: 'Depuis le début', height: 54, onTap: () => _play(vodPath(), it.title, prog: Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon))),
       if (vs.length > 1) _verButton(vs, cur),
       PillButton(label: '+ Ajouter à…', height: 54, onTap: () => collectionSheet(context, fav)),
-      if (fi != null && fi.trailer.isNotEmpty) PillButton(label: 'Bande-annonce', icon: 'play', height: 54, onTap: () => _trailer(fi.trailer)),
+      if (fi != null && fi.trailer.isNotEmpty && !Device.tv) PillButton(label: 'Bande-annonce', icon: 'play', height: 54, onTap: () => _trailer(fi.trailer)),
       PillButton(label: _seenNow(it) ? 'Déjà vu ✓' : 'Déjà vu', icon: 'eye', height: 54, onTap: () => _toggleSeen(it)),
       if (it.kind == Kind.vod && !Device.tv)      // pas de téléchargement sur la télé
         ValueListenableBuilder<Map<String, double>>(
@@ -3644,7 +3644,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 padding: const EdgeInsets.fromLTRB(8, 16, 8, 2),
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                   if (it.kind == Kind.vod && old != null) _ActIcon(icon: CupertinoIcons.gobackward, label: 'Depuis le début', onTap: () => _play(vodPath(), it.title, prog: Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon))),
-                  if (fi != null && fi.trailer.isNotEmpty) _ActIcon(icon: CupertinoIcons.film, label: 'Bande-annonce', onTap: () => _trailer(fi.trailer)),
+                  if (fi != null && fi.trailer.isNotEmpty && !Device.tv) _ActIcon(icon: CupertinoIcons.film, label: 'Bande-annonce', onTap: () => _trailer(fi.trailer)),
                   _ActIcon(icon: _seenNow(it) ? CupertinoIcons.eye_fill : CupertinoIcons.eye, label: _seenNow(it) ? 'Déjà vu ✓' : 'Déjà vu', onTap: () => _toggleSeen(it)),
                   if (it.kind == Kind.vod)
                     ValueListenableBuilder<Map<String, double>>(

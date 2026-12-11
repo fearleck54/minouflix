@@ -120,7 +120,9 @@ class TvKeyboard extends StatefulWidget {
 
 class _TvKeyboardState extends State<TvKeyboard> {
   late String t = widget.initial;
+  late int cur = widget.initial.characters.length;      // position du curseur (en caractères) : ◀ ▶ pour corriger une faute au milieu du mot
   bool shift = false;
+  final _nodes = <(int, int), FocusNode>{};
 
   static const _digits = '1234567890';
   static const _azerty = ['azertyuiop', 'qsdfghjklm', 'wxcvbn'];
@@ -130,36 +132,74 @@ class _TvKeyboardState extends State<TvKeyboard> {
   void _add(String c) {
     if (widget.max != null && t.length >= widget.max!) return;
     setState(() {
-      t += shift ? c.toUpperCase() : c;
+      final ch = t.characters;
+      final at = cur.clamp(0, ch.length);
+      t = ch.take(at).toString() + (shift ? c.toUpperCase() : c) + ch.skip(at).toString();
+      cur = at + 1;
       if (shift) shift = false;
     });
   }
 
-  void _del() {
-    if (t.isNotEmpty) setState(() => t = t.characters.skipLast(1).toString());
+  void _move(int d) => setState(() => cur = (cur + d).clamp(0, t.characters.length));
+
+  @override
+  void dispose() {
+    for (final n in _nodes.values) {
+      n.dispose();
+    }
+    super.dispose();
   }
 
-  Widget _key(String label, VoidCallback onTap, {int flex = 1, bool autofocus = false, Color? fill, IconData? icon}) => Expanded(
-        flex: flex,
-        child: Padding(
-          padding: const EdgeInsets.all(2.5),
-          child: FocusCard(
-            radius: 10,
-            autofocus: autofocus,
-            onTap: onTap,
-            child: Container(
-              height: 44,
-              alignment: Alignment.center,
-              color: fill ?? const Color(0x1FFFFFFF),
-              child: icon != null ? Icon(icon, size: 22, color: Colors.white) : mat.Text(label, style: T(19, w: 600)),
-            ),
-          ),
-        ),
-      );
+  void _del() {
+    final ch = t.characters;
+    final at = cur.clamp(0, ch.length);
+    if (at == 0) return;
+    setState(() {
+      t = ch.take(at - 1).toString() + ch.skip(at).toString();
+      cur = at - 1;
+    });
+  }
 
-  Widget _row(String keys, {int pad = 0, bool first = false}) => Row(children: [
+  /// r / c / n : rangée, colonne et nombre de touches de la rangée ; à gauche de la 1re touche on arrive sur la dernière, à droite de la dernière sur la 1re
+  Widget _key(String label, VoidCallback onTap, {int flex = 1, bool autofocus = false, Color? fill, IconData? icon, int r = -1, int c = 0, int n = 1}) {
+    final node = r >= 0 ? _nodes.putIfAbsent((r, c), () => FocusNode(debugLabel: 'k$r.$c')) : null;
+    Widget card = FocusCard(
+      radius: 10,
+      autofocus: autofocus,
+      focusNode: node,
+      onTap: onTap,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        color: fill ?? const Color(0x1FFFFFFF),
+        child: icon != null ? Icon(icon, size: 22, color: Colors.white) : mat.Text(label, style: T(19, w: 600)),
+      ),
+    );
+    if (r >= 0 && n > 1) {
+      card = Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, e) {
+          if (e is! KeyDownEvent) return KeyEventResult.ignored;
+          if (e.logicalKey == LogicalKeyboardKey.arrowLeft && c == 0) {
+            _nodes[(r, n - 1)]?.requestFocus();
+            return KeyEventResult.handled;
+          }
+          if (e.logicalKey == LogicalKeyboardKey.arrowRight && c == n - 1) {
+            _nodes[(r, 0)]?.requestFocus();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: card,
+      );
+    }
+    return Expanded(flex: flex, child: Padding(padding: const EdgeInsets.all(2.5), child: card));
+  }
+
+  Widget _row(String keys, {int pad = 0, bool first = false, int r = -1}) => Row(children: [
         if (pad > 0) Spacer(flex: pad),
-        for (final (i, c) in keys.split('').indexed) _key(shift ? c.toUpperCase() : c, () => _add(c), flex: 2, autofocus: first && i == 0),
+        for (final (i, c) in keys.split('').indexed) _key(shift ? c.toUpperCase() : c, () => _add(c), flex: 2, autofocus: first && i == 0, r: r, c: i, n: keys.length),
         if (pad > 0) Spacer(flex: pad),
       ]);
 
@@ -214,7 +254,9 @@ class _TvKeyboardState extends State<TvKeyboard> {
   Widget build(BuildContext context) {
     if (widget.numeric) return _pad();
     final rows = L.azerty ? _azerty : _qwerty;
-    final shown = widget.obscure ? '•' * t.length : t;
+    final raw = widget.obscure ? '•' * t.characters.length : t;
+    final at = cur.clamp(0, raw.characters.length);
+    final shown = raw.characters.take(at).toString() + '▏' + raw.characters.skip(at).toString();
     return Dialog(
       backgroundColor: kBg2,
       insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
@@ -230,22 +272,24 @@ class _TvKeyboardState extends State<TvKeyboard> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(12)),
-              child: mat.Text('$shown▏', maxLines: 1, overflow: TextOverflow.ellipsis, style: T(21, w: 500)),
+              child: mat.Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(21, w: 500)),
             ),
             const SizedBox(height: 8),
-            _row(_digits),
+            _row(_digits, r: 0),
             ...[
-              _row(rows[0], first: true),
-              _row(rows[1], pad: 10 - rows[1].length),
-              _row(rows[2], pad: 10 - rows[2].length),
-              _row(_sym, pad: 0),
+              _row(rows[0], first: true, r: 1),
+              _row(rows[1], pad: 10 - rows[1].length, r: 2),
+              _row(rows[2], pad: 10 - rows[2].length, r: 3),
+              _row(_sym, pad: 0, r: 4),
             ],
             Row(children: [
-              _key('', () => setState(() => shift = !shift), flex: 3, icon: shift ? CupertinoIconsFallback.shiftOn : CupertinoIconsFallback.shiftOff, fill: shift ? const Color(0x59FFFFFF) : null),
-              _key(L.en ? 'space' : 'espace', () => _add(' '), flex: 8),
-              _key('', _del, flex: 3, icon: Icons.backspace_outlined),
-              _key(L.en ? 'Cancel' : 'Annuler', () { if (mounted) Navigator.pop(context); }, flex: 4),
-              _key('OK', () { if (mounted) Navigator.pop(context, t); }, flex: 4, fill: const Color(0xFF3B6FE0)),
+              _key('', () => setState(() => shift = !shift), flex: 3, icon: shift ? CupertinoIconsFallback.shiftOn : CupertinoIconsFallback.shiftOff, fill: shift ? const Color(0x59FFFFFF) : null, r: 5, c: 0, n: 7),
+              _key('', () => _move(-1), flex: 2, icon: Icons.chevron_left, r: 5, c: 1, n: 7),
+              _key('', () => _move(1), flex: 2, icon: Icons.chevron_right, r: 5, c: 2, n: 7),
+              _key(L.en ? 'space' : 'espace', () => _add(' '), flex: 6, r: 5, c: 3, n: 7),
+              _key('', _del, flex: 3, icon: Icons.backspace_outlined, r: 5, c: 4, n: 7),
+              _key(L.en ? 'Cancel' : 'Annuler', () { if (mounted) Navigator.pop(context); }, flex: 4, r: 5, c: 5, n: 7),
+              _key('OK', () { if (mounted) Navigator.pop(context, t); }, flex: 4, fill: const Color(0xFF3B6FE0), r: 5, c: 6, n: 7),
             ]),
           ]),
         ),
