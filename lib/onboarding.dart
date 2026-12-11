@@ -1023,7 +1023,7 @@ class Aurora extends StatefulWidget {
     ('am_ambre', 'Studio Ambre', Color(0xFFF0A53A), Color(0xFF8A3A1F), Color(0xFF7A1F3D), 1.0),
     ('am_violet', 'Studio Violet', Color(0xFF8B5CF6), Color(0xFF4C1D95), Color(0xFF1D3B8A), 1.0),
     ('am_graphite', 'Studio Graphite', Color(0xFF7A8599), Color(0xFF3A4252), Color(0xFF1F2633), 0.8),
-    ('aurore', 'Aurore (bleu, rouge, violet)', Color(0xFF5B8CFF), Color(0xFFFF2D45), null, 1.0),
+    ('classique', 'Aurore (bleu, rouge, violet)', Color(0xFF5B8CFF), Color(0xFFFF2D45), null, 1.0),
     ('minuit', 'Bleu nuit', Color(0xFF2F5BFF), Color(0xFF1BB5FF), Color(0xFF5B8CFF), 1.0),
     ('braise', 'Braise (rouge et orange)', Color(0xFFFF2D45), Color(0xFFFF8A3D), Color(0xFFC2185B), 1.0),
     ('foret', 'Forêt (vert et turquoise)', Color(0xFF1FBF75), Color(0xFF0E8F8F), Color(0xFF5BD6A0), 0.9),
@@ -1035,7 +1035,11 @@ class Aurora extends StatefulWidget {
     ('noir', 'Noir pur (écrans OLED)', Color(0xFF5B8CFF), Color(0xFFFF2D45), null, 0.0),
   ];
   static final tick = ValueNotifier<int>(0);      // change quand le fond est modifié : tous les écrans se repeignent
-  static String get currentId => Store.str('bg_style').isEmpty ? 'am_rouge' : Store.str('bg_style');
+  /// l'ancien fond par défaut (« aurore », jamais choisi exprès par la plupart) laisse la place à Studio Rouge ; l'ancien look reste choisi sous « Aurore » (identifiant classique)
+  static String get currentId {
+    final v = Store.str('bg_style');
+    return v.isEmpty || v == 'aurore' ? 'am_rouge' : v;
+  }
 
   /// ce qui distingue chaque fond (affiché dans Réglages › Fond de l'appli)
   static const notes = <String, String>{
@@ -1045,7 +1049,7 @@ class Aurora extends StatefulWidget {
     'am_ambre': 'Lueurs ambre et brique. Chaud, façon salle de cinéma.',
     'am_violet': 'Lueurs violettes et indigo. Plus marqué.',
     'am_graphite': 'Gris acier, presque sans couleur. Le plus sobre des Studio.',
-    'aurore': 'Bleu, rouge et violet. L\'ancien fond par défaut.',
+    'classique': 'Bleu, rouge et violet. L\'ancien fond par défaut.',
     'minuit': 'Bleu vif et cyan, halos nets.',
     'braise': 'Rouge et orange, chaud et vif.',
     'foret': 'Vert et turquoise.',
