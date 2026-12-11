@@ -238,6 +238,14 @@ class Boot extends StatefulWidget {
 
 class _BootState extends State<Boot> {
   @override
+  void initState() {
+    super.initState();
+    // une seule page de chargement, du lancement à l'accueil prêt : jamais moins de 1,5 s pour qu'elle ne clignote pas
+    Timer(const Duration(milliseconds: 1500), () => mounted ? setState(() => _splashDone = true) : null);
+    _gate.bump(0.04, 'Démarrage…');
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     Boot.ready = true;
@@ -298,8 +306,8 @@ class _BootState extends State<Boot> {
 
   @override
   Widget build(BuildContext context) {
-    if (!loaded) return const BrandIntro();
-    if (restoring) return const BrandIntro();
+    if (!loaded) return BrandIntro(gate: _gate);
+    if (restoring) return BrandIntro(gate: _gate, status: 'Connexion à ton compte…');
     if (!authed) return AuthScreen(onDone: _afterAuth);
     if (creds == null) return LoginScreen(onDone: (c) => setState(() => creds = c));
     if (Account.signedIn && !Store.syncAsked) return SyncChoiceScreen(onDone: () => setState(() {}));
@@ -333,9 +341,7 @@ class _BootState extends State<Boot> {
         valueListenable: _gate.ready,
         builder: (_, ready, __) => AnimatedSwitcher(
           duration: const Duration(milliseconds: 450),
-          child: !_splashDone
-              ? LaunchIntro(key: const ValueKey('lancement'), onDone: () => mounted ? setState(() => _splashDone = true) : null)
-              : (ready ? const SizedBox.shrink(key: ValueKey('ouvert')) : BrandIntro(key: const ValueKey('attente'), gate: _gate)),
+          child: (ready && _splashDone) ? const SizedBox.shrink(key: ValueKey('ouvert')) : BrandIntro(key: const ValueKey('attente'), gate: _gate),
         ),
       ),
     ]);

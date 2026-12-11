@@ -10,6 +10,12 @@ import 'ui.dart';
 /// 09/12 (Romain) : au premier lancement l'appli n'ouvre pas tant que le catalogue n'est pas chargé ; l'accueil prévient ici de son avancement réel et signale une panne
 class StartGate {
   final ready = ValueNotifier<bool>(false);
+  /// avancement global du chargement, de 0 à 1, qui ne recule jamais : une seule page de chargement du lancement jusqu'à l'accueil prêt
+  final fraction = ValueNotifier<double>(0.02);
+  void bump(double v, [String? text]) {
+    if (v > fraction.value) fraction.value = v > 1 ? 1 : v;
+    if (text != null) step.value = text;
+  }
   final progress = ValueNotifier<(int, int)>((0, 0));      // (fait, total) du chargement du catalogue
   final step = ValueNotifier<String>('Connexion au fournisseur…');
   final error = ValueNotifier<String?>(null);
@@ -96,13 +102,18 @@ class _BrandIntroState extends State<BrandIntro> with SingleTickerProviderStateM
                 const SizedBox(height: 34),
                 // barre de chargement : une bande de film qui défile (ou, au premier lancement, la vraie progression du catalogue)
                 if (widget.gate != null)
-                  ValueListenableBuilder<(int, int)>(
-                    valueListenable: widget.gate!.progress,
-                    builder: (_, pr, __) => Column(mainAxisSize: MainAxisSize.min, children: [
-                      SizedBox(width: Device.tv ? 300 : 230, height: 24, child: CustomPaint(painter: _FilmPainter(t, pr.$2 == 0 ? 0.03 : (pr.$1 / pr.$2).clamp(0.03, 1.0)))),
-                      const SizedBox(height: 10),
-                      Text(pr.$2 == 0 ? '' : '${(100 * pr.$1 / pr.$2).clamp(0, 100).round()} %', style: T(Device.tv ? 16 : 13, w: 700, color: kMut)),
-                    ]),
+                  ValueListenableBuilder<double>(
+                    valueListenable: widget.gate!.fraction,
+                    builder: (_, f, __) => TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: f),
+                      duration: const Duration(milliseconds: 600),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, v, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+                        SizedBox(width: Device.tv ? 300 : 230, height: 24, child: CustomPaint(painter: _FilmPainter(t, v.clamp(0.02, 1.0)))),
+                        const SizedBox(height: 10),
+                        Text('${(100 * v).clamp(0, 100).round()} %', style: T(Device.tv ? 16 : 13, w: 700, color: kMut)),
+                      ]),
+                    ),
                   )
                 else
                   SizedBox(width: Device.tv ? 300 : 230, height: 24, child: CustomPaint(painter: _FilmPainter(t))),

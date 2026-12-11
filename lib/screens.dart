@@ -891,15 +891,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final g = widget.gate;
     if (g == null || g.ready.value || _gating) return;
     _gating = true;
-    g.step.value = 'Préparation de l\'accueil…';
+    g.bump(0.55, 'Préparation de l\'accueil…');
     final t0 = DateTime.now();
     var calm = 0;
     while (mounted && DateTime.now().difference(t0) < const Duration(seconds: 10)) {
       await Future<void>.delayed(const Duration(milliseconds: 150));
-      calm = HomeSkel.count == 0 && DateTime.now().difference(t0) > const Duration(milliseconds: 800) ? calm + 1 : 0;
+      final e = DateTime.now().difference(t0).inMilliseconds;
+      g.bump(0.55 + 0.4 * (e / 6000).clamp(0.0, 1.0));      // la barre avance toujours, jusqu'à 95 % au plus tant que l'accueil n'est pas prêt
+      calm = HomeSkel.count == 0 && e > 800 ? calm + 1 : 0;
       if (calm >= 3) break;
     }
-    if (mounted) await Future<void>.delayed(const Duration(milliseconds: 700));      // temps de décoder les premières affiches
+    if (mounted) await Future<void>.delayed(const Duration(milliseconds: 600));      // temps de décoder les premières affiches
+    g.bump(1.0, 'C\'est prêt');
+    await Future<void>.delayed(const Duration(milliseconds: 450));      // 100 % visible un instant
     if (mounted) g.ready.value = true;
   }
 
@@ -914,11 +918,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final now = DateTime.now().millisecondsSinceEpoch;
     final sw = Stopwatch()..start();
     final refreshMs = Store.catRefreshMs;
+    widget.gate?.bump(0.08, 'Lecture du catalogue…');
     final reads = {for (final k in Kind.values) k: Store.cachedCats(k, Store.selection(k) ?? [])};      // les trois types se lisent en même temps
     for (final k in Kind.values) {
       final ids = Store.selection(k) ?? [];
       final t1 = sw.elapsedMilliseconds;
       final have = await reads[k]!;
+      widget.gate?.bump(0.08 + 0.4 * (Kind.values.indexOf(k) + 1) / Kind.values.length, k == Kind.vod ? 'Classement des films…' : (k == Kind.series ? 'Classement des séries…' : 'Classement du direct…'));
       final t2 = sw.elapsedMilliseconds;
       _cats[k] = {for (final id in ids) if (have.containsKey(id)) id: have[id]!.$2};
       if (have.isNotEmpty) _derive(k);
@@ -950,7 +956,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         unawaited(_openGate());      // catalogue déjà en cache : la mise à jour se fait derrière, mais l'accueil ne s'ouvre qu'une fois ses rangées remplies
       } else {
         g.progress.value = (0, queue.length);
-        g.step.value = 'Connexion au fournisseur…';
+        g.bump(0.5, 'Connexion au fournisseur…');
       }
     }
     progress.value = (0, queue.length);
@@ -998,7 +1004,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         done += n0 - queue.length;
         left[k] = left[k]! - (n0 - queue.length);
         progress.value = (done, total);
-        if (g != null && !g.ready.value) g.progress.value = (done, total);
+        if (g != null && !g.ready.value) {
+          g.progress.value = (done, total);
+          g.bump(0.5 + 0.4 * done / (total == 0 ? 1 : total));
+        }
         if (left[k]! <= 0 && busy.contains(k)) busy.remove(k);
         Studios.forget(k);
         _derive(k);
@@ -1028,7 +1037,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         progress.value = (++done, total);
         if (g != null && !g.ready.value) {
           g.progress.value = (done, total);
-          g.step.value = 'Chargement du catalogue…';
+          g.bump(0.5 + 0.4 * done / (total == 0 ? 1 : total), 'Chargement du catalogue…');
         }
         left[k] = left[k]! - 1;
         if (left[k]! <= 0 && busy.contains(k)) {
