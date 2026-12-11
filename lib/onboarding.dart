@@ -1155,11 +1155,12 @@ class _AuroraPainter extends CustomPainter {
     final r = math.Random(7);
     final b = Uint8List(96 * 96 * 4);
     for (var i = 0; i < 96 * 96; i++) {
-      final v = r.nextBool() ? 255 : 0;
+      final al = 5 + r.nextInt(7);      // très transparent
+      final v = r.nextBool() ? al : 0;      // couleurs PRÉMULTIPLIÉES par la transparence (blanc = valeur égale à la transparence) : sinon l'image sort en pleine intensité
       b[i * 4] = v;
       b[i * 4 + 1] = v;
       b[i * 4 + 2] = v;
-      b[i * 4 + 3] = 7 + r.nextInt(9);
+      b[i * 4 + 3] = al;
     }
     ui.decodeImageFromPixels(b, 96, 96, ui.PixelFormat.rgba8888, (img) {
       _grain = img;
@@ -1184,7 +1185,7 @@ class _AuroraPainter extends CustomPainter {
     if (!Perf.lite) {
       _makeGrain();
       final g = _grain;
-      if (g != null) canvas.drawRect(Offset.zero & size, Paint()..shader = ui.ImageShader(g, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage));
+      if (g != null) canvas.drawRect(Offset.zero & size, Paint()..shader = ui.ImageShader(g, TileMode.repeated, TileMode.repeated, Matrix4.diagonal3Values(0.5, 0.5, 1).storage));
     }
   }
 
