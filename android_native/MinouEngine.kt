@@ -20,6 +20,11 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
+import android.os.Handler as AndroidHandler
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
@@ -124,6 +129,13 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
         val src = DefaultMediaSourceFactory(ctx).setDataSourceFactory(
             DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(20000).setAllowCrossProtocolRedirects(true))
         val rf = object : DefaultRenderersFactory(ctx) {
+            /** certains décodeurs (Amlogic de la Chromecast) mélangent l'image quand la surface est changée en cours de route : avec « surfwa » le décodeur est recréé proprement sur la vraie surface */
+            override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean, eventHandler: AndroidHandler, eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<Renderer>) {
+                val caf = codecAdapterFactory
+                out.add(object : MediaCodecVideoRenderer(context, caf, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback, eventHandler, eventListener, 50) {
+                    override fun codecNeedsSetOutputSurfaceWorkaround(name: String): Boolean = dbg.contains("surfwa") || super.codecNeedsSetOutputSurfaceWorkaround(name)
+                })
+            }
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
                 DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessors(arrayOf<AudioProcessor>(delayProc)).build()
@@ -260,7 +272,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
     private fun onCall(call: MethodCall, r: MethodChannel.Result) {
         when (call.method) {
             "prewarm" -> {
-                if (dbg.contains("nowarm")) { r.success(null); return }
+                if (!dbg.contains("warm") || dbg.contains("nowarm")) { r.success(null); return }      // préchauffage coupé par défaut tant que l'image brouillée au 1er lancement n'est pas réglée
                 // fiche du film affichée : on prépare déjà le flux (connexion, en-tête, début du tampon) pendant que tu regardes la fiche
                 val u = call.argument<String>("url") ?: ""
                 val st = (call.argument<Number>("start") ?: 0).toLong()
