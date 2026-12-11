@@ -1419,6 +1419,7 @@ class _SportIcons extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
           children: [
+            _item('Tout', Icons.apps_rounded, sel.isEmpty, () => onPick('')),
             for (final n in sports) _item(n, sportIcon(n), sel == n, () => onPick(n)),
             _item('Plus', Icons.add, false, onMore),
           ],

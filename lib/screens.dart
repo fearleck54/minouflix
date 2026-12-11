@@ -2718,7 +2718,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     const sOpts = [('', 'Automatique'), ('no', 'Aucun'), ('fr', 'Français'), ('en', 'Anglais'), ('es', 'Espagnol'), ('de', 'Allemand'), ('pt', 'Portugais')];
     Widget sw(String t, IconData i, Color c, String k, bool def) => _row(i, c, t, on: Store.flag(k, def), onTap: () async {
           await Store.setFlag(k, !Store.flag(k, def));
-          if (k == 'bg_anim') Aurora.tick.value++;
+          if (k == 'bg_anim' || k == 'liquid') Aurora.tick.value++;
           if (mounted) setState(() {});
         });
     // (nom dans la liste, titre de section, icône, lignes) : même arbre sur téléphone, tablette et télé

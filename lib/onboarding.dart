@@ -1176,9 +1176,9 @@ class _AuroraPainter extends CustomPainter {
       canvas.drawCircle(c, r, Paint()..shader = ui.Gradient.radial(c, r, [col.withOpacity(op * k), col.withOpacity(op * k * 0.45), col.withOpacity(0)], [0, 0.42, 1]));
     }
 
-    glow(Offset(w * 0.27 - shift + 0.05 * u * math.sin(a), h * 0.16 + 0.04 * h * math.cos(a)), u * 0.78, c1, 0.55);
-    glow(Offset(w * 0.85 - shift + 0.05 * u * math.sin(a + 2.1), h * 0.54 + 0.04 * h * math.cos(a + 2.1)), u * 0.66, c2, 0.40);
-    glow(Offset(w * 0.40 - shift + 0.05 * u * math.sin(a + 4.2), h * 0.94 + 0.04 * h * math.cos(a + 4.2)), u * 0.80, third, 0.32);
+    glow(Offset(w * 0.27 - shift + 0.14 * u * math.sin(a), h * 0.16 + 0.07 * h * math.cos(a)), u * 0.78, c1, 0.55);
+    glow(Offset(w * 0.85 - shift + 0.14 * u * math.sin(a + 2.1), h * 0.54 + 0.07 * h * math.cos(a + 2.1)), u * 0.66, c2, 0.40);
+    glow(Offset(w * 0.40 - shift + 0.14 * u * math.sin(a + 4.2), h * 0.94 + 0.07 * h * math.cos(a + 4.2)), u * 0.80, third, 0.32);
     // bords assombris + voile du bas : le texte reste lisible, l'image paraît plus profonde
     canvas.drawRect(Offset.zero & size, Paint()..shader = ui.Gradient.radial(Offset(w * 0.5, h * 0.42), math.max(w, h) * 0.78, [kBg.withOpacity(0), kBg.withOpacity(0.5)], [0.45, 1]));
     canvas.drawRect(Rect.fromLTWH(0, h * 0.55, w, h * 0.45), Paint()..shader = ui.Gradient.linear(Offset(0, h * 0.55), Offset(0, h), [kBg.withOpacity(0), kBg.withOpacity(0.7)]));

@@ -1231,7 +1231,9 @@ class _NavPillState extends State<NavPill> {
   static bool get glassOn => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && !Perf.lite && Store.flag('liquid', true);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(valueListenable: Aurora.tick, builder: (_, __, ___) => _bar(context));      // « Verre liquide » (Réglages) s'applique tout de suite
+
+  Widget _bar(BuildContext context) {
     final wide = isWide(context);
     final vis = widget.order;
     final n = vis.length;

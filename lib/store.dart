@@ -900,6 +900,16 @@ class Store {
     if (_prof.isNotEmpty && _profKeys.contains(k)) await _p.setInt('prof_t_$_prof', DateTime.now().millisecondsSinceEpoch);
   }
 
+  /// 12/12 : le Top 14 suivi, on ajoute une fois la Champions Cup et la Challenge Cup (coupes d'Europe de rugby, décochables dans Réglages › Sport)
+  static Future<void> migrateRugbyEurope() async {
+    if (flag('rugby_eu', false)) return;
+    await setFlag('rugby_eu', true);
+    final k = sportKeys;
+    if (!k.contains('top14')) return;
+    final add = [for (final x in const ['cc', 'chal']) if (!k.contains(x)) x];
+    if (add.isNotEmpty) await saveSportKeys([...k, ...add]);
+  }
+
   static bool get hasSelection => Kind.values.any((k) => (selection(k) ?? []).isNotEmpty);
 
   static Future<Directory> _catDir() async => Directory('${(await getApplicationSupportDirectory()).path}/cats${_active.isEmpty ? '' : '_$_active'}');
