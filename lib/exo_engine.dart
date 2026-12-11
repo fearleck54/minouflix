@@ -145,7 +145,10 @@ class ExoEngine {
     state.tracks = const Tracks();
     state.track = const Track();
     subtitle.value = '';
-    await _ch.invokeMethod('open', {'url': m.uri, 'ua': ua, 'buf': _buf, 'start': _start, 'alang': _alang, 'match': match});
+    var u = m.uri;
+    final w = warmUrl;
+    if (w != null && w != u && Media(w).uri == u) u = w;      // media_kit réécrit l'adresse ; on garde celle du préchauffage pour que le lecteur déjà prêt soit reconnu
+    await _ch.invokeMethod('open', {'url': u, 'ua': ua, 'buf': _buf, 'start': _start, 'alang': _alang, 'match': match});
   }
 
   Future<void> _send(String m, Map<String, Object?> a) async {
