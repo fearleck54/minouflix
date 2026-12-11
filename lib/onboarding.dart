@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart' hide Text;
@@ -1015,6 +1016,13 @@ class Aurora extends StatefulWidget {
 
   /// fonds proposés (Réglages › Fond de l'appli) : identifiant, nom, trois couleurs de halo, force des halos (0 = noir pur)
   static const styles = <(String, String, Color, Color, Color?, double)>[
+    // « Studio » (11/12) : fond premium façon Apple Music, base quasi noire, grandes lueurs douces, bords assombris, grain fin
+    ('am_rouge', 'Studio Rouge', Color(0xFFE5484D), Color(0xFF7A1F3D), Color(0xFF3B2A7A), 1.0),
+    ('am_bleu', 'Studio Bleu nuit', Color(0xFF3B6FE0), Color(0xFF1D3B8A), Color(0xFF0F7A8A), 1.0),
+    ('am_vert', 'Studio Vert', Color(0xFF1F9D6B), Color(0xFF0F5A4A), Color(0xFF2A3A8A), 1.0),
+    ('am_ambre', 'Studio Ambre', Color(0xFFF0A53A), Color(0xFF8A3A1F), Color(0xFF7A1F3D), 1.0),
+    ('am_violet', 'Studio Violet', Color(0xFF8B5CF6), Color(0xFF4C1D95), Color(0xFF1D3B8A), 1.0),
+    ('am_graphite', 'Studio Graphite', Color(0xFF7A8599), Color(0xFF3A4252), Color(0xFF1F2633), 0.8),
     ('aurore', 'Aurore (bleu, rouge, violet)', Color(0xFF5B8CFF), Color(0xFFFF2D45), null, 1.0),
     ('minuit', 'Bleu nuit', Color(0xFF2F5BFF), Color(0xFF1BB5FF), Color(0xFF5B8CFF), 1.0),
     ('braise', 'Braise (rouge et orange)', Color(0xFFFF2D45), Color(0xFFFF8A3D), Color(0xFFC2185B), 1.0),
@@ -1027,7 +1035,28 @@ class Aurora extends StatefulWidget {
     ('noir', 'Noir pur (écrans OLED)', Color(0xFF5B8CFF), Color(0xFFFF2D45), null, 0.0),
   ];
   static final tick = ValueNotifier<int>(0);      // change quand le fond est modifié : tous les écrans se repeignent
-  static String get currentId => Store.str('bg_style').isEmpty ? 'aurore' : Store.str('bg_style');
+  static String get currentId => Store.str('bg_style').isEmpty ? 'am_rouge' : Store.str('bg_style');
+
+  /// ce qui distingue chaque fond (affiché dans Réglages › Fond de l'appli)
+  static const notes = <String, String>{
+    'am_rouge': 'Lueurs rouges et prune. Le fond par défaut.',
+    'am_bleu': 'Lueurs bleu nuit et turquoise. Calme, très lisible.',
+    'am_vert': 'Lueurs vert émeraude. Doux pour les yeux.',
+    'am_ambre': 'Lueurs ambre et brique. Chaud, façon salle de cinéma.',
+    'am_violet': 'Lueurs violettes et indigo. Plus marqué.',
+    'am_graphite': 'Gris acier, presque sans couleur. Le plus sobre des Studio.',
+    'aurore': 'Bleu, rouge et violet. L\'ancien fond par défaut.',
+    'minuit': 'Bleu vif et cyan, halos nets.',
+    'braise': 'Rouge et orange, chaud et vif.',
+    'foret': 'Vert et turquoise.',
+    'ardoise': 'Gris bleuté, discret.',
+    'cinema': 'Rouge et ambre, ambiance salle.',
+    'saphir': 'Bleu profond et cyan.',
+    'prune': 'Violet et rose.',
+    'givre': 'Bleu glacé, très doux : presque pas de couleur.',
+    'noir': 'Noir pur, sans halo : idéal écrans OLED, économise la batterie.',
+  };
+
   static (String, String, Color, Color, Color?, double) get current => styles.firstWhere((e) => e.$1 == currentId, orElse: () => styles.first);
 }
 
@@ -1043,6 +1072,21 @@ class AuroraClock {
     } else if (_tk != null && _tk!.isActive) {
       _tk!.stop();
     }
+  }
+}
+
+/// petit aperçu d'un fond (liste Réglages › Fond de l'appli)
+class AuroraPreview extends StatelessWidget {
+  final String id;
+  final double w, h;
+  const AuroraPreview({super.key, required this.id, this.w = 46, this.h = 62});
+  @override
+  Widget build(BuildContext context) {
+    final st = Aurora.styles.firstWhere((e) => e.$1 == id, orElse: () => Aurora.styles.first);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(11),
+      child: SizedBox(width: w, height: h, child: CustomPaint(painter: _AuroraPainter(0.1, st.$5 ?? const Color(0xFF7A5CFF), 0, st.$3, st.$4, st.$6, studio: id.startsWith('am_')))),
+    );
   }
 }
 
@@ -1080,7 +1124,7 @@ class AuroraState extends State<Aurora> with SingleTickerProviderStateMixin {
             duration: Duration(milliseconds: Perf.lite ? 0 : 800),
             builder: (_, col, __) => AnimatedBuilder(
               animation: anim ? AuroraClock.t : _c,
-              builder: (_, __) => CustomPaint(painter: _AuroraPainter(anim ? AuroraClock.t.value : _c.value, col ?? const Color(0xFF7A5CFF), widget.page, st.$3, st.$4, st.$6)),
+              builder: (_, __) => CustomPaint(painter: _AuroraPainter(anim ? AuroraClock.t.value : _c.value, col ?? const Color(0xFF7A5CFF), widget.page, st.$3, st.$4, st.$6, studio: st.$1.startsWith('am_'))),
             ),
           );
         },
@@ -1095,12 +1139,59 @@ class _AuroraPainter extends CustomPainter {
   final int page;
   final Color c1, c2;
   final double k;      // force des halos
-  _AuroraPainter(this.t, this.third, this.page, this.c1, this.c2, this.k);
+  final bool studio;      // fond « Studio » : grandes lueurs douces, bords assombris, grain fin
+  _AuroraPainter(this.t, this.third, this.page, this.c1, this.c2, this.k, {this.studio = false});
+
+  /// grain fin (96 x 96, très transparent) créé une fois : donne du velouté au fond sans coût (pas de flou plein écran)
+  static ui.Image? _grain;
+  static bool _grainBusy = false;
+  static void _makeGrain() {
+    if (_grain != null || _grainBusy) return;
+    _grainBusy = true;
+    final r = math.Random(7);
+    final b = Uint8List(96 * 96 * 4);
+    for (var i = 0; i < 96 * 96; i++) {
+      final v = r.nextBool() ? 255 : 0;
+      b[i * 4] = v;
+      b[i * 4 + 1] = v;
+      b[i * 4 + 2] = v;
+      b[i * 4 + 3] = 7 + r.nextInt(9);
+    }
+    ui.decodeImageFromPixels(b, 96, 96, ui.PixelFormat.rgba8888, (img) {
+      _grain = img;
+      Aurora.tick.value++;
+    });
+  }
+
+  void _paintStudio(Canvas canvas, Size size) {
+    final w = size.width, h = size.height, u = math.min(w, h);
+    final a = 2 * math.pi * t;
+    final shift = page * 0.02 * w;
+    void glow(Offset c, double r, Color col, double op) {
+      canvas.drawCircle(c, r, Paint()..shader = ui.Gradient.radial(c, r, [col.withOpacity(op * k), col.withOpacity(op * k * 0.45), col.withOpacity(0)], [0, 0.42, 1]));
+    }
+
+    glow(Offset(w * 0.27 - shift + 0.05 * u * math.sin(a), h * 0.16 + 0.04 * h * math.cos(a)), u * 0.78, c1, 0.55);
+    glow(Offset(w * 0.85 - shift + 0.05 * u * math.sin(a + 2.1), h * 0.54 + 0.04 * h * math.cos(a + 2.1)), u * 0.66, c2, 0.40);
+    glow(Offset(w * 0.40 - shift + 0.05 * u * math.sin(a + 4.2), h * 0.94 + 0.04 * h * math.cos(a + 4.2)), u * 0.80, third, 0.32);
+    // bords assombris + voile du bas : le texte reste lisible, l'image paraît plus profonde
+    canvas.drawRect(Offset.zero & size, Paint()..shader = ui.Gradient.radial(Offset(w * 0.5, h * 0.42), math.max(w, h) * 0.78, [kBg.withOpacity(0), kBg.withOpacity(0.5)], [0.45, 1]));
+    canvas.drawRect(Rect.fromLTWH(0, h * 0.55, w, h * 0.45), Paint()..shader = ui.Gradient.linear(Offset(0, h * 0.55), Offset(0, h), [kBg.withOpacity(0), kBg.withOpacity(0.7)]));
+    if (!Perf.lite) {
+      _makeGrain();
+      final g = _grain;
+      if (g != null) canvas.drawRect(Offset.zero & size, Paint()..shader = ui.ImageShader(g, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage));
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     canvas.drawRect(Offset.zero & size, Paint()..color = kBg);
+    if (studio) {
+      _paintStudio(canvas, size);
+      return;
+    }
     final a = 2 * math.pi * t;
     final shift = page * 0.03 * w;
     void blob(Offset c, Color col, double op) {
@@ -1119,7 +1210,7 @@ class _AuroraPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_AuroraPainter o) => o.t != t || o.third != third || o.page != page || o.c1 != c1 || o.c2 != c2 || o.k != k;
+  bool shouldRepaint(_AuroraPainter o) => o.t != t || o.third != third || o.page != page || o.c1 != c1 || o.c2 != c2 || o.k != k || o.studio != studio || (studio && _grain != null);
 }
 
 // ======================================================================= coche du récap

@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'about.dart';
 import 'epg.dart';
+import 'filters.dart';
 import 'exo_engine.dart';
 import 'extras.dart';
 import 'journal.dart';
@@ -1500,6 +1501,8 @@ List<Item> sortItems(List<Item> l, String mode) {
       o.sort((a, b) => (b.rating < 9.5 ? b.rating : 0).compareTo(a.rating < 9.5 ? a.rating : 0));
     case 'az':
       o.sort((a, b) => norm(a.title).compareTo(norm(b.title)));
+    case 'year':
+      o.sort((a, b) => (int.tryParse(b.year) ?? 0).compareTo(int.tryParse(a.year) ?? 0));
     default:
       o.sort((a, b) => b.added.compareTo(a.added));
   }
@@ -1974,16 +1977,18 @@ class GridScreen extends StatefulWidget {
 
 class _GridScreenState extends State<GridScreen> {
   String sort = 'new';
+  final filter = ItemFilter();
 
   @override
   Widget build(BuildContext context) {
-    final l = sortItems(widget.items, sort);
+    final l = sortItems(filter.apply(widget.items), sort);
     final wide = isWide(context);
     final w = wide ? 170.0 : 118.0;
     return DsBg(child: Scaffold(backgroundColor: Colors.transparent, 
       appBar: AppBar(backgroundColor: Colors.transparent, title: Text(widget.title, style: T(22, w: 750, ls: -0.03))),
       body: CustomScrollView(slivers: [
-        SliverToBoxAdapter(child: Chips(labels: const ['Récents', 'Mieux notés', 'A–Z'], selected: const ['new', 'note', 'az'].indexOf(sort), onSelect: (v) => setState(() => sort = const ['new', 'note', 'az'][v]))),
+        SliverToBoxAdapter(child: Chips(labels: const ['Récents', 'Mieux notés', 'A–Z', 'Année'], selected: const ['new', 'note', 'az', 'year'].indexOf(sort), onSelect: (v) => setState(() => sort = const ['new', 'note', 'az', 'year'][v]))),
+        SliverToBoxAdapter(child: FilterBar(filter: filter, base: widget.items, onChanged: () => setState(() {}))),
         SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 2, 20, 6), child: Text('${_n(l.length)} ${l.length > 1 ? 'titres' : 'titre'}', style: T(12.5, color: kMut)))),
         if (l.isEmpty) const SliverToBoxAdapter(child: EmptyState(icon: Icons.collections_bookmark_outlined, title: 'Rien ici pour l\'instant', sub: 'Depuis la fiche d\'un film ou d\'une série : « Collection » pour l\'ajouter.')),
         SliverPadding(
@@ -2010,6 +2015,7 @@ class BrowseScreen extends StatefulWidget {
 class _BrowseScreenState extends State<BrowseScreen> {
   int seg = 0, cat = 0;
   String sort = 'new';
+  final filter = ItemFilter();
   static const kinds = ['genre', 'studio', 'selection', 'autre'];
 
   @override
@@ -2017,7 +2023,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final lb = widget.lib;
     final cats = lb.ofKind(kinds[seg])..sort((a, b) => kinds[seg] == 'genre' ? norm(a.label).compareTo(norm(b.label)) : 0);
     final c = cat.clamp(0, cats.length);
-    final l = sortItems(uniqueTitles(c == 0 ? lb.inCats(cats.map((e) => e.id)) : lb.inCats([cats[c - 1].id])), sort);
+    final base = uniqueTitles(c == 0 ? lb.inCats(cats.map((e) => e.id)) : lb.inCats([cats[c - 1].id]));
+    final l = sortItems(filter.apply(base), sort);
     final wide = isWide(context);
     final w = wide ? 170.0 : 118.0;
     return DsBg(child: Scaffold(backgroundColor: Colors.transparent, 
@@ -2028,7 +2035,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
               cat = 0;
             }))),
         SliverToBoxAdapter(child: Chips(labels: ['Tout', ...cats.map((e) => pretty(e.label))], selected: c, onSelect: (v) => setState(() => cat = v))),
-        SliverToBoxAdapter(child: Chips(labels: const ['Récents', 'Mieux notés', 'A–Z'], selected: const ['new', 'note', 'az'].indexOf(sort), onSelect: (v) => setState(() => sort = const ['new', 'note', 'az'][v]))),
+        SliverToBoxAdapter(child: Chips(labels: const ['Récents', 'Mieux notés', 'A–Z', 'Année'], selected: const ['new', 'note', 'az', 'year'].indexOf(sort), onSelect: (v) => setState(() => sort = const ['new', 'note', 'az', 'year'][v]))),
+        SliverToBoxAdapter(child: FilterBar(filter: filter, base: base, onChanged: () => setState(() {}))),
         SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 2, 20, 6), child: Text('${_n(l.length)} ${l.length > 1 ? 'titres' : 'titre'}', style: T(12.5, color: kMut)))),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
@@ -2746,10 +2754,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           await L.set(v);
           Tmdb.reset();
         }, flags: true, foot: 'Change la langue de l\'appli, des fiches et du clavier de la télé.')),
-        _row(CupertinoIcons.paintbrush_fill, const Color(0xFFFF375F), 'Fond de l\'appli', value: Aurora.current.$2.split(' (').first, chevron: true, onTap: () => _pickPage('Fond de l\'appli', [for (final e in Aurora.styles) (e.$1, e.$2)], () => Aurora.currentId, (v) async {
-              await Store.setStr('bg_style', v);
-              Aurora.tick.value++;
-            }, foot: 'Le même fond sur tous les écrans.')),
+        _row(CupertinoIcons.paintbrush_fill, const Color(0xFFFF375F), 'Fond de l\'appli', value: Aurora.current.$2.split(' (').first, chevron: true, onTap: _bgPage),
         if (!Device.tv && !isPc) sw('Fond animé (halos qui dérivent)', CupertinoIcons.sparkles, const Color(0xFFBF5AF2), 'bg_anim', false),
         if (!kIsWeb && Platform.isIOS) sw('Verre liquide (barre d\'onglets, essai)', CupertinoIcons.sparkles, const Color(0xFF8E8E93), 'liquid', true),
         _row(CupertinoIcons.rectangle_split_3x1_fill, const Color(0xFF5E5CE6), 'Onglets', value: '${Store.tabsVisible().length} onglets', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TabsSettings()))),
@@ -3084,6 +3089,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final h = Store.catRefreshMs ~/ 3600000;
     return h == 0 ? 'À la main' : (h < 24 ? '$h h' : (h == 24 ? '1 jour' : (h == 168 ? '1 semaine' : '${h ~/ 24} jours')));
   }
+
+  /// Réglages › Fond de l'appli : les fonds rangés par famille, avec un aperçu et ce qui les distingue
+  Widget _bgRow((String, String, Color, Color, Color?, double) e) {
+    final on = Aurora.currentId == e.$1;
+    return FocusCard(
+      radius: 16,
+      focusScale: 1.0,
+      onTap: () async {
+        await Store.setStr('bg_style', e.$1);
+        Aurora.tick.value++;
+        if (mounted) setState(() {});
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(children: [
+          AuroraPreview(id: e.$1, w: Device.tv ? 60 : 46, h: Device.tv ? 80 : 62),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(e.$2.split(' (').first, style: T(Device.tv ? 20 : 16, w: 650)),
+              const SizedBox(height: 2),
+              Text(Aurora.notes[e.$1] ?? '', style: T(Device.tv ? 15 : 12.5, color: kMut, h: 1.3)),
+            ]),
+          ),
+          if (on) const Icon(CupertinoIcons.checkmark_alt, color: kAccent, size: 22),
+        ]),
+      ),
+    );
+  }
+
+  void _bgPage() => _page('Fond de l\'appli', () => [
+        _SubHead('Studio · premium'),
+        _box([for (final e in Aurora.styles.where((s) => s.$1.startsWith('am_'))) _bgRow(e)]),
+        _foot('Base quasi noire, grandes lueurs douces, bords assombris et grain fin. Avec « Fond animé », les lueurs dérivent très lentement.'),
+        _SubHead('Classiques'),
+        _box([for (final e in Aurora.styles.where((s) => !s.$1.startsWith('am_'))) _bgRow(e)]),
+        _foot('Le même fond sur tous les écrans.'),
+      ]);
 
   void _pickPage(String title, List<(String, String)> opts, String Function() cur, Future<void> Function(String) pick, {String foot = '', bool flags = false}) => _page(title, () => [
         ChoiceGrid(

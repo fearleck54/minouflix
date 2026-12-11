@@ -830,8 +830,104 @@ class Chips extends StatelessWidget {
 
   Color? _t(int i) => tints != null && i < tints!.length ? tints![i] : null;
 
+  /// iPhone, iPad, Android, PC : sélecteurs façon iOS. Peu de choix courts = capsule unique avec un curseur qui glisse (et se tire au doigt) ; sinon rangée de pastilles qui se colorent en douceur.
+  Widget _ios(BuildContext context) {
+    final n = labels.length;
+    final short = n <= 4 && n >= 2 && labels.fold<int>(0, (a, e) => a + e.length) <= 36;
+    Widget? lead(int i) => leading != null && i < leading!.length ? leading![i] : null;
+    if (short) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        child: LayoutBuilder(builder: (_, c) {
+          final cell = (c.maxWidth - 6) / n;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: (d) {
+              final i = ((d.localPosition.dx - 3) / cell).floor().clamp(0, n - 1);
+              if (i != selected) {
+                HapticFeedback.selectionClick();
+                onSelect(i);
+              }
+            },
+            child: Container(
+              height: 42,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: const Color(0x3D787880), borderRadius: BorderRadius.circular(14)),
+              child: Stack(children: [
+                if (selected >= 0 && selected < n)
+                  AnimatedAlign(
+                    alignment: Alignment(n <= 1 ? 0 : -1 + 2 * selected / (n - 1), 0),
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    child: FractionallySizedBox(
+                      widthFactor: 1 / n,
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: _t(selected)?.withOpacity(0.85) ?? const Color(0x47FFFFFF),
+                          borderRadius: BorderRadius.circular(11),
+                          boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 8, offset: Offset(0, 3))],
+                        ),
+                      ),
+                    ),
+                  ),
+                Row(children: [
+                  for (var i = 0; i < n; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (i != selected) HapticFeedback.selectionClick();
+                          onSelect(i);
+                        },
+                        child: Center(
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (lead(i) != null) ...[lead(i)!, const SizedBox(width: 6)],
+                            Flexible(child: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: T(14, w: i == selected ? 700 : 600, color: i == selected ? Colors.white : const Color(0xFFD4D4DC)))),
+                          ]),
+                        ),
+                      ),
+                    ),
+                ]),
+              ]),
+            ),
+          );
+        }),
+      );
+    }
+    return SizedBox(
+      height: 56,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
+        itemCount: n,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final on = i == selected;
+          return GestureDetector(
+            onTap: () {
+              if (!on) HapticFeedback.selectionClick();
+              onSelect(i);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: on ? (_t(i) ?? const Color(0xFFF2F2F7)) : const Color(0x3D787880), borderRadius: BorderRadius.circular(99)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (lead(i) != null) ...[lead(i)!, const SizedBox(width: 6)],
+                Text(labels[i], style: T(14, w: 600, color: on ? (_t(i) != null ? Colors.white : const Color(0xFF0A0A0C)) : const Color(0xFFD4D4DC))),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) => !Device.tv ? _ios(context) : SizedBox(
         height: 56,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
