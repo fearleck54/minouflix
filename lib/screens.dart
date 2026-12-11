@@ -3892,7 +3892,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final bool _useExo = Device.tv && ExoEngine.usable && Store.flag('exo_tv', true) && widget.alts.isEmpty && widget.zap.isEmpty && !widget.url.contains('/live/') && widget.audioUrl == null && !widget.debug;
   /// calage du son enregistré : une valeur par moteur (le −500 ms de départ corrigeait mpv ; ExoPlayer cale déjà le son lui-même)
   String get _adKey => _useExo ? 'adelay_exo' : 'adelay';
-  late final dynamic player = _useExo ? ExoEngine(buf: bufSecs, ua: kIptvUa) : Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
+  late final dynamic player = _useExo ? ExoEngine(buf: bufSecs, ua: kIptvUa, match: Store.flag('fpsmatch', false)) : Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
   late final VideoController? controller = _useExo ? null : (Device.tv && Store.flag('vo_embed', true) ? VideoController(player as Player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player as Player));
   Timer? _t;
   int _alt = 0;

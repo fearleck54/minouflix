@@ -100,6 +100,7 @@ class ExoEngine {
   final ValueNotifier<String> subtitle = ValueNotifier('');
   late final ExoPlatform platform = ExoPlatform(this);
   final String ua;
+  final bool match;      // réglage « Adapter la fréquence de l'écran »
   int _buf, _start = 0;
   List<String> _alang = const ['fre', 'fra', 'fr'];
   double _delay = 0, _fps = 0;
@@ -111,7 +112,7 @@ class ExoEngine {
   double aspect = 16 / 9;
   final ValueNotifier<double> aspectN = ValueNotifier(16 / 9);
 
-  ExoEngine({required int buf, required this.ua}) : _buf = buf {
+  ExoEngine({required int buf, required this.ua, this.match = false}) : _buf = buf {
     _ch.setMethodCallHandler(_on);
   }
 
@@ -123,7 +124,7 @@ class ExoEngine {
     state.tracks = const Tracks();
     state.track = const Track();
     subtitle.value = '';
-    await _ch.invokeMethod('open', {'url': m.uri, 'ua': ua, 'buf': _buf, 'start': _start, 'alang': _alang});
+    await _ch.invokeMethod('open', {'url': m.uri, 'ua': ua, 'buf': _buf, 'start': _start, 'alang': _alang, 'match': match});
   }
 
   Future<void> _send(String m, Map<String, Object?> a) async {

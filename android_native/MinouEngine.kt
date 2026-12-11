@@ -79,6 +79,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
     private var lastPos = 0L
     private var vfps = 0f
     private var sentTracks = ""
+    private var match = false      // réglage « Adapter la fréquence de l'écran » : sinon l'écran reste à 60 Hz et l'interface garde sa fluidité
     private val delayProc = DelayProcessor()
     private var eq: android.media.audiofx.Equalizer? = null
     private var eqBands: List<Pair<Double, Double>> = emptyList()
@@ -143,6 +144,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             override fun onVideoInputFormatChanged(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, f: androidx.media3.common.Format, d: androidx.media3.exoplayer.DecoderReuseEvaluation?) { android.util.Log.i("MinouEngine", "vidéo : ${f.sampleMimeType} ${f.width}x${f.height} ${f.frameRate} i/s ${f.bitrate / 1000} kb/s codecs=${f.codecs} couleur=${f.colorInfo}") }
             override fun onPlaybackStateChanged(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, st: Int) { android.util.Log.i("MinouEngine", "état lecture $st") }
         })
+        pl.videoChangeFrameRateStrategy = if (match) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
         sv?.let { pl.setVideoSurfaceView(it) }
         p = pl
     }
@@ -240,6 +242,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
                 call.argument<List<String>>("alang")?.takeIf { it.isNotEmpty() }?.let { langs = it }
                 val start = (call.argument<Number>("start") ?: 0).toLong()
                 tries = 0; lastPos = start; sentTracks = ""; vfps = 0f
+                match = call.argument<Boolean>("match") ?: false
                 build()
                 p!!.setMediaItem(MediaItem.fromUri(url), start)
                 p!!.prepare(); p!!.playWhenReady = true
