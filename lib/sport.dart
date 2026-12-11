@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:http/http.dart' as http;
 import 'names.dart';
 import 'osk.dart';
@@ -1091,42 +1092,30 @@ class _SportTabState extends State<SportTab> {
         }
         return ListView(cacheExtent: Device.tv ? 1800 : null, padding: EdgeInsets.only(top: wide ? 8 : top, bottom: wide ? 40 : 110), children: [
           Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [if (liveCount > 0) _liveChip(liveCount) else const SizedBox.shrink(), _scoreToggle()])),
-          Chips(
-            labels: r1,
-            leading: [null, if (hasTeams) const Icon(Icons.star_rounded, size: 18, color: Color(0xFFFFC857)), for (final n in sports) Icon(sportIcon(n), size: 18), const Icon(Icons.add, size: 18)],
-            selected: sel1(),
-            onSelect: (v) {
-              final plus = r1.length - 1;
-              if (v == plus) {
-                _more(context);
-              } else if (v == 0) {
-                setState(() {
-                  sp = '';
-                  lg = '';
-                  mine = false;
-                });
-              } else if (hasTeams && v == 1) {
-                setState(() {
-                  mine = true;
-                  sp = '';
-                  lg = '';
-                });
-              } else {
-                setState(() {
-                  mine = false;
-                  sp = r1[v];
-                  lg = '';
-                });
-              }
-            },
-          ),
-          // ruban de jours : saute directement à une date
-          if (days.length > 1)
+          // style Apple Sports : capsule Tout / Mes équipes, icônes de sports, jours façon calendrier
+          if (hasTeams)
             Chips(
-              labels: ['Tout', ...days],
-              selected: day.isEmpty ? 0 : days.indexOf(day) + 1,
-              onSelect: (v) => setState(() => day = v == 0 ? '' : days[v - 1]),
+              labels: const ['Tout', '★ Mes équipes'],
+              selected: mine ? 1 : 0,
+              onSelect: (v) => setState(() {
+                mine = v == 1;
+                if (mine) {
+                  sp = '';
+                  lg = '';
+                }
+              }),
             ),
+          _SportIcons(
+            sports: sports,
+            sel: mine ? '' : sp,
+            onPick: (n) => setState(() {
+              mine = false;
+              sp = sp == n ? '' : n;
+              lg = '';
+            }),
+            onMore: () => _more(context),
+          ),
+          if (days.length > 1) _DayStrip(days: days, sel: day, onPick: (d) => setState(() => day = d)),
           // 2e ligne : compétitions du sport choisi
           if (sp.isNotEmpty && inSport.length > 1)
             Chips(
@@ -1386,4 +1375,106 @@ class _SportSettingsState extends State<SportSettings> {
       ),
     );
   }
+}
+
+/// rangée d'icônes rondes de sports (touche un sport pour le choisir, retouche-le pour le retirer)
+class _SportIcons extends StatelessWidget {
+  final List<String> sports;
+  final String sel;
+  final void Function(String) onPick;
+  final VoidCallback onMore;
+  const _SportIcons({required this.sports, required this.sel, required this.onPick, required this.onMore});
+
+  Widget _item(String label, IconData ic, bool on, VoidCallback tap) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          tap();
+        },
+        child: SizedBox(
+          width: 70,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: on ? const Color(0xFFF2F2F7) : const Color(0x3D787880),
+                border: Border.all(color: on ? kAccent : Colors.transparent, width: 3),
+              ),
+              child: Icon(ic, size: 26, color: on ? const Color(0xFF0A0A0C) : const Color(0xFFD4D4DC)),
+            ),
+            const SizedBox(height: 6),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: T(11.5, w: on ? 700 : 600, color: on ? Colors.white : kMut)),
+          ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 94,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+          children: [
+            for (final n in sports) _item(n, sportIcon(n), sel == n, () => onPick(n)),
+            _item('Plus', Icons.add, false, onMore),
+          ],
+        ),
+      );
+}
+
+/// jours façon calendrier : « Auj. 12 », « Dim 13 »… ; « Tout » pour tous les jours
+class _DayStrip extends StatelessWidget {
+  final List<String> days;
+  final String sel;
+  final void Function(String) onPick;
+  const _DayStrip({required this.days, required this.sel, required this.onPick});
+
+  (String, String) _parts(String d) {
+    final n = DateTime.now();
+    if (d == 'Aujourd\'hui') return ('Auj.', '${n.day}');
+    if (d == 'Demain') return ('Dem.', '${n.add(const Duration(days: 1)).day}');
+    final w = d.split(' ');
+    return (w.first.length > 3 ? '${w.first.substring(0, 3)}.' : w.first, w.length > 1 ? w[1] : '');
+  }
+
+  Widget _tile(String top, String big, bool on, VoidCallback tap) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          tap();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          width: 58,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(color: on ? const Color(0xFFF2F2F7) : const Color(0x3D787880), borderRadius: BorderRadius.circular(16)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(top, style: T(11.5, w: 650, color: on ? const Color(0xFF55555E) : kMut)),
+            const SizedBox(height: 2),
+            Text(big, style: T(19, w: 750, color: on ? const Color(0xFF0A0A0C) : kText)),
+          ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 66,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+          itemCount: days.length + 1,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            if (i == 0) return _tile('Tout', '·', sel.isEmpty, () => onPick(''));
+            final d = days[i - 1];
+            final p = _parts(d);
+            return _tile(p.$1, p.$2, sel == d, () => onPick(d));
+          },
+        ),
+      );
 }
