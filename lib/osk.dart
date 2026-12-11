@@ -163,11 +163,13 @@ class _TvKeyboardState extends State<TvKeyboard> {
   /// r / c / n : rangée, colonne et nombre de touches de la rangée ; à gauche de la 1re touche on arrive sur la dernière, à droite de la dernière sur la 1re
   Widget _key(String label, VoidCallback onTap, {int flex = 1, bool autofocus = false, Color? fill, IconData? icon, int r = -1, int c = 0, int n = 1}) {
     final node = r >= 0 ? _nodes.putIfAbsent((r, c), () => FocusNode(debugLabel: 'k$r.$c')) : null;
-    Widget card = FocusCard(
+    final card = FocusCard(
       radius: 10,
       autofocus: autofocus,
       focusNode: node,
       onTap: onTap,
+      onLeftEdge: r >= 0 && n > 1 && c == 0 ? () => _nodes[(r, n - 1)]?.requestFocus() : null,
+      onRightEdge: r >= 0 && n > 1 && c == n - 1 ? () => _nodes[(r, 0)]?.requestFocus() : null,
       child: Container(
         height: 44,
         alignment: Alignment.center,
@@ -175,25 +177,6 @@ class _TvKeyboardState extends State<TvKeyboard> {
         child: icon != null ? Icon(icon, size: 22, color: Colors.white) : mat.Text(label, style: T(19, w: 600)),
       ),
     );
-    if (r >= 0 && n > 1) {
-      card = Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onKeyEvent: (_, e) {
-          if (e is! KeyDownEvent) return KeyEventResult.ignored;
-          if (e.logicalKey == LogicalKeyboardKey.arrowLeft && c == 0) {
-            _nodes[(r, n - 1)]?.requestFocus();
-            return KeyEventResult.handled;
-          }
-          if (e.logicalKey == LogicalKeyboardKey.arrowRight && c == n - 1) {
-            _nodes[(r, 0)]?.requestFocus();
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: card,
-      );
-    }
     return Expanded(flex: flex, child: Padding(padding: const EdgeInsets.all(2.5), child: card));
   }
 

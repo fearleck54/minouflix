@@ -86,8 +86,9 @@ class FocusCard extends StatefulWidget {
   final double focusScale;      // agrandissement quand la ligne est sélectionnée (1 = aucun : lignes de liste dans un cadre)
   final VoidCallback? onFocus;      // appelé quand l'élément prend le focus (télécommande) : les onglets changent de page dès qu'on s'y arrête
   final FocusNode? focusNode;
+  final VoidCallback? onLeftEdge, onRightEdge;      // télé : ← sur la 1re touche / → sur la dernière (clavier) : on boucle sur l'autre bout de la rangée
   final bool preferred;      // télé : quand on arrive sur cette rangée avec ↑ ↓, cet élément est choisi en premier (onglet actif de la barre)
-  const FocusCard({super.key, required this.child, required this.onTap, this.radius = 15, this.ring = true, this.onLong, this.autofocus = false, this.focusScale = 1.06, this.onFocus, this.focusNode, this.preferred = false, this.ringColor = Colors.white});
+  const FocusCard({super.key, required this.child, required this.onTap, this.radius = 15, this.ring = true, this.onLong, this.autofocus = false, this.focusScale = 1.06, this.onFocus, this.focusNode, this.preferred = false, this.ringColor = Colors.white, this.onLeftEdge, this.onRightEdge});
   @override
   State<FocusCard> createState() => _FocusCardState();
 }
@@ -229,6 +230,13 @@ class _FocusCardState extends State<FocusCard> {
         if (d > 4 && d < bd) {
           bd = d;
           best = n;
+        }
+      }
+      if (best == null) {
+        final edge = right ? widget.onRightEdge : widget.onLeftEdge;
+        if (edge != null) {
+          edge();
+          return true;
         }
       }
       // on change de zone (grille → colonne de filtres, et inversement) : on arrive sur l'élément actif de la zone, sinon le plus proche en hauteur
