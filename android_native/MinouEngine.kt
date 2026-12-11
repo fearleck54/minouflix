@@ -111,7 +111,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
         p?.release()
         val bytes = 96 * 1024 * 1024
         val lc = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(maxOf(30000, bufS * 500), bufS * 1000, 1500, 10000)
+            .setBufferDurationsMs(maxOf(30000, bufS * 500), bufS * 1000, 750, 10000)
             .setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build()
         val src = DefaultMediaSourceFactory(ctx).setDataSourceFactory(
             DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(20000).setAllowCrossProtocolRedirects(true))

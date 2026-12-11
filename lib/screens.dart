@@ -1402,22 +1402,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
           ),
         ),
-        // avancement du catalogue pendant qu'on navigue déjà
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: wide ? 18 : pad.bottom + 70,
-          child: IgnorePointer(
-            child: ValueListenableBuilder<(int, int)>(
-              valueListenable: progress,
-              builder: (_, p, __) => AnimatedOpacity(
-                opacity: p.$2 > 0 && p.$1 < p.$2 ? 1 : 0,
-                duration: const Duration(milliseconds: 300),
-                child: Center(child: _LoadPill(done: p.$1, total: p.$2)),
-              ),
-            ),
-          ),
-        ),
         if (!wide) Positioned(left: 12 + pad.left, right: 12 + pad.right, bottom: pad.bottom + 6, child: nav),
       ]),
     )));

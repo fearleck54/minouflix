@@ -988,7 +988,19 @@ String catFile(String cid) {
 }
 
 /// lecture du cache (dans un isolat) : seulement les catégories demandées
+/// 11/12 : le titre nettoyé (`p`) et le titre normalisé se calculent ici, dans l'isolat, et voyagent avec l'objet : avant, ils étaient calculés au premier usage sur le fil principal (8 expressions régulières par titre : ~9 s de blocage sur la télé)
 Map<String, (int, List<Item>)> readCats((String, Kind, List<String>) a) {
+  final out = _readCatsRaw(a);
+  for (final v in out.values) {
+    for (final i in v.$2) {
+      i.p;
+      i.nTitle;
+    }
+  }
+  return out;
+}
+
+Map<String, (int, List<Item>)> _readCatsRaw((String, Kind, List<String>) a) {
   final (dir, k, ids) = a;
   final out = <String, (int, List<Item>)>{};
   for (final cid in ids) {

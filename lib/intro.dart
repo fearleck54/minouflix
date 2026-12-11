@@ -236,7 +236,7 @@ class LaunchIntro extends StatefulWidget {
 }
 
 class _LaunchIntroState extends State<LaunchIntro> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800));
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700));
 
   @override
   void initState() {
