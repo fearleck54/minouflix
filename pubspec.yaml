@@ -26,6 +26,7 @@ dependencies:
   app_links: ^6.3.2
   cupertino_icons: ^1.0.8
   media_kit: ^1.1.10
+  liquid_glass_widgets: ^1.28.0
   media_kit_video: ^1.2.4
   media_kit_libs_video: ^1.0.4
   youtube_explode_dart: ^3.1.0
@@ -44,8 +45,6 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
-  shaders:
-    - shaders/liquid_glass.frag
   assets:
     - assets/clubs/
     - assets/logo.svg

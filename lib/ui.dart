@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
@@ -8,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as mat show Text;
 import 'journal.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassTab, GlassTabBar, GlassTabBarExtraButton;
 import 'l10n.dart';
 export 'l10n.dart' show L;
 import 'package:flutter/rendering.dart' show RenderProxyBox, PipelineOwner, PaintingContext;
@@ -485,53 +485,6 @@ class Glass extends StatelessWidget {
           child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius), border: Border.all(color: edge)), child: child),
         ),
       );
-}
-
-/// verre liquide (09/12, essai) : shader de réfraction appliqué au fond de la barre d'onglets, iPhone et iPad seulement ; repli sur le verre dépoli si le shader ne se charge pas
-class LiquidFx {
-  static ui.FragmentProgram? _p;
-  static Future<void> load() async {
-    try {
-      _p = await ui.FragmentProgram.fromAsset('shaders/liquid_glass.frag');
-    } catch (e) {
-      Journal.add('Verre liquide : shader non chargé', e);
-    }
-  }
-
-  static bool get on => _p != null && !kIsWeb && Platform.isIOS && !Perf.lite && Store.flag('liquid', true);
-
-  static ui.ImageFilter filter(Size s, double r) {
-    final sh = _p!.fragmentShader()
-      ..setFloat(0, s.width)
-      ..setFloat(1, s.height)
-      ..setFloat(2, r)
-      ..setFloat(3, 16);
-    return ui.ImageFilter.shader(sh);
-  }
-}
-
-/// fond flou ou réfracté, selon que la taille est connue ; mesure sa propre taille après la première image
-class LiquidBackdrop extends StatefulWidget {
-  final double radius;
-  final Widget child;
-  const LiquidBackdrop({super.key, required this.radius, required this.child});
-  @override
-  State<LiquidBackdrop> createState() => _LiquidBackdropState();
-}
-
-class _LiquidBackdropState extends State<LiquidBackdrop> {
-  Size? _s;
-
-  @override
-  Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final ro = context.findRenderObject();
-      if (ro is RenderBox && ro.hasSize && ro.size != _s) setState(() => _s = ro.size);
-    });
-    final s = _s;
-    return BackdropFilter(filter: s == null || s.isEmpty ? ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38) : LiquidFx.filter(s, widget.radius), child: widget.child);
-  }
 }
 
 /// note : pastille « ★ 7.2 »
@@ -1141,17 +1094,15 @@ class NavPill extends StatefulWidget {
   static Widget glass({required Widget child, double radius = 34}) {
     final deco = BoxDecoration(
       borderRadius: BorderRadius.circular(radius),
-      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0x38FFFFFF), Color(0x14FFFFFF), Color(0x1FFFFFFF)]),
-      border: Border.all(color: const Color(0x52FFFFFF), width: 0.9),
+      color: const Color(0x1FFFFFFF),
+      border: Border.all(color: const Color(0x40FFFFFF), width: 0.8),
     );
     if (Perf.lite) return Container(decoration: BoxDecoration(color: const Color(0xF2171A22), borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0x33FFFFFF))), child: child);
     return Container(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 28, offset: Offset(0, 10))]),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 22, offset: Offset(0, 8))]),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: LiquidFx.on
-            ? LiquidBackdrop(radius: radius, child: DecoratedBox(decoration: deco, child: child))
-            : BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38), child: DecoratedBox(decoration: deco, child: child)),
+        child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 38, sigmaY: 38), child: DecoratedBox(decoration: deco, child: child)),
       ),
     );
   }
@@ -1172,12 +1123,33 @@ class _NavPillState extends State<NavPill> {
     super.dispose();
   }
 
+  /// iPhone : vraie barre « verre liquide » (pilule à ressort qui s'étire, loupe sur l'onglet, glisser du doigt) ; le reste garde la barre simple ci-dessous
+  static bool get glassOn => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && !Perf.lite && Store.flag('liquid', true);
+
   @override
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final vis = widget.order;
     final n = vis.length;
     final pages = widget.pages;
+    if (!wide && _NavPillState.glassOn) {
+      return GlassTabBar.bottom(
+        tabs: [for (final k in vis) GlassTab(icon: Icon(NavPill._tabs[k].$1), label: NavPill._tabs[k].$2)],
+        selectedIndex: vis.indexOf(widget.index).clamp(0, n - 1),
+        onTabSelected: (i) {
+          HapticFeedback.selectionClick();
+          widget.onSelect(vis[i]);
+        },
+        extraButton: GlassTabBarExtraButton(icon: const Icon(CupertinoIcons.search), onTap: widget.onSearch, label: 'Recherche', size: 64),
+        horizontalPadding: 0,
+        verticalPadding: 0,
+        barHeight: 64,
+        selectedIconColor: kAccent,
+        selectedLabelColor: kAccent,
+        unselectedIconColor: NavPill._ink,
+        unselectedLabelColor: NavPill._ink,
+      );
+    }
     final bar = NavPill.glass(
       child: SizedBox(
         height: 64,
@@ -1224,7 +1196,7 @@ class _NavPillState extends State<NavPill> {
                           child: FractionallySizedBox(
                             widthFactor: 1 / n,
                             heightFactor: 1,
-                            child: Container(decoration: BoxDecoration(color: const Color(0x4D000000), borderRadius: BorderRadius.circular(30), border: Border.all(color: const Color(0x26FFFFFF), width: 0.8))),
+                            child: Container(decoration: BoxDecoration(color: const Color(0x2EFFFFFF), borderRadius: BorderRadius.circular(30))),
                           ),
                         ),
                       ),

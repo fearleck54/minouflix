@@ -7,6 +7,7 @@ import 'package:app_links/app_links.dart';
 import 'package:media_kit/media_kit.dart';
 import 'pairing.dart';
 import 'rights.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show LiquidGlassWidgets;
 import 'account_ui.dart';
 import 'auth.dart';
 import 'connect.dart';
@@ -38,7 +39,14 @@ void main() {
     if (!kIsWeb) MediaKit.ensureInitialized();
     await Store.init();
     await Perf.detect();
-    await LiquidFx.load();
+    final iosGlass = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    if (iosGlass) {
+      try {
+        await LiquidGlassWidgets.initialize();      // verre liquide de la barre d'onglets (iPhone) : préchauffe les shaders
+      } catch (e) {
+        Journal.add('Verre liquide : initialisation', e);
+      }
+    }
     PerfLog.start();
     unawaited(Rights.load());
     L.init();
@@ -60,7 +68,7 @@ void main() {
     await Downloads.init();
     await demoSetup();
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-    runApp(const MinouFlix());
+    runApp(iosGlass ? LiquidGlassWidgets.wrap(child: const MinouFlix()) : const MinouFlix());
     MinouFlix.listenLinks();
   }, (e, st) => Journal.add('Erreur', e, st));
 }
