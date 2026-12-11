@@ -214,12 +214,18 @@ jobs:
       - run: flutter build apk --release --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
       - uses: actions/upload-artifact@v4
         with: { name: minouflix-apk, path: build/app/outputs/flutter-apk/app-release.apk }
-      - name: APK télé 32 bits (Chromecast, 40 Mo au lieu de 110 Mo, même signature)
+      - name: APK télé 32 bits (bibliothèques 64 bits retirées, même clé de signature)
+        continue-on-error: true
         run: |
-          flutter build apk --release --target-platform android-arm --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
-          cp build/app/outputs/flutter-apk/app-release.apk /tmp/minouflix-tv.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          cp build/app/outputs/flutter-apk/app-release.apk /tmp/tv-raw.apk
+          zip -q -d /tmp/tv-raw.apk 'lib/arm64-v8a/*' 'lib/x86_64/*'
+          $BT/zipalign -f -p 4 /tmp/tv-raw.apk /tmp/tv-aligned.apk
+          $BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out /tmp/minouflix-tv.apk /tmp/tv-aligned.apk
+          $BT/apksigner verify --print-certs /tmp/minouflix-tv.apk | head -3
+          ls -la /tmp/minouflix-tv.apk
       - uses: actions/upload-artifact@v4
-        with: { name: minouflix-tv32, path: /tmp/minouflix-tv.apk }
+        with: { name: minouflix-tv32, path: /tmp/minouflix-tv.apk, if-no-files-found: ignore }
       - name: Bundle Play Store (.aab), seulement si le message de commit contient [aab]
         if: contains(github.event.head_commit.message, '[aab]')
         run: flutter build appbundle --release --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
