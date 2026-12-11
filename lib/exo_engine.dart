@@ -96,6 +96,26 @@ class ExoEngine {
   static bool broken = false;
   static bool get usable => !kIsWeb && Platform.isAndroid && !broken;
 
+  /// flux déjà préparé en coulisse pendant que la fiche est affichée (le lecteur le reprend tel quel)
+  static String? warmUrl;
+  static Future<void> prewarm(String url, int startMs, {required String ua, required int buf, required List<String> alang, bool match = false}) async {
+    if (!usable) return;
+    warmUrl = url;
+    try {
+      await _ch.invokeMethod('prewarm', {'url': url, 'ua': ua, 'buf': buf, 'start': startMs, 'alang': alang, 'match': match});
+    } catch (_) {
+      warmUrl = null;
+    }
+  }
+
+  static Future<void> cancelWarm() async {
+    if (warmUrl == null) return;
+    warmUrl = null;
+    try {
+      await _ch.invokeMethod('cancelWarm');
+    } catch (_) {}
+  }
+
   final ExoState state = ExoState();
   final ExoStream stream = ExoStream();
   final ValueNotifier<String> subtitle = ValueNotifier('');

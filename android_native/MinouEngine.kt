@@ -79,6 +79,10 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
     private var lastPos = 0L
     private var vfps = 0f
     private var sentTracks = ""
+    private var warmKey = ""
+    private val warmExpire = Runnable {
+        if (warmKey.isNotEmpty()) { p?.release(); p = null; warmKey = ""; h.removeCallbacks(tick); h.removeCallbacks(heart) }
+    }
     private var match = false      // réglage « Adapter la fréquence de l'écran » : sinon l'écran reste à 60 Hz et l'interface garde sa fluidité
     private val delayProc = DelayProcessor()
     private var eq: android.media.audiofx.Equalizer? = null
@@ -250,7 +254,45 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
 
     private fun onCall(call: MethodCall, r: MethodChannel.Result) {
         when (call.method) {
+            "prewarm" -> {
+                // fiche du film affichée : on prépare déjà le flux (connexion, en-tête, début du tampon) pendant que tu regardes la fiche
+                val u = call.argument<String>("url") ?: ""
+                val st = (call.argument<Number>("start") ?: 0).toLong()
+                val key = "$u|$st"
+                h.removeCallbacks(warmExpire)
+                if (warmKey == key && p != null) { h.postDelayed(warmExpire, 45000); r.success(null); return }
+                url = u
+                ua = call.argument<String>("ua") ?: ua
+                bufS = (call.argument<Int>("buf") ?: bufS).coerceIn(20, 150)
+                call.argument<List<String>>("alang")?.takeIf { it.isNotEmpty() }?.let { langs = it }
+                match = call.argument<Boolean>("match") ?: false
+                tries = 0; lastPos = st; sentTracks = ""; vfps = 0f
+                build()
+                p!!.setMediaItem(MediaItem.fromUri(url), st)
+                p!!.prepare(); p!!.playWhenReady = false
+                warmKey = key
+                h.postDelayed(warmExpire, 45000)
+                android.util.Log.i("MinouEngine", "préchauffage $st")
+                r.success(null)
+            }
+            "cancelWarm" -> { warmExpire.run(); r.success(null) }
             "open" -> {
+                val key0 = (call.argument<String>("url") ?: "") + "|" + (call.argument<Number>("start") ?: 0).toLong()
+                if (warmKey == key0 && p != null) {
+                    // lecteur déjà prêt : on s'y rattache, l'image arrive dès que la surface est là
+                    android.util.Log.i("MinouEngine", "ouverture sur lecteur préchauffé")
+                    warmKey = ""; h.removeCallbacks(warmExpire)
+                    tries = 0; sentTracks = ""
+                    val pl = p!!
+                    pl.playWhenReady = true
+                    h.removeCallbacks(tick); h.post(tick); h.removeCallbacks(heart); beat = 0L; h.post(heart)
+                    sendTracks(pl.currentTracks)
+                    val v = pl.videoSize
+                    if (v.width > 0 && v.height > 0) { aspect?.setAspectRatio(v.width * v.pixelWidthHeightRatio / v.height); ev(mapOf("t" to "size", "w" to v.width, "h" to v.height, "fps" to vfps.toDouble())) }
+                    push()
+                    r.success(null)
+                    return
+                }
                 android.util.Log.i("MinouEngine", "open (${android.os.SystemClock.uptimeMillis() % 100000} ms) start=${call.argument<Any>("start")} buf=${call.argument<Any>("buf")}")
                 url = call.argument<String>("url") ?: ""
                 ua = call.argument<String>("ua") ?: ua

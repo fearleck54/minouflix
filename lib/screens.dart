@@ -3264,6 +3264,17 @@ class DetailScreen extends StatefulWidget {
 }
 
 class _DetailScreenState extends State<DetailScreen> {
+  String _warmKey = '';
+  void _warm(String url, int posMs) {
+    if (!Device.tv || !ExoEngine.usable || !Store.flag('exo_tv', true) || !url.startsWith('http')) return;
+    final start = posMs > 20000 ? posMs : 0;
+    if (_warmKey == '$url|$start') return;
+    _warmKey = '$url|$start';
+    const codes = {'fr': 'fre,fra,fr', 'en': 'eng,en', 'es': 'spa,es', 'de': 'ger,deu,de', 'pt': 'por,pt'};
+    final pref = Store.str('pref_aud').isNotEmpty ? Store.str('pref_aud') : L.lang;
+    WidgetsBinding.instance.addPostFrameCallback((_) => ExoEngine.prewarm(url, start, ua: kIptvUa, buf: _PlayerScreenState.bufSecs, alang: (codes[pref] ?? pref).split(','), match: Store.flag('fpsmatch', false)));
+  }
+
   Detail? d;
   Fiche? f;
   bool _fReady = false;      // TMDB a répondu (ou délai dépassé) : on peut choisir l'image et le titre définitifs
@@ -3271,6 +3282,12 @@ class _DetailScreenState extends State<DetailScreen> {
   int season = 0, ver = 0;
   bool _more = false;      // résumé déplié
   String? error;
+
+  @override
+  void dispose() {
+    if (_warmKey.isNotEmpty) ExoEngine.cancelWarm();      // fiche quittée sans lancer : le flux préparé est libéré
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -3504,6 +3521,14 @@ class _DetailScreenState extends State<DetailScreen> {
     // grand écran (télé) : fiche « cinéma » — grand visuel, titre, résumé et boutons compacts regroupés au même endroit
     String vodPath() => Downloads.get('${Store.pre}vod:${cur.id}')?.path ?? widget.x.vodUrl(cur.id, cur.ext);
     Widget playBtn() {
+      // télé : le flux du bouton principal se prépare déjà pendant que tu lis la fiche
+      if (it.kind == Kind.vod) {
+        _warm(vodPath(), old?.pos ?? 0);
+      } else if (lastEp != null) {
+        _warm(widget.x.episodeUrl(lastEp.id, lastEp.ext), lastProg?.pos ?? 0);
+      } else if (eps.isNotEmpty) {
+        _warm(widget.x.episodeUrl(eps.first.id, eps.first.ext), 0);
+      }
       if (it.kind == Kind.vod) return PillButton(autofocus: true, label: old != null ? 'Reprendre à ${_mmss(old.pos)}' : 'Lecture', icon: 'play', primary: true, height: 54, onTap: () => _play(vodPath(), it.title, prog: old ?? Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon)));
       if (lastEp != null) return PillButton(autofocus: true, label: 'Reprendre S${lastEp.season}E${lastEp.number} à ${_mmss(lastProg!.pos)}', icon: 'play', primary: true, height: 54, onTap: () => _playEp(lastEp, prog: lastProg));
       if (eps.isNotEmpty) return PillButton(autofocus: true, label: 'Lecture S${eps.first.season}E${eps.first.number}', icon: 'play', primary: true, height: 54, onTap: () => _playEp(eps.first));
@@ -4312,6 +4337,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// source à un seul écran déjà utilisée : on demande avant de lire, puis l'autre appareil est arrêté (true = on lit)
   Future<bool> _askTakeOver() async {
+    if (_useExo && ExoEngine.warmUrl == widget.url) return true;      // la connexion ouverte vient de nous (préchauffage depuis la fiche)
     final x = _xt;
     final mx = x?.info['max'] ?? '';
     if (x == null || widget.audioUrl != null || !widget.url.startsWith('http') || (mx.isNotEmpty && mx != '1')) return true;      // seulement les sources à un écran (ou état pas encore connu)
