@@ -19,7 +19,7 @@ String norm(String s) {
   for (final ch in plain(s).toLowerCase().split('')) {
     b.write(_acc[ch] ?? ch);
   }
-  return b.toString().replaceAll(RegExp(r'[^a-z0-9+]+'), ' ').trim();
+  return b.toString().replaceAll(_rx0, ' ').trim();
 }
 
 String plain(String s) {
@@ -27,7 +27,7 @@ String plain(String s) {
   for (final ch in s.split('')) {
     b.write(_small[ch] ?? ch);
   }
-  return b.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+  return b.toString().replaceAll(_rx1, ' ').trim();
 }
 
 String _strip(String s, String chars) {
@@ -43,7 +43,7 @@ String _strip(String s, String chars) {
 
 String catLabel(String name) {
   final p = plain(name);
-  final r = _strip(p.replaceFirst(RegExp(r'^\W*[A-Z]{2,3}\W+'), ''), ' ✪|');
+  final r = _strip(p.replaceFirst(_rx2, ''), ' ✪|');
   return r.isEmpty ? p : r;
 }
 
@@ -72,7 +72,7 @@ String liveThemeOf(String catName) {
   final n = norm(catLabel(catName));
   for (final k in _detect) {
     final t = liveThemes.firstWhere((e) => e.$1 == k);
-    if (RegExp(t.$3).hasMatch(n)) return k;
+    if (_rc(t.$3).hasMatch(n)) return k;
   }
   return 'autres';
 }
@@ -101,11 +101,11 @@ class ChanV {
 }
 
 (String, String, int, String) splitChannel(String name) {
-  var s = plain(name).replaceFirst(RegExp(r'^\s*[|\[(]?\s*[A-Za-z]{2,3}\s*[|\])]+\s*'), '');
+  var s = plain(name).replaceFirst(_rx3, '');
   var rank = 2;
   var lab = '';
   for (final q in _qual) {
-    final m = RegExp('(?<![a-z0-9])(${q.$1})(?![a-z0-9])', caseSensitive: false).firstMatch(s);
+    final m = _rc('(?<![a-z0-9])(${q.$1})(?![a-z0-9])', ci: true).firstMatch(s);
     if (m != null) {
       rank = q.$2;
       lab = q.$3;
@@ -113,13 +113,13 @@ class ChanV {
       break;
     }
   }
-  s = s.replaceAll(RegExp(r'(?<![a-z0-9])(4k|uhd|fhd|hd|sd|hevc|fr)(?![a-z0-9])\.?', caseSensitive: false), ' ');
-  final backup = RegExp(r'\s[Bb]\s*$').hasMatch(s);
-  s = s.replaceFirst(RegExp(r'\s[Bb]\s*$'), '');
-  s = _strip(s.replaceAll(RegExp(r'\s+'), ' ').trim(), ' -|.:');
-  final m = RegExp(r'^ligue\s*1?\s*\+\s*(\d+)?$', caseSensitive: false).firstMatch(s);
+  s = s.replaceAll(_rx4, ' ');
+  final backup = _rx5.hasMatch(s);
+  s = s.replaceFirst(_rx5, '');
+  s = _strip(s.replaceAll(_rx1, ' ').trim(), ' -|.:');
+  final m = _rx6.firstMatch(s);
   if (m != null) s = 'Ligue 1+ ${m.group(1) ?? 1}';
-  final key = norm(s).replaceAll('+', 'plus').replaceAll(RegExp(r'[^a-z0-9]'), '');
+  final key = norm(s).replaceAll('+', 'plus').replaceAll(_rx7, '');
   return (s, key, rank, (lab.isEmpty ? 'HD' : lab) + (backup ? ' · secours' : ''));
 }
 
@@ -128,7 +128,7 @@ List<Chan> groupChannels(List<Item> items, Map<String, String> catNames) {
   final groups = <String, Chan>{}, order = <Chan>[];
   final themes = <String, String>{};
   for (final it in items) {
-    if (RegExp(r'no event', caseSensitive: false).hasMatch(it.name)) continue;
+    if (_rx8.hasMatch(it.name)) continue;
     final th = themes.putIfAbsent(it.catId, () => liveThemeOf(catNames[it.catId] ?? ''));
     final (disp, key, rank, lab) = splitChannel(it.name);
     if (key.isEmpty) continue;
@@ -157,13 +157,13 @@ const tntOrder = ['tf1', 'france 2', 'france 3', 'france 4', 'france 5', 'm6', '
 
 /// nom de chaîne nettoyé : sans parenthèses, qualité (HD, FHD, 4K…), pays, ponctuation ; « france2 » → « france 2 »
 String cleanChan(String n) {
-  var t = norm(n).replaceAll(RegExp(r'\([^)]*\)|\[[^\]]*\]'), ' ');
-  t = t.replaceAll(RegExp(r'\b(4k|uhd|fhd|hdr|hd|sd|hevc|h265|h264|fr|vf|multi|live|direct)\b'), ' ');
-  t = t.replaceAll(RegExp(r'[^a-z0-9+ ]'), ' ');
+  var t = norm(n).replaceAll(_rx9, ' ');
+  t = t.replaceAll(_rx10, ' ');
+  t = t.replaceAll(_rx11, ' ');
   // « france2 », « france ch2 », « FRANCE CH2 HDR » → « france 2 » ; « nrj12 » → « nrj 12 »
-  t = t.replaceAllMapped(RegExp(r'\b(france|canal|bfm|nrj)\s*(?:ch\s*)?(\d)'), (m) => '${m[1]} ${m[2]}');
-  t = t.replaceAll(RegExp(r'\b(la chaine parlementaire|public senat)\b'), 'lcp').replaceAll('franceinfo', 'france info').replaceAll('cstar', 'c star').replaceAll('cmi tv', 't18').replaceAll('lequipe', 'l equipe');
-  return t.replaceAll(RegExp(r'\s+'), ' ').trim();
+  t = t.replaceAllMapped(_rx12, (m) => '${m[1]} ${m[2]}');
+  t = t.replaceAll(_rx13, 'lcp').replaceAll('franceinfo', 'france info').replaceAll('cstar', 'c star').replaceAll('cmi tv', 't18').replaceAll('lequipe', 'l equipe');
+  return t.replaceAll(_rx1, ' ').trim();
 }
 
 /// logos de secours des chaînes françaises (iptv-org, licence ouverte) quand le fournisseur n'en donne pas
@@ -185,7 +185,7 @@ List<Chan> tntSort(List<Chan> l) {
   double r(Chan c) {
     final t = cleanChan(c.name);
     var i = tntOrder.indexOf(t);
-    if (i < 0) i = tntOrder.indexOf(t.replaceFirst(RegExp(r' (films|tv)$'), ''));
+    if (i < 0) i = tntOrder.indexOf(t.replaceFirst(_rx14, ''));
     if (i >= 0) return i.toDouble();
     var best = -1;
     for (var k = 0; k < tntOrder.length; k++) {
@@ -209,17 +209,17 @@ class Parsed {
   const Parsed(this.title, this.year, this.q, this.key);
 }
 
-final _titleTag = RegExp(r'(?:_[a-z]{2,3}|\s+(?:sd|hd|fhd|uhd|4k|multi|vf|vo|vost|vostfr|fr)|\s*\((?:vost|vostfr|multi|4k|uhd|vf|vo|s|ss|off)\)|\s*\((?:19|20)\d\d\))\s*$', caseSensitive: false);
+final _titleTag = _rx15;
 
 Parsed parseTitle(String raw, Kind kind) {
   var s = plain(raw), y = '', q = '', tag = '';
   if (kind == Kind.vod) {
-    final m = RegExp(r'^\s*(?:[A-Z]{2}\s*[-|:]\s*)?(?:(4[Kk]|uhd|UHD|FHD|HD)[\s\-|:]+)?').firstMatch(s);
+    final m = _rx16.firstMatch(s);
     if (m != null && m.end > 0 && m.end < s.length) {
       q = (m.group(1) ?? '').toLowerCase() == '4k' || (m.group(1) ?? '').toLowerCase() == 'uhd' ? '4K' : '';
       s = s.substring(m.end);
     }
-    final m2 = RegExp(r'[\s\-(]+((?:19|20)\d\d)\)?\s*((?:VOST\w*|MULTI|VF\w*|FR|4K|UHD|FHD|HD)\s*)*$').firstMatch(s);
+    final m2 = _rx17.firstMatch(s);
     if (m2 != null && m2.start > 0) {
       y = m2.group(1)!;
       final g0 = m2.group(0)!;
@@ -227,27 +227,27 @@ Parsed parseTitle(String raw, Kind kind) {
       s = s.substring(0, m2.start) + (t.isNotEmpty ? ' $t' : '');
     }
     s = _strip(s, ' -');
-    if (q.isEmpty && RegExp(r'(^|[\s\-|(\[])(4k|uhd)([\s\-|)\]]|$)', caseSensitive: false).hasMatch(s)) q = '4K';      // « Wonka 4K » : même film que « Wonka »
+    if (q.isEmpty && _rx18.hasMatch(s)) q = '4K';      // « Wonka 4K » : même film que « Wonka »
   } else if (kind == Kind.series) {
-    final m = RegExp(r'\(((?:19|20)\d\d)\)').firstMatch(s);
+    final m = _rx19.firstMatch(s);
     if (m != null) {
       y = m.group(1)!;
       s = s.substring(0, m.start) + s.substring(m.end);
     }
-    final m2 = RegExp(r'[\s\-]+(multi|vostfr|vost|vf|fr)\s*$', caseSensitive: false).firstMatch(s);
+    final m2 = _rx20.firstMatch(s);
     if (m2 != null) {
       tag = m2.group(1)!.toUpperCase();
       s = s.substring(0, m2.start);
     }
-    s = _strip(s.replaceAll(RegExp(r'\s+'), ' ').trim(), ' -');
+    s = _strip(s.replaceAll(_rx1, ' ').trim(), ' -');
   }
   for (var i = 0; i < 6; i++) {
     final u = s.replaceFirst(_titleTag, '');
     if (u == s || u.isEmpty) break;
     s = u;
   }
-  s = s.replaceFirst(RegExp(r'^(?:fr|vf|vo)\s*[-:]\s+', caseSensitive: false), '').trim();
-  final key = norm(s.replaceFirst(RegExp(r'\s*\(fr\)\s*$', caseSensitive: false), '').replaceAll("'", '').replaceAll('’', '').replaceAll('`', ''));
+  s = s.replaceFirst(_rx21, '').trim();
+  final key = norm(s.replaceFirst(_rx22, '').replaceAll("'", '').replaceAll('’', '').replaceAll('`', ''));
   return Parsed(s, y, q, key);
 }
 
@@ -302,11 +302,11 @@ List<Item> uniqueTitles(Iterable<Item> l) {
 }
 
 /// vrai si le titre est écrit dans un alphabet que l'appli ne lit pas (thaï, arabe, chinois, cyrillique…) : on cherche alors son nom dans ta langue (TMDB)
-bool foreignScript(String s) => RegExp(r'[\u0400-\u052F\u0590-\u06FF\u0900-\u0DFF\u0E00-\u0EFF\u1000-\u109F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]').hasMatch(s);
+bool foreignScript(String s) => _rx23.hasMatch(s);
 
 /// langue annoncée dans le nom d'un film ou d'une série (VOSTFR, MULTI, VF…), vide si rien
 String langTag(String raw) {
-  final m = RegExp(r'(?:^|[\s\-|(\[_])(vostfr|vost|multi|vff|vfq|vf|vo|french|truefrench)(?=$|[\s\-|)\]_])', caseSensitive: false).firstMatch(raw);
+  final m = _rx24.firstMatch(raw);
   return m == null ? '' : m.group(1)!.toUpperCase();
 }
 
@@ -314,10 +314,10 @@ const _genreRx = r'action|aventure|animation|anime|manga|comedie|humour|drame|ho
 
 String vodCatKind(String label) {
   final n = norm(label);
-  if (RegExp(r'original|netflix|disney|apple|prime|paramount|canal|tf1|hbo|\bmax\b|amazon|ziggo|starz|marvel|\bocs\b|showtime|hulu|peacock|mgm|\bamc|crunchy|\badn\b|shudder|britbox|discovery|\barte\b|france ?tv|\bm6|salto|molotov|rakuten|mubi|filmo|pluto|tubi|youtube|bbc|iplayer|\bitv|\bsky\b|viaplay|hotstar|zee5|crave|tv5').hasMatch(n)) return 'studio';
-  if (RegExp(r'(19|20)\d\d|recent|top|ultra|4k|saga').hasMatch(n)) return 'selection';
+  if (_rx25.hasMatch(n)) return 'studio';
+  if (_rx26.hasMatch(n)) return 'selection';
   // un « genre » est un vrai genre de cinéma ; « Afrique », « Maghreb »… vont dans « Autres »
-  return RegExp(_genreRx).hasMatch(n) ? 'genre' : 'autre';
+  return _rc(_genreRx).hasMatch(n) ? 'genre' : 'autre';
 }
 
 const platforms = [
@@ -402,9 +402,9 @@ const platLogos = {
 };
 
 String? platOf(String n) {
-  final s = n.toLowerCase().replaceAll(RegExp(r'[^a-z0-9+ ]'), '');
+  final s = n.toLowerCase().replaceAll(_rx11, '');
   for (final p in platforms) {
-    if (RegExp(p.$3).hasMatch(s)) return p.$1;
+    if (_rc(p.$3).hasMatch(s)) return p.$1;
   }
   return null;
 }
@@ -420,13 +420,13 @@ const selThemes = [
 String? selThemeOf(String n) {
   final s = n.toLowerCase();
   for (final t in selThemes) {
-    if (RegExp(t.$3).hasMatch(s)) return t.$1;
+    if (_rc(t.$3).hasMatch(s)) return t.$1;
   }
   return null;
 }
 
 int yearOfCat(String n) {
-  final m = RegExp(r'(?:19|20)\d\d').firstMatch(n);
+  final m = _rx27.firstMatch(n);
   return m == null ? 0 : int.parse(m.group(0)!);
 }
 
@@ -449,7 +449,7 @@ const _gicons = [
 String genreIcon(String n) {
   final k = norm(n);
   for (final g in _gicons) {
-    if (RegExp(g.$1).hasMatch(k)) return g.$2;
+    if (_rc(g.$1).hasMatch(k)) return g.$2;
   }
   return 'film';
 }
@@ -501,3 +501,36 @@ class Lib {
   late final List<Item> recent = uniqueTitles(rows.where((r) => r.icon.isNotEmpty)).take(14).toList();
   late final List<Item> top = (uniqueTitles(rows.where((r) => r.icon.isNotEmpty && r.rating >= 7.5 && r.rating < 9.5).toList()..sort((a, b) => b.rating.compareTo(a.rating)))).take(16).toList();
 }
+
+/// expressions régulières construites une seule fois (avant : recompilées à chaque appel, plus de 10 fois par titre, ~9 s de calcul sur la télé)
+final _rx0 = RegExp(r'[^a-z0-9+]+');
+final _rx1 = RegExp(r'\s+');
+final _rx2 = RegExp(r'^\W*[A-Z]{2,3}\W+');
+final _rx3 = RegExp(r'^\s*[|\[(]?\s*[A-Za-z]{2,3}\s*[|\])]+\s*');
+final _rx4 = RegExp(r'(?<![a-z0-9])(4k|uhd|fhd|hd|sd|hevc|fr)(?![a-z0-9])\.?', caseSensitive:false);
+final _rx5 = RegExp(r'\s[Bb]\s*$');
+final _rx6 = RegExp(r'^ligue\s*1?\s*\+\s*(\d+)?$', caseSensitive:false);
+final _rx7 = RegExp(r'[^a-z0-9]');
+final _rx8 = RegExp(r'no event', caseSensitive:false);
+final _rx9 = RegExp(r'\([^)]*\)|\[[^\]]*\]');
+final _rx10 = RegExp(r'\b(4k|uhd|fhd|hdr|hd|sd|hevc|h265|h264|fr|vf|multi|live|direct)\b');
+final _rx11 = RegExp(r'[^a-z0-9+ ]');
+final _rx12 = RegExp(r'\b(france|canal|bfm|nrj)\s*(?:ch\s*)?(\d)');
+final _rx13 = RegExp(r'\b(la chaine parlementaire|public senat)\b');
+final _rx14 = RegExp(r' (films|tv)$');
+final _rx15 = RegExp(r'(?:_[a-z]{2,3}|\s+(?:sd|hd|fhd|uhd|4k|multi|vf|vo|vost|vostfr|fr)|\s*\((?:vost|vostfr|multi|4k|uhd|vf|vo|s|ss|off)\)|\s*\((?:19|20)\d\d\))\s*$', caseSensitive:false);
+final _rx16 = RegExp(r'^\s*(?:[A-Z]{2}\s*[-|:]\s*)?(?:(4[Kk]|uhd|UHD|FHD|HD)[\s\-|:]+)?');
+final _rx17 = RegExp(r'[\s\-(]+((?:19|20)\d\d)\)?\s*((?:VOST\w*|MULTI|VF\w*|FR|4K|UHD|FHD|HD)\s*)*$');
+final _rx18 = RegExp(r'(^|[\s\-|(\[])(4k|uhd)([\s\-|)\]]|$)', caseSensitive:false);
+final _rx19 = RegExp(r'\(((?:19|20)\d\d)\)');
+final _rx20 = RegExp(r'[\s\-]+(multi|vostfr|vost|vf|fr)\s*$', caseSensitive:false);
+final _rx21 = RegExp(r'^(?:fr|vf|vo)\s*[-:]\s+', caseSensitive:false);
+final _rx22 = RegExp(r'\s*\(fr\)\s*$', caseSensitive:false);
+final _rx23 = RegExp(r'[\u0400-\u052F\u0590-\u06FF\u0900-\u0DFF\u0E00-\u0EFF\u1000-\u109F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]');
+final _rx24 = RegExp(r'(?:^|[\s\-|(\[_])(vostfr|vost|multi|vff|vfq|vf|vo|french|truefrench)(?=$|[\s\-|)\]_])', caseSensitive:false);
+final _rx25 = RegExp(r'original|netflix|disney|apple|prime|paramount|canal|tf1|hbo|\bmax\b|amazon|ziggo|starz|marvel|\bocs\b|showtime|hulu|peacock|mgm|\bamc|crunchy|\badn\b|shudder|britbox|discovery|\barte\b|france ?tv|\bm6|salto|molotov|rakuten|mubi|filmo|pluto|tubi|youtube|bbc|iplayer|\bitv|\bsky\b|viaplay|hotstar|zee5|crave|tv5');
+final _rx26 = RegExp(r'(19|20)\d\d|recent|top|ultra|4k|saga');
+final _rx27 = RegExp(r'(?:19|20)\d\d');
+
+final _rxCache = <String, RegExp>{};
+RegExp _rc(String src, {bool ci = false}) => _rxCache.putIfAbsent(ci ? 'i$src' : 's$src', () => RegExp(src, caseSensitive: !ci));
