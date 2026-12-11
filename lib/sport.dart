@@ -721,6 +721,14 @@ class EvScoreboard extends StatelessWidget {
   }
 }
 
+/// poids d'une affiche : la plus grosse passe en grande carte quand plusieurs matchs sont en direct (mes équipes d'abord, géré avant)
+const _lgWeight = {'ucl': 100, 'wc': 100, 'euro': 100, 'cwc': 95, 'cc': 92, 'pl': 90, 'liga': 88, 'bund': 86, 'seriea': 85, 'top14': 84, 'l1': 82, 'el': 78, 'f1': 76, 'six': 90, 'rwc': 100, 'nba': 80, 'nfl': 80, 'ufc': 72, 'cdf': 70, 'chal': 70, 'l2': 55};
+Ev bestEv(List<Ev> l) {
+  final o = [...l];
+  o.sort((a, b) => (_lgWeight[b.lg] ?? 50).compareTo(_lgWeight[a.lg] ?? 50));
+  return o.first;
+}
+
 /// grande carte du prochain match / du match en cours
 class SportHero extends StatefulWidget {
   final Ev e;
@@ -737,36 +745,61 @@ class _SportHeroState extends State<SportHero> {
     final l = lgOf(e.lg);
     final hidden = spoilHide(e);
     final hc = evColors(e);
+    final scoreNow = !e.f1 && !hidden && (e.live || e.post);
+    String sc(Side x) => '${x.score ?? 0}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
       child: FocusCard(
         onTap: hidden && e.post ? () => setState(() => SportCard.revealed.add(e.id)) : widget.onTap,
-        radius: 26,
+        radius: 30,
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: e.live ? const Color(0xFFE5484D) : l.color.withOpacity(0.55), width: e.live ? 1.4 : 1),
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.alphaBlend(l.color.withOpacity(0.30), const Color(0xFF0B0E16)), const Color(0xFF080A10)]),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: e.live ? const Color(0x99E5484D) : const Color(0x24FFFFFF), width: 1.2),
+            color: const Color(0xFF0B0C13),
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(children: [
-            Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(-1.0, -0.1), radius: 0.95, colors: [hc.$1.withOpacity(Perf.lite ? 0.20 : 0.42), Colors.transparent])))))),
-            Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(1.0, -0.1), radius: 0.95, colors: [hc.$2.withOpacity(Perf.lite ? 0.18 : 0.38), Colors.transparent])))))),
-            Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _Stadium(l, e.live))))),
+            // lueurs aux couleurs des deux équipes + écussons géants très estompés derrière
+            Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(-1.0, -0.2), radius: 1.15, colors: [hc.$1.withOpacity(0.55), hc.$1.withOpacity(0)])))))),
+            Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(1.0, 0.9), radius: 1.15, colors: [hc.$2.withOpacity(0.55), hc.$2.withOpacity(0)])))))),
+            if (!Perf.lite && !e.f1) ...[
+              Positioned(left: -70, top: 10, child: IgnorePointer(child: Opacity(opacity: 0.12, child: _logo(e.h.logo, s: 240)))),
+              Positioned(right: -70, bottom: -10, child: IgnorePointer(child: Opacity(opacity: 0.12, child: _logo(e.a.logo, s: 240)))),
+            ],
             Column(mainAxisSize: MainAxisSize.min, children: [
-              Align(
-                alignment: Alignment.centerLeft,
+              Center(
                 child: e.live
                     ? livePill(e)
                     : Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x26FFFFFF), width: 0.6)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(color: const Color(0x38000000), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x26FFFFFF), width: 0.6)),
                         child: Text(whenLabel(e).toLowerCase(), style: T(13, w: 650)),
                       ),
               ),
-              const SizedBox(height: 12),
-              EvScoreboard(e: e, crest: 88, scoreSize: 62),
+              const SizedBox(height: 10),
+              if (scoreNow)
+                // score géant au centre, noms de chaque côté en bas
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                      Text(sc(e.h), style: T(96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Container(width: 26, height: 5, decoration: BoxDecoration(color: const Color(0x66FFFFFF), borderRadius: BorderRadius.circular(3)))),
+                      Text(sc(e.a), style: T(96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
+                    ]),
+                  ),
+                  if (e.det.isNotEmpty && !e.live) Text(e.det, style: T(14, w: 650, color: kMut)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: Text(e.h.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(18, w: 800))),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(e.a.short, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: T(18, w: 800))),
+                  ]),
+                ])
+              else
+                EvScoreboard(e: e, crest: 88, scoreSize: 62),
               const SizedBox(height: 14),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [LgIcon(e.lg, size: 18), const SizedBox(width: 7), Text(l.n, style: T(14, w: 700, color: Color.lerp(l.color, Colors.white, 0.75)!))]),
               if (l.espn.startsWith('racing')) const SizedBox(height: 18),
@@ -1013,7 +1046,7 @@ class _SportTabState extends State<SportTab> {
         // grande fiche : d'abord le match en cours de mes équipes, puis le leur qui commence dans moins de 2 h, sinon l'ordre habituel
         final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         final liveF = live.where(followed).toList(), nextF = next.where((e) => followed(e) && e.ts - nowS < 7200).toList();
-        final hero = liveF.isNotEmpty ? liveF.first : (nextF.isNotEmpty ? nextF.first : (live.isNotEmpty ? live.first : (next.isNotEmpty ? next.first : null)));
+        final hero = liveF.isNotEmpty ? bestEv(liveF) : (nextF.isNotEmpty ? nextF.first : (live.isNotEmpty ? bestEv(live) : (next.isNotEmpty ? next.first : null)));
         final groups = <String, List<Ev>>{};
         for (final e in l.where((e) => !e.live)) {
           groups.putIfAbsent(dayTitle(e), () => []).add(e);
