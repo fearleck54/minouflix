@@ -238,14 +238,6 @@ class Boot extends StatefulWidget {
 
 class _BootState extends State<Boot> {
   @override
-  void initState() {
-    super.initState();
-    // une seule page de chargement, du lancement à l'accueil prêt : jamais moins de 1,5 s pour qu'elle ne clignote pas
-    Timer(const Duration(milliseconds: 1500), () => mounted ? setState(() => _splashDone = true) : null);
-    _gate.bump(0.04, 'Démarrage…');
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     Boot.ready = true;
@@ -263,6 +255,9 @@ class _BootState extends State<Boot> {
   @override
   void initState() {
     super.initState();
+    // une seule page de chargement, du lancement à l'accueil prêt : jamais moins de 1,5 s pour qu'elle ne clignote pas
+    Timer(const Duration(milliseconds: 1500), () => mounted ? setState(() => _splashDone = true) : null);
+    _gate.bump(0.04, 'Démarrage…');
     _init();
   }
 
