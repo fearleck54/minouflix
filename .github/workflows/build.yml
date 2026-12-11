@@ -167,7 +167,7 @@ jobs:
                   """
           marker = 'MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "minou/fps")'
           assert marker in k
-          k = k.replace(marker, "MinouEngine(this, flutterEngine.dartExecutor.binaryMessenger, flutterEngine.platformViewsController.registry)\n                  " + blk + marker, 1)
+          k = k.replace(marker, "MinouEngine.dbg = intent?.getStringExtra(\"dbg\") ?: \"\"\n                  MinouEngine(this, flutterEngine.dartExecutor.binaryMessenger, flutterEngine.platformViewsController.registry)\n                  " + blk + marker, 1)
           k = k.replace("class MainActivity : FlutterActivity() {", """class MainActivity : FlutterActivity() {
               private var exoResult: MethodChannel.Result? = null
               override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

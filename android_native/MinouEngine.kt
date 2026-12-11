@@ -65,6 +65,10 @@ class DelayProcessor : BaseAudioProcessor() {
  * Dart -> ici : canal « minou/exo2 » (open, play, pause, seek, rate, audio, sub, dispose, stats). Ici -> Dart : appel « ev » (position, pistes, taille, sous-titres, fin, erreur).
  */
 class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry: PlatformViewRegistry) {
+    companion object {
+        /** options d'essai passées au lancement (adb : --es dbg "exact,nowarm,noasync") : bancs de diagnostic, vide en usage normal */
+        @JvmStatic var dbg = ""
+    }
     private val ch = MethodChannel(messenger, "minou/exo2")
     private val h = Handler(Looper.getMainLooper())
     private var p: ExoPlayer? = null
@@ -124,6 +128,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
                 DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessors(arrayOf<AudioProcessor>(delayProc)).build()
         }
+        if (dbg.contains("noasync")) rf.forceDisableMediaCodecAsynchronousQueueing()
         rf.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON); rf.setEnableDecoderFallback(true)
         val pl = ExoPlayer.Builder(ctx, rf).setMediaSourceFactory(src).setLoadControl(lc).build()
         pl.trackSelectionParameters = pl.trackSelectionParameters.buildUpon()
@@ -154,7 +159,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             override fun onVideoInputFormatChanged(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, f: androidx.media3.common.Format, d: androidx.media3.exoplayer.DecoderReuseEvaluation?) { android.util.Log.i("MinouEngine", "vidéo : ${f.sampleMimeType} ${f.width}x${f.height} ${f.frameRate} i/s ${f.bitrate / 1000} kb/s codecs=${f.codecs} couleur=${f.colorInfo}") }
             override fun onPlaybackStateChanged(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, st: Int) { android.util.Log.i("MinouEngine", "état lecture $st") }
         })
-        pl.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)      // reprise : on démarre sur l'image-clé la plus proche (sans décoder tout ce qui précède), puis les déplacements redeviennent exacts
+        if (!dbg.contains("exact")) pl.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)      // reprise : on démarre sur l'image-clé la plus proche (sans décoder tout ce qui précède), puis les déplacements redeviennent exacts
         pl.videoChangeFrameRateStrategy = if (match) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
         sv?.let { pl.setVideoSurfaceView(it) }
         p = pl
@@ -255,6 +260,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
     private fun onCall(call: MethodCall, r: MethodChannel.Result) {
         when (call.method) {
             "prewarm" -> {
+                if (dbg.contains("nowarm")) { r.success(null); return }
                 // fiche du film affichée : on prépare déjà le flux (connexion, en-tête, début du tampon) pendant que tu regardes la fiche
                 val u = call.argument<String>("url") ?: ""
                 val st = (call.argument<Number>("start") ?: 0).toLong()
