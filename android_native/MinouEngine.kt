@@ -98,6 +98,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             val a = AspectRatioFrameLayout(c).apply { resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; addView(s, ViewGroup.LayoutParams(-1, -1)) }
             val f = FrameLayout(c).apply { setBackgroundColor(0xFF000000.toInt()); isFocusable = false; addView(a, FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER)) }
             sv = s; aspect = a; frame = f
+            android.util.Log.i("MinouEngine", "vue vidéo créée (${android.os.SystemClock.uptimeMillis() % 100000} ms)")
             p?.setVideoSurfaceView(s)
         }
         override fun getView(): View = frame!!
@@ -110,7 +111,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
         p?.release()
         val bytes = 96 * 1024 * 1024
         val lc = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(maxOf(30000, bufS * 500), bufS * 1000, 3000, 10000)
+            .setBufferDurationsMs(maxOf(30000, bufS * 500), bufS * 1000, 1500, 10000)
             .setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build()
         val src = DefaultMediaSourceFactory(ctx).setDataSourceFactory(
             DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(20000).setAllowCrossProtocolRedirects(true))
@@ -136,6 +137,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             }
             override fun onCues(c: CueGroup) { ev(mapOf("t" to "sub", "text" to c.cues.mapNotNull { it.text?.toString() }.joinToString("\n"))) }
             override fun onPlayerError(e: PlaybackException) { recover(e) }
+            override fun onRenderedFirstFrame() { android.util.Log.i("MinouEngine", "première image affichée (${android.os.SystemClock.uptimeMillis() % 100000} ms)") }
         })
         pl.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             override fun onVideoDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, name: String, ms: Long, initMs: Long) { android.util.Log.i("MinouEngine", "décodeur vidéo : $name (init $initMs ms)") }
@@ -167,6 +169,15 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             "play" to pl.playWhenReady, "wait" to (pl.playbackState == Player.STATE_BUFFERING || pl.playbackState == Player.STATE_IDLE)))
     }
 
+    private var beat = 0L
+    private val heart = object : Runnable {
+        override fun run() {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (beat != 0L && now - beat > 700) android.util.Log.w("MinouEngine", "fil principal bloqué ${now - beat - 100} ms (à ${now % 100000})")
+            beat = now
+            if (p != null) h.postDelayed(this, 100) else beat = 0L
+        }
+    }
     private var tickN = 0
     private val tick = object : Runnable {
         override fun run() {
@@ -235,7 +246,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
     private fun onCall(call: MethodCall, r: MethodChannel.Result) {
         when (call.method) {
             "open" -> {
-                android.util.Log.i("MinouEngine", "open start=${call.argument<Any>("start")} buf=${call.argument<Any>("buf")}")
+                android.util.Log.i("MinouEngine", "open (${android.os.SystemClock.uptimeMillis() % 100000} ms) start=${call.argument<Any>("start")} buf=${call.argument<Any>("buf")}")
                 url = call.argument<String>("url") ?: ""
                 ua = call.argument<String>("ua") ?: ua
                 bufS = (call.argument<Int>("buf") ?: bufS).coerceIn(20, 150)
@@ -246,7 +257,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
                 build()
                 p!!.setMediaItem(MediaItem.fromUri(url), start)
                 p!!.prepare(); p!!.playWhenReady = true
-                h.removeCallbacks(tick); h.post(tick)
+                h.removeCallbacks(tick); h.post(tick); h.removeCallbacks(heart); beat = 0L; h.post(heart)
                 r.success(null)
             }
             "play" -> { p?.play(); r.success(null) }

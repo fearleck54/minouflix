@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'journal.dart';
 import 'package:media_kit/media_kit.dart' show AudioTrack, Media, PlayerLog, SubtitleTrack, Track, Tracks, VideoParams, VideoTrack;
 
 /// Moteur de lecture Android (ExoPlayer) pour la télé (09/12) : il offre au lecteur MinouFlix la même surface que media_kit (état, flux, pistes),
@@ -295,7 +296,10 @@ class ExoVideo extends StatelessWidget {
             creationParamsCodec: const StandardMessageCodec(),
             onFocus: () => params.onFocusChanged(true),
           )
-            ..addOnPlatformViewCreatedListener(params.onPlatformViewCreated)
+            ..addOnPlatformViewCreatedListener((id) {
+              Journal.add('Lecteur : vue vidéo prête');
+              params.onPlatformViewCreated(id);
+            })
             ..create(),
         ),
         IgnorePointer(
