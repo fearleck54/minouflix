@@ -95,6 +95,18 @@ class FocusCard extends StatefulWidget {
 
 class _FocusCardState extends State<FocusCard> {
   bool focused = false, pressed = false, _long = false, _down = false;
+  /// l'action longue part dès que OK est relâché (2 s au plus) : sinon la fenêtre qu'elle ouvre recevait les répétitions de la touche encore enfoncée, et son bouton par défaut (Annuler) se déclenchait aussitôt : le message disparaissait au bout d'un quart de seconde
+  void _fireAfterRelease(int n) {
+    if (!mounted) return;
+    const oks = [LogicalKeyboardKey.select, LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter, LogicalKeyboardKey.gameButtonA];
+    final held = HardwareKeyboard.instance.logicalKeysPressed.any(oks.contains);
+    if (!held || n >= 25) {
+      widget.onLong?.call();
+    } else {
+      Timer(const Duration(milliseconds: 80), () => _fireAfterRelease(n + 1));
+    }
+  }
+
   Timer? _holdT;      // 09/12 : appui long à la télécommande = l'action part après 1,2 s de maintien (avant : au relâchement)
   FocusNode? _own;
   FocusNode get _node => widget.focusNode ?? (_own ??= FocusNode(debugLabel: 'carte'));
@@ -343,7 +355,7 @@ class _FocusCardState extends State<FocusCard> {
               _holdT = Timer(const Duration(milliseconds: 1200), () {
                 if (_down && !_long && mounted) {
                   _long = true;
-                  widget.onLong!();
+                  _fireAfterRelease(0);
                 }
               });
             }
