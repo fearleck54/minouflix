@@ -753,7 +753,6 @@ class _SportHeroState extends State<SportHero> {
         onTap: hidden && e.post ? () => setState(() => SportCard.revealed.add(e.id)) : widget.onTap,
         radius: 30,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(30),
             border: Border.all(color: e.live ? const Color(0x99E5484D) : const Color(0x24FFFFFF), width: 1.2),
@@ -768,7 +767,9 @@ class _SportHeroState extends State<SportHero> {
               Positioned(left: -70, top: 10, child: IgnorePointer(child: Opacity(opacity: 0.12, child: _logo(e.h.logo, s: 240)))),
               Positioned(right: -70, bottom: -10, child: IgnorePointer(child: Opacity(opacity: 0.12, child: _logo(e.a.logo, s: 240)))),
             ],
-            Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
               Center(
                 child: e.live
                     ? livePill(e)
@@ -804,6 +805,7 @@ class _SportHeroState extends State<SportHero> {
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [LgIcon(e.lg, size: 18), const SizedBox(width: 7), Text(l.n, style: T(14, w: 700, color: Color.lerp(l.color, Colors.white, 0.75)!))]),
               if (l.espn.startsWith('racing')) const SizedBox(height: 18),
             ]),
+            ),
           ]),
         ),
       ),
