@@ -101,6 +101,7 @@ class _FocusCardState extends State<FocusCard> {
     const oks = [LogicalKeyboardKey.select, LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter, LogicalKeyboardKey.gameButtonA];
     final held = HardwareKeyboard.instance.logicalKeysPressed.any(oks.contains);
     if (!held || n >= 25) {
+      Journal.add('Appui long : action lancée (touche relâchée : ${!held}, essais $n)');
       widget.onLong?.call();
     } else {
       Timer(const Duration(milliseconds: 80), () => _fireAfterRelease(n + 1));
@@ -347,6 +348,7 @@ class _FocusCardState extends State<FocusCard> {
           }
           final ok = k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.gameButtonA;
           if (ok && widget.onLong != null) {
+            if (Device.tv) Journal.add('Appui long : ${e.runtimeType} ${k.keyLabel} (maintien ${_down ? 'en cours' : 'non'}, long ${_long})');
             // appui bref = action, OK maintenu 1,2 s = action longue (elle part pendant le maintien, pas au relâchement)
             if (e is KeyDownEvent) {
               _long = false;
