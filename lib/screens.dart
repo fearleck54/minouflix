@@ -1585,7 +1585,6 @@ class HomeTab extends StatelessWidget {
       'hero': feat.isNotEmpty ? HeroBanner(items: feat.take(7).toList(), detailFor: detailFor, onPlay: onPlay, onInfo: onInfo) : SizedBox(height: pad.top + 70),
       'continue': Builder(builder: (ctx) => Rail(title: 'Continuer à regarder', height: 150, count: cont.length, moreLabel: '', builder: (_, i) => ContinueCard(focusNode: _contNode(i), p: cont[i], onTap: () => onResume(cont[i]), onRemove: () async {
             // appui long : confirmation avant de retirer (la position de lecture est conservée côté fiche tant qu'on ne relance pas)
-            Journal.add('Retrait : fenêtre ouverte');
             final ok = await appDialog<bool>(
               context: ctx,
               builder: (c) => AppDialog(
@@ -1597,7 +1596,6 @@ class HomeTab extends StatelessWidget {
                 ],
               ),
             );
-            Journal.add('Retrait : fenêtre fermée (réponse $ok)');
             if (ok != true) return;
             await Store.hideProg(cont[i].key);
             unawaited(WatchNext.remove(cont[i].key));
