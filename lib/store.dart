@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
@@ -209,12 +210,20 @@ class Store {
   }
 
   // ---- réglages synchronisés avec le compte (qualité, audio, sous-titres, lecture auto)
-  static const _setStrKeys = ['pref_q', 'pref_aud', 'pref_sub', 'lang', 'country', 'onb_tastes', 'onb_ver', 'snd_mode', 'bg_style', 'buf_s', 'home_sport', 'home_sport_n'];      // les réglages propres à l'appareil (décodage, calage du son, fréquence de l'écran) restent locaux
-  static const _setFlagKeys = ['autonext', 'skipauto', 'sport_nospoil', 'onb_done', 'snd_night', 'snd_voice'];
+  static const _setStrKeys = ['pref_q', 'pref_aud', 'pref_sub', 'lang', 'country', 'onb_tastes', 'onb_ver', 'snd_mode', 'bg_style', 'buf_s', 'home_sport', 'home_sport_n', 'sport_sel'];      // les réglages propres à l'appareil (décodage, calage du son, fréquence de l'écran) restent locaux
+  static const _setFlagKeys = ['autonext', 'skipauto', 'sport_nospoil', 'onb_done', 'snd_night', 'snd_voice', 'bg_anim', 'liquid'];
   /// actualisation automatique du catalogue (en ms ; 0 = seulement à la main) : choisie dans Réglages › Contenu, 1 jour par défaut
   static int get catRefreshMs {
     final h = int.tryParse(str('cat_refresh_h')) ?? 24;
     return h <= 0 ? 0 : h * 3600 * 1000;
+  }
+
+  /// un réglage synchronisé vient de changer : la synchro part 3 s plus tard (regroupe plusieurs changements) au lieu d'attendre que l'appli passe en arrière-plan
+  static void Function()? onDirty;
+  static Timer? _dirtyT;
+  static void markDirty() {
+    _dirtyT?.cancel();
+    _dirtyT = Timer(const Duration(seconds: 3), () => onDirty?.call());
   }
 
   static int get settingsT => _p.getInt('settings_t') ?? 0;
@@ -504,6 +513,7 @@ class Store {
   static Future<void> setName(String v) async {
     await _p.setString('name', v.trim());
     await _p.setInt('meta_t', DateTime.now().millisecondsSinceEpoch);
+    markDirty();
   }
 
   static Future<Creds?> _legacy() async {
@@ -626,6 +636,7 @@ class Store {
     m[k] = (v ? 1 : -1) * (DateTime.now().millisecondsSinceEpoch ~/ 1000);
     await _p.setString('${ppre}seen', jsonEncode(m));
     await _p.setInt('settings_t', DateTime.now().millisecondsSinceEpoch);
+    markDirty();
     favTick.value++;
   }
 
@@ -762,11 +773,15 @@ class Store {
   static Future<void> saveSportKeys(List<String> v) async {
     await _p.setStringList('sport_keys', v);
     await _p.setInt('meta_t', DateTime.now().millisecondsSinceEpoch);
+    markDirty();
   }
   static String str(String k) => _p.getString('s_${_pk(k)}') ?? '';
   static Future<void> setStr(String k, String v) async {
     await _p.setString('s_${_pk(k)}', v);
-    if (_prof.isEmpty && _setStrKeys.contains(k)) await _p.setInt('settings_t', DateTime.now().millisecondsSinceEpoch);
+    if (_prof.isEmpty && _setStrKeys.contains(k)) {
+      await _p.setInt('settings_t', DateTime.now().millisecondsSinceEpoch);
+      markDirty();
+    }
     if (_prof.isNotEmpty && _profKeys.contains(k)) await _p.setInt('prof_t_$_prof', DateTime.now().millisecondsSinceEpoch);
   }
 
@@ -849,6 +864,7 @@ class Store {
     await _p.setStringList('tab_hid', [for (final t in hidden) '$t']);
     await _p.setInt('tab_start', start);
     await _p.setInt('settings_t', DateTime.now().millisecondsSinceEpoch);
+    markDirty();
     persoTick.value++;
   }
 
@@ -867,6 +883,7 @@ class Store {
     await _p.setStringList('home_order', order);
     await _p.setStringList('home_hid', hidden.toList());
     await _p.setInt('settings_t', DateTime.now().millisecondsSinceEpoch);
+    markDirty();
     persoTick.value++;
   }
 
@@ -875,6 +892,7 @@ class Store {
   static Future<void> setSportTeams(List<String> v) async {
     await _p.setStringList('sport_teams', v);
     await _p.setInt('settings_t', DateTime.now().millisecondsSinceEpoch);
+    markDirty();
     persoTick.value++;
   }
 
@@ -896,18 +914,11 @@ class Store {
   static bool flag(String k, [bool def = true]) => _p.getBool('f_${_pk(k)}') ?? def;
   static Future<void> setFlag(String k, bool v) async {
     await _p.setBool('f_${_pk(k)}', v);
-    if (_prof.isEmpty && _setFlagKeys.contains(k)) await _p.setInt('settings_t', DateTime.now().millisecondsSinceEpoch);
+    if (_prof.isEmpty && _setFlagKeys.contains(k)) {
+      await _p.setInt('settings_t', DateTime.now().millisecondsSinceEpoch);
+      markDirty();
+    }
     if (_prof.isNotEmpty && _profKeys.contains(k)) await _p.setInt('prof_t_$_prof', DateTime.now().millisecondsSinceEpoch);
-  }
-
-  /// 12/12 : le Top 14 suivi, on ajoute une fois la Champions Cup et la Challenge Cup (coupes d'Europe de rugby, décochables dans Réglages › Sport)
-  static Future<void> migrateRugbyEurope() async {
-    if (flag('rugby_eu', false)) return;
-    await setFlag('rugby_eu', true);
-    final k = sportKeys;
-    if (!k.contains('top14')) return;
-    final add = [for (final x in const ['cc', 'chal']) if (!k.contains(x)) x];
-    if (add.isNotEmpty) await saveSportKeys([...k, ...add]);
   }
 
   static bool get hasSelection => Kind.values.any((k) => (selection(k) ?? []).isNotEmpty);

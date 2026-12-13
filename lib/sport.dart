@@ -898,10 +898,33 @@ class _SportTabState extends State<SportTab> {
   bool onlyLive = false;
   String day = '';      // jour choisi dans le ruban (téléphone) ; vide = tous
   Timer? _liveT;
+  String _savedKey = '';      // choix (sport, compétition, mes équipes, en direct) déjà enregistré : il est retrouvé à chaque ouverture et suit le compte sur tes autres appareils
+
+  String _selKey() => '$sp|$lg|${mine ? 1 : 0}|${onlyLive ? 1 : 0}';
+
+  void _loadSel() {
+    final p = Store.str('sport_sel').split('|');
+    if (p.length == 4) {
+      sp = p[0];
+      lg = p[1];
+      mine = p[2] == '1';
+      onlyLive = p[3] == '1';
+    }
+    _savedKey = _selKey();
+  }
+
+  /// la synchro du compte vient d'apporter un autre choix : on le reprend
+  void _remoteSel() {
+    if (!mounted) return;
+    final v = Store.str('sport_sel');
+    if (v.isNotEmpty && v != _selKey() && v != _savedKey) setState(_loadSel);
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadSel();
+    Aurora.tick.addListener(_remoteSel);
     // scores en direct : mise à jour toutes les minutes, seulement des compétitions qui ont un match en cours
     _liveT = Timer.periodic(const Duration(seconds: 60), (_) {
       if (mounted && lastEvents.any((e) => e.live)) unawaited(refreshLive());
@@ -910,6 +933,7 @@ class _SportTabState extends State<SportTab> {
 
   @override
   void dispose() {
+    Aurora.tick.removeListener(_remoteSel);
     _liveT?.cancel();
     super.dispose();
   }
@@ -1018,6 +1042,11 @@ class _SportTabState extends State<SportTab> {
 
   @override
   Widget build(BuildContext context) {
+    final selKey = _selKey();
+    if (selKey != _savedKey) {      // le choix change : on l'enregistre (et il part vers le compte)
+      _savedKey = selKey;
+      WidgetsBinding.instance.addPostFrameCallback((_) => Store.setStr('sport_sel', selKey));
+    }
     final top = MediaQuery.paddingOf(context).top + 64;
     final wide = isWide(context);
     return FutureBuilder<List<Ev>>(
