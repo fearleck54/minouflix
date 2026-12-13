@@ -111,6 +111,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             val a = AspectRatioFrameLayout(c).apply { resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; addView(s, ViewGroup.LayoutParams(-1, -1)) }
             val f = FrameLayout(c).apply { setBackgroundColor(0xFF000000.toInt()); isFocusable = false; addView(a, FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER)) }
             sv = s; aspect = a; frame = f
+            f.keepScreenOn = true
             android.util.Log.i("MinouEngine", "vue vidéo créée (${android.os.SystemClock.uptimeMillis() % 100000} ms)")
             p?.setVideoSurfaceView(s)
         }
@@ -188,6 +189,8 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
 
     private fun push() {
         val pl = p ?: return
+        // lecture en cours : l'écran ne passe pas en veille (économiseur d'écran, extinction du projecteur) ; en pause ou à la fin, la veille normale reprend
+        frame?.keepScreenOn = (pl.playWhenReady && pl.playbackState != Player.STATE_ENDED) || pl.playbackState == Player.STATE_BUFFERING
         val d = pl.duration
         if (pl.currentPosition > 0 && pl.playbackState == Player.STATE_READY) lastPos = pl.currentPosition
         if (pl.playbackState == Player.STATE_READY) tries = 0
