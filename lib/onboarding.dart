@@ -24,7 +24,8 @@ class OnboardingFlow extends StatefulWidget {
   final VoidCallback onDone;
   final bool redo;
   final bool sportOnly;      // Réglages › Sport : seulement sports, compétitions, équipes
-  const OnboardingFlow({super.key, required this.onDone, this.redo = false, this.sportOnly = false});
+  final int sportPart;      // 0 = sports puis compétitions puis équipes ; 1 = « Championnats et sports » (sports puis compétitions) ; 2 = « Mes équipes » seulement
+  const OnboardingFlow({super.key, required this.onDone, this.redo = false, this.sportOnly = false, this.sportPart = 0});
   @override
   State<OnboardingFlow> createState() => _OnboardingFlowState();
 }
@@ -114,13 +115,13 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   int step = 0, dir = 1;
   final order = <String>[];      // goûts dans l'ordre où ils sont cochés
   final ver = <String>{};
-  List<int> get _seq => widget.sportOnly ? const [4, 5, 6] : [0, 1, 2, 3, if (order.contains('sport')) ...[4, 5, 6], 7];
+  List<int> get _seq => widget.sportOnly ? (widget.sportPart == 1 ? const [4, 5] : (widget.sportPart == 2 ? const [6] : const [4, 5, 6])) : [0, 1, 2, 3, if (order.contains('sport')) ...[4, 5, 6], 7];
   final sports = <String>{};      // sports choisis (étape 4)
   int get _steps => _seq.length;
   int _next(int s) => _seq[(_seq.indexOf(s) + 1).clamp(0, _seq.length - 1)];
   int _prev(int s) => _seq[(_seq.indexOf(s) - 1).clamp(0, _seq.length - 1)];
   bool _busy = false;
-  int get _first => widget.sportOnly ? 4 : (widget.redo ? 1 : 0);
+  int get _first => widget.sportOnly ? _seq.first : (widget.redo ? 1 : 0);
   bool get _editing => widget.redo || widget.sportOnly;
 
   bool get reduce => MediaQuery.of(context).disableAnimations;
@@ -130,7 +131,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     super.initState();
     if (widget.sportOnly) {
       sports.addAll([for (final k in Store.sportKeys) sportName(lgOf(k))]);
-      step = 4;
+      step = _seq.first;
+      if (step == 6) _loadTeams();
     } else if (widget.redo) {
       order.addAll(OnbPrefs.tastes);
       ver.addAll(OnbPrefs.ver);
@@ -559,8 +561,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       title: _t('Tes compétitions', 'Your competitions'),
       sub: _t('Coche celles que tu suis : leurs matchs passent en premier.', 'Tick the ones you follow: their matches come first.'),
       tv: tv,
-      primary: _t('Continuer', 'Continue'),
-      onPrimary: () => go(6),
+      primary: widget.sportOnly && widget.sportPart == 1 ? _t('Terminer', 'Done') : _t('Continuer', 'Continue'),
+      onPrimary: () => widget.sportOnly && widget.sportPart == 1 ? widget.onDone() : go(6),
       content: LayoutBuilder(builder: (context, c) {
         final w = math.min(c.maxWidth, 148.0 * cols + 24);
         const gap = 10.0;
@@ -1424,7 +1426,7 @@ class _PickTile extends StatelessWidget {
 }
 
 /// Réglages › Sport : mêmes cartes que la configuration (sports, compétitions, équipes) ; rend les compétitions suivies
-Future<List<String>?> editSports(BuildContext context) async {
-  await Navigator.push(context, MaterialPageRoute(builder: (ctx) => OnboardingFlow(sportOnly: true, onDone: () => Navigator.of(ctx).pop())));
+Future<List<String>?> editSports(BuildContext context, {int part = 0}) async {
+  await Navigator.push(context, MaterialPageRoute(builder: (ctx) => OnboardingFlow(sportOnly: true, sportPart: part, onDone: () => Navigator.of(ctx).pop())));
   return Store.sportKeys;
 }
