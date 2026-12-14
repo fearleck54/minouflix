@@ -546,6 +546,42 @@ class SportCard extends StatelessWidget {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Stack(fit: StackFit.passthrough, children: [
+                  if (Device.tv && !e.f1)
+                    IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Container(width: 4, decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c1, c2]))),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+                            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              Row(children: [
+                                LgIcon(e.lg, size: 22 * z),
+                                const SizedBox(width: 8),
+                                Flexible(child: Text(l.n, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(11.5 * z, w: 650, color: kMut))),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        e.live ? (minute != null ? '● $minute\'' : '● EN DIRECT') : e.post ? (hide ? 'Score masqué' : 'Terminé') : (mins > 0 && mins <= 90) ? 'dans $mins min' : when,
+                                        maxLines: 1,
+                                        style: T(12 * z, w: 800, color: e.live ? const Color(0xFFFF7A80) : (e.post ? kMut : ((mins > 0 && mins <= 90) ? const Color(0xFF7DFFB0) : Colors.white))).copyWith(fontFeatures: _tab),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ]),
+                              const SizedBox(height: 6),
+                              row(e.h, w < 0),
+                              row(e.a, w > 0),
+                            ]),
+                          ),
+                        ),
+                      ]),
+                    )
+                  else
                   IntrinsicHeight(
                   child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Container(width: 4, decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c1, c2]))),
@@ -773,7 +809,7 @@ class _SportHeroState extends State<SportHero> {
               Positioned(right: -70, bottom: -10, child: IgnorePointer(child: Opacity(opacity: 0.12, child: _logo(e.a.logo, s: 240)))),
             ],
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              padding: EdgeInsets.fromLTRB(18, Device.tv ? 9 : 16, 18, Device.tv ? 8 : 16),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
               Center(
                 child: e.live
@@ -784,16 +820,16 @@ class _SportHeroState extends State<SportHero> {
                         child: Text(whenLabel(e).toLowerCase(), style: T(13, w: 650)),
                       ),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: Device.tv ? 4 : 10),
               if (scoreNow)
                 // score géant au centre, noms de chaque côté en bas
                 Column(mainAxisSize: MainAxisSize.min, children: [
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                      Text(sc(e.h), style: T(96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
+                      Text(sc(e.h), style: T(Device.tv ? 56 : 96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Container(width: 26, height: 5, decoration: BoxDecoration(color: const Color(0x66FFFFFF), borderRadius: BorderRadius.circular(3)))),
-                      Text(sc(e.a), style: T(96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
+                      Text(sc(e.a), style: T(Device.tv ? 56 : 96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
                     ]),
                   ),
                   if (e.det.isNotEmpty && !e.live) Text(e.det, style: T(14, w: 650, color: kMut)),
@@ -805,13 +841,16 @@ class _SportHeroState extends State<SportHero> {
                   ]),
                 ])
               else
-                EvScoreboard(e: e, crest: 88, scoreSize: 62),
-              const SizedBox(height: 14),
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                LgIcon(e.lg, size: Device.tv ? 64 : 40),
-                const SizedBox(height: 6),
-                Text(l.n, style: T(Device.tv ? 17 : 14, w: 750, color: Color.lerp(l.color, Colors.white, 0.75)!)),
-              ]),
+                EvScoreboard(e: e, crest: Device.tv ? 56 : 88, scoreSize: Device.tv ? 42 : 62),
+              SizedBox(height: Device.tv ? 5 : 14),
+              if (Device.tv)
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [LgIcon(e.lg, size: 30), const SizedBox(width: 9), Text(l.n, style: T(16, w: 750, color: Color.lerp(l.color, Colors.white, 0.75)!))])
+              else
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  LgIcon(e.lg, size: 40),
+                  const SizedBox(height: 6),
+                  Text(l.n, style: T(14, w: 750, color: Color.lerp(l.color, Colors.white, 0.75)!)),
+                ]),
               if (l.espn.startsWith('racing')) const SizedBox(height: 18),
             ]),
             ),
@@ -1126,7 +1165,7 @@ class _SportTabState extends State<SportTab> {
                 mine = m;
               });
           final side = ListView(padding: const EdgeInsets.fromLTRB(0, 8, 0, 40), children: [
-            item('Tout', Icons.sports_rounded, sp.isEmpty && !mine, () => pick('', '', false)),
+            item('Tout', Icons.emoji_events_rounded, sp.isEmpty && !mine, () => pick('', '', false)),
             if (hasTeams) item('Mes équipes', Icons.star_rounded, mine, () => pick('', '', true), tint: const Color(0xFFFFC857)),
             for (final n in sports) ...[
               item(n, sportIcon(n), sp == n && !mine, () => pick(n, '', false)),
