@@ -1108,7 +1108,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     final url = it.kind == Kind.live ? x.liveUrlOf(it) : x.vodUrl(it.id, it.ext);
     final prog = it.kind == Kind.vod ? Prog(kind: 'vod', id: it.id, ext: it.ext, name: it.title, icon: it.icon) : null;
-    if (!await exoPlay(url, it.title, prog: prog)) await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: it.title, prog: prog)));
+    if (!await exoPlay(url, it.title, prog: prog)) {
+      if (!mounted) return;
+      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: it.title, prog: prog)));
+    }
     unawaited(_sync());     // la reprise est tout de suite disponible sur tes autres appareils
     if (mounted) setState(() {});
   }
@@ -1133,7 +1136,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await x.authenticate().catchError((_) => '');
     if (!mounted) return;
     final url = p.kind == 'ep' ? x.episodeUrl(p.id, p.ext) : x.vodUrl(p.id, p.ext);
-    if (!await exoPlay(url, p.name, prog: p)) await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: p.name, prog: p)));
+    if (!await exoPlay(url, p.name, prog: p)) {
+      if (!mounted) return;
+      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: p.name, prog: p)));
+    }
     unawaited(_sync());
     if (mounted) setState(() {});
   }
@@ -1155,7 +1161,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           return Zap(o.name, o.epgId, [for (final v in o.v) (v.label, x.liveUrlOf(v.item))], sid: av.item.id, arch: av.item.arch, key: o.key);
         }()
     ];
-    if (!await exoLive(alts.first.$2, c.name, at < 0 ? const [] : zap, at)) await Navigator.push(context, softRoute((_) => PlayerScreen(url: alts.first.$2, title: c.name, alts: alts, zap: at < 0 ? const [] : zap, zapAt: at < 0 ? 0 : at, x: x)));
+    if (!await exoLive(alts.first.$2, c.name, at < 0 ? const [] : zap, at)) {
+      if (!mounted) return;
+      await Navigator.push(context, softRoute((_) => PlayerScreen(url: alts.first.$2, title: c.name, alts: alts, zap: at < 0 ? const [] : zap, zapAt: at < 0 ? 0 : at, x: x)));
+    }
     if (mounted) setState(() {});
   }
 
@@ -3359,6 +3368,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Future<void> _play(String url, String title, {Prog? prog, List<(String, String, Prog)> next = const []}) async {
     if (!await exoPlay(url, title, prog: prog, next: next)) {
+      if (!mounted) return;
       await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: title, prog: prog, next: next, tmdb: Tmdb.fiche(widget.item))));
     }
     if (mounted) setState(() {});

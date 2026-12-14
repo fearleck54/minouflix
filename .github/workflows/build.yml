@@ -241,7 +241,7 @@ jobs:
           AAB=build/app/outputs/bundle/release/app-release.aab
           echo "$KS" | base64 -d > /tmp/upload.jks
           zip -q -d "$AAB" 'META-INF/*' || true      # retire la signature de debug
-          jarsigner -keystore /tmp/upload.jks -storepass "$PW" -keypass "$PW" -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" "$AL"
+          jarsigner -storetype PKCS12 -keystore /tmp/upload.jks -storepass "$PW" -keypass "$PW" -sigalg SHA256withRSA -digestalg SHA-256 "$AAB" "$AL"
           jarsigner -verify "$AAB" | head -3
           rm -f /tmp/upload.jks
       - uses: actions/upload-artifact@v4

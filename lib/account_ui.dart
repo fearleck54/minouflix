@@ -54,7 +54,7 @@ class _AuthState extends State<AuthScreen> {
       });
     }
     if (Connect.tvNow) {
-      unawaited(Pairing.warm(code).then((_) => _keyOk = true).catchError((_) {}));
+      unawaited(Pairing.warm(code).then((_) => _keyOk = true).catchError((_) => false));
       _poll = Timer.periodic(const Duration(seconds: 2), (_) => _tick());
       _tick();
     }
