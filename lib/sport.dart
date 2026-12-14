@@ -763,6 +763,11 @@ class _SportHeroState extends State<SportHero> {
             // lueurs aux couleurs des deux équipes + écussons géants très estompés derrière
             Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(-1.0, -0.2), radius: 1.15, colors: [hc.$1.withOpacity(0.55), hc.$1.withOpacity(0)])))))),
             Positioned.fill(child: IgnorePointer(child: RepaintBoundary(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(1.0, 0.9), radius: 1.15, colors: [hc.$2.withOpacity(0.55), hc.$2.withOpacity(0)])))))),
+            Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [l.color.withOpacity(0.0), l.color.withOpacity(0.22)])))))
+            ,
+            if (!Perf.lite && lgHasLogo(e.lg) && e.lg != 'l2')
+              Positioned(right: -70, top: -80, child: IgnorePointer(child: Opacity(opacity: 0.09, child: ColorFiltered(colorFilter: const ColorFilter.matrix(<double>[0.33, 0.33, 0.33, 0, 60, 0.33, 0.33, 0.33, 0, 60, 0.33, 0.33, 0.33, 0, 60, 0, 0, 0, 1, 0]), child: LgIcon(e.lg, size: 300))))),
+            Positioned(left: 0, right: 0, bottom: 0, height: 5, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [l.color, Color.lerp(l.color, Colors.white, 0.5)!])))),
             if (!Perf.lite && !e.f1) ...[
               Positioned(left: -70, top: 10, child: IgnorePointer(child: Opacity(opacity: 0.12, child: _logo(e.h.logo, s: 240)))),
               Positioned(right: -70, bottom: -10, child: IgnorePointer(child: Opacity(opacity: 0.12, child: _logo(e.a.logo, s: 240)))),
@@ -802,7 +807,11 @@ class _SportHeroState extends State<SportHero> {
               else
                 EvScoreboard(e: e, crest: 88, scoreSize: 62),
               const SizedBox(height: 14),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [LgIcon(e.lg, size: 18), const SizedBox(width: 7), Text(l.n, style: T(14, w: 700, color: Color.lerp(l.color, Colors.white, 0.75)!))]),
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                LgIcon(e.lg, size: Device.tv ? 64 : 40),
+                const SizedBox(height: 6),
+                Text(l.n, style: T(Device.tv ? 17 : 14, w: 750, color: Color.lerp(l.color, Colors.white, 0.75)!)),
+              ]),
               if (l.espn.startsWith('racing')) const SizedBox(height: 18),
             ]),
             ),
@@ -1096,18 +1105,18 @@ class _SportTabState extends State<SportTab> {
         }
         if (Device.tv) {
           Widget item(String label, IconData? ic, bool on, VoidCallback f, {Color? tint}) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: FocusCard(
-                  radius: 24,
+                  radius: 18,
                   focusScale: 1.0,
                   preferred: on,
                   onTap: f,
                   child: Container(
-                    width: 78,
-                    height: 78,
+                    width: 56,
+                    height: 56,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: on ? Colors.white.withOpacity(0.16) : Colors.white.withOpacity(0.06), borderRadius: BorderRadius.circular(24)),
-                    child: Icon(ic ?? Icons.circle, size: 38, color: tint ?? (on ? Colors.white : kMut)),
+                    decoration: BoxDecoration(color: on ? Colors.white.withOpacity(0.16) : Colors.white.withOpacity(0.06), borderRadius: BorderRadius.circular(18)),
+                    child: Icon(ic ?? Icons.circle, size: 28, color: tint ?? (on ? Colors.white : kMut)),
                   ),
                 ),
               );
@@ -1128,8 +1137,8 @@ class _SportTabState extends State<SportTab> {
             item('Réglages', Icons.tune_rounded, false, () => _more(context)),
           ]);
           Widget grid(List<Ev> evs) => LayoutBuilder(builder: (_, c) {
-                final w = ((c.maxWidth - 28) / 3).floorToDouble();
-                return Wrap(spacing: 14, runSpacing: 14, children: [for (final e in evs) SportCard(e: e, width: w, onLong: () => _follow(e), onTap: () => widget.onOpen(e))]);
+                final w = ((c.maxWidth - 24) / 3).floorToDouble();
+                return Wrap(spacing: 12, runSpacing: 12, children: [for (final e in evs) SportCard(e: e, width: w, onLong: () => _follow(e), onTap: () => widget.onOpen(e))]);
               });
           final main = ListView(padding: const EdgeInsets.fromLTRB(0, 8, 0, 60), children: [
             Padding(
@@ -1150,19 +1159,19 @@ class _SportTabState extends State<SportTab> {
             if (hero != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: SportHero(e: hero, onTap: () => widget.onOpen(hero))),
             if (live.length > 1) ...[
               Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 10), child: Text('🔴 En direct', style: T(24, w: 750))),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: grid(live)),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: grid(live)),
             ],
             for (final g in groups.entries) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
                 child: Row(children: [Expanded(child: Text(g.key, style: T(24, w: 750, ls: -0.02))), Text('${g.value.length} match${g.value.length > 1 ? 's' : ''}', style: T(16, w: 500, color: kMut))]),
               ),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: grid(g.value)),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: grid(g.value)),
             ],
           ]);
           return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: Row(children: [SizedBox(width: 96, child: side), const SizedBox(width: 12), Expanded(child: main)]),
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(children: [SizedBox(width: 64, child: side), const SizedBox(width: 8), Expanded(child: main)]),
           );
         }
         return ListView(cacheExtent: Device.tv ? 1800 : null, padding: EdgeInsets.only(top: wide ? 8 : top, bottom: wide ? 40 : 110), children: [
