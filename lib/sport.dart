@@ -1096,19 +1096,18 @@ class _SportTabState extends State<SportTab> {
         }
         if (Device.tv) {
           Widget item(String label, IconData? ic, bool on, VoidCallback f, {Color? tint}) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.only(bottom: 10),
                 child: FocusCard(
-                  radius: 14,
+                  radius: 24,
                   focusScale: 1.0,
                   preferred: on,
                   onTap: f,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                    decoration: BoxDecoration(color: on ? Colors.white.withOpacity(0.14) : Colors.transparent, borderRadius: BorderRadius.circular(14)),
-                    child: Row(children: [
-                      if (ic != null) ...[Icon(ic, size: 24, color: tint ?? (on ? Colors.white : kMut)), const SizedBox(width: 14)] else if (tint != null) ...[Container(width: 8, height: 8, decoration: BoxDecoration(color: tint, shape: BoxShape.circle)), const SizedBox(width: 14)],
-                      Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(19, w: on ? 750 : 550, color: on ? Colors.white : kText))),
-                    ]),
+                    width: 78,
+                    height: 78,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: on ? Colors.white.withOpacity(0.16) : Colors.white.withOpacity(0.06), borderRadius: BorderRadius.circular(24)),
+                    child: Icon(ic ?? Icons.circle, size: 38, color: tint ?? (on ? Colors.white : kMut)),
                   ),
                 ),
               );
@@ -1122,18 +1121,30 @@ class _SportTabState extends State<SportTab> {
             if (hasTeams) item('Mes équipes', Icons.star_rounded, mine, () => pick('', '', true), tint: const Color(0xFFFFC857)),
             for (final n in sports) ...[
               item(n, sportIcon(n), sp == n && !mine, () => pick(n, '', false)),
-              if (sp == n && !mine && inSport.length > 1) ...[
-                Padding(padding: const EdgeInsets.only(left: 22), child: item('Toutes', null, lg.isEmpty, () => pick(n, '', false))),
-                for (final k in inSport) Padding(padding: const EdgeInsets.only(left: 22), child: item(k.n, null, lg == k.k, () => pick(n, k.k, false), tint: k.color)),
-              ],
             ],
             const SizedBox(height: 10),
             if (liveCount > 0) item('En direct', Icons.fiber_manual_record_rounded, onlyLive, () => setState(() => onlyLive = !onlyLive), tint: const Color(0xFFE5484D)),
             item(Store.flag('sport_nospoil', false) ? 'Scores masqués' : 'Scores affichés', Store.flag('sport_nospoil', false) ? Icons.visibility_off_rounded : Icons.visibility_rounded, Store.flag('sport_nospoil', false), _toggleScores),
             item('Réglages', Icons.tune_rounded, false, () => _more(context)),
           ]);
-          Widget grid(List<Ev> evs) => Wrap(spacing: 14, runSpacing: 14, children: [for (final e in evs) SportCard(e: e, width: 390, onLong: () => _follow(e), onTap: () => widget.onOpen(e))]);
+          Widget grid(List<Ev> evs) => LayoutBuilder(builder: (_, c) {
+                final w = ((c.maxWidth - 28) / 3).floorToDouble();
+                return Wrap(spacing: 14, runSpacing: 14, children: [for (final e in evs) SportCard(e: e, width: w, onLong: () => _follow(e), onTap: () => widget.onOpen(e))]);
+              });
           final main = ListView(padding: const EdgeInsets.fromLTRB(0, 8, 0, 60), children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Row(children: [
+                Expanded(child: Text(mine ? 'Mes équipes' : (sp.isEmpty ? 'Tout le sport' : sp), style: T(34, w: 800, ls: -0.02))),
+                if (liveCount > 0) Text('● En direct · $liveCount', style: T(18, w: 700, color: const Color(0xFFE5484D))),
+              ]),
+            ),
+            if (sp.isNotEmpty && !mine && inSport.length > 1)
+              Chips(
+                labels: ['Toutes', for (final k in inSport) k.n],
+                selected: lg.isEmpty ? 0 : inSport.indexWhere((k) => k.k == lg) + 1,
+                onSelect: (v) => setState(() => lg = v == 0 ? '' : inSport[v - 1].k),
+              ),
             if (l.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(emptyMsg, style: T(20, color: kMut)))),
             if (lg.isNotEmpty) LeagueBanner(l: lgOf(lg), matches: next.length),
             if (hero != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: SportHero(e: hero, onTap: () => widget.onOpen(hero))),
@@ -1151,7 +1162,7 @@ class _SportTabState extends State<SportTab> {
           ]);
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: Row(children: [SizedBox(width: 290, child: side), const SizedBox(width: 12), Expanded(child: main)]),
+            child: Row(children: [SizedBox(width: 96, child: side), const SizedBox(width: 12), Expanded(child: main)]),
           );
         }
         return ListView(cacheExtent: Device.tv ? 1800 : null, padding: EdgeInsets.only(top: wide ? 8 : top, bottom: wide ? 40 : 110), children: [

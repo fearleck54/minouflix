@@ -12,6 +12,7 @@ import 'connect.dart';
 import 'store.dart';
 import 'sync.dart';
 import 'pairing.dart';
+import 'onboarding.dart' show Aurora;
 import 'phone_entry.dart';
 import 'xtream.dart';
 import 'intro.dart';
@@ -128,17 +129,35 @@ class _AuthState extends State<AuthScreen> {
         _layout(),
         if (_linked)
           Positioned.fill(
-            child: Container(
-              color: const Color(0xE6000000),
-              alignment: Alignment.center,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Spinner(),
-                const SizedBox(height: 22),
-                Text('Téléphone reconnu', style: T(30, w: 750)),
-                const SizedBox(height: 8),
-                Text('Connexion de ton compte et chargement de tes sources…', style: T(18, color: kMut)),
-              ]),
-            ),
+            child: Stack(fit: StackFit.expand, children: [
+              const ColoredBox(color: kBg),
+              const Aurora(page: 0, still: true),
+              Center(
+                child: Container(
+                  width: 460,
+                  padding: const EdgeInsets.fromLTRB(36, 40, 36, 36),
+                  decoration: BoxDecoration(
+                    color: const Color(0x14FFFFFF),
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(color: const Color(0x1FFFFFFF)),
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: kAccent.withOpacity(0.16), border: Border.all(color: kAccent.withOpacity(0.5), width: 2)),
+                      child: const Icon(Icons.smartphone_rounded, color: kAccent, size: 36),
+                    ),
+                    const SizedBox(height: 24),
+                    Text('Téléphone connecté', textAlign: TextAlign.center, style: T(28, w: 800)),
+                    const SizedBox(height: 10),
+                    Text('Ton compte et tes sources arrivent sur la télé.', textAlign: TextAlign.center, style: T(17, color: kMut, h: 1.4)),
+                    const SizedBox(height: 28),
+                    const Spinner(),
+                  ]),
+                ),
+              ),
+            ]),
           ),
       ]);
 
