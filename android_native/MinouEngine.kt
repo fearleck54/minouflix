@@ -128,7 +128,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             .setBufferDurationsMs(maxOf(30000, bufS * 500), bufS * 1000, 750, 10000)
             .setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build()
         val src = DefaultMediaSourceFactory(ctx).setDataSourceFactory(
-            DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(20000).setAllowCrossProtocolRedirects(true))
+            DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(20000).setAllowCrossProtocolRedirects(true)).setLoadErrorHandlingPolicy(androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(8))
         val rf = object : DefaultRenderersFactory(ctx) {
             /** certains décodeurs (Amlogic de la Chromecast) mélangent l'image quand la surface est changée en cours de route : avec « surfwa » le décodeur est recréé proprement sur la vraie surface */
             override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean, eventHandler: AndroidHandler, eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<Renderer>) {
@@ -182,9 +182,12 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
         android.util.Log.e("MinouEngine", "erreur lecture " + e.errorCodeName + " " + e.message, e)
         val pl = p ?: return
         if (pl.currentPosition > 0) lastPos = pl.currentPosition
-        if (tries >= 3) { ev(mapOf("t" to "err", "msg" to "Failed to open: ${e.errorCodeName}")); return }
+        // coupure réseau (Wi-Fi qui saute, serveur qui coupe) : on réessaie plus longtemps, avec un délai qui grandit jusqu'à 5 s (environ 30 s de coupure supportés) ; autre erreur : 3 essais
+        val net = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED || e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+            e.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED || e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS || e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
+        if (tries >= (if (net) 8 else 3)) { ev(mapOf("t" to "err", "msg" to "Failed to open: ${e.errorCodeName}")); return }
         tries++
-        h.postDelayed({ p?.let { it.setMediaItem(MediaItem.fromUri(url), lastPos); it.prepare(); it.playWhenReady = true } }, 1000L * tries)
+        h.postDelayed({ p?.let { it.setMediaItem(MediaItem.fromUri(url), lastPos); it.prepare(); it.playWhenReady = true } }, if (net) minOf(1000L * tries, 5000L) else 1000L * tries)
     }
 
     private fun push() {
