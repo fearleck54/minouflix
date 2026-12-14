@@ -28,6 +28,15 @@ jobs:
           open(p, "w", encoding="utf-8").write(s)
           PY
           sed -i 's/minSdk = .*/minSdk = 23/; s/minSdkVersion .*/minSdkVersion 23/' android/app/build.gradle* || true
+      - name: Essai moteur graphique sans Impeller, seulement si le message de commit contient [skia]
+        if: contains(github.event.head_commit.message, '[skia]')
+        run: |
+          python3 - <<'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+          s = s.replace("</application>", '<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/></application>', 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
       - name: Mini-fenêtre (PiP) Android
         run: |
           python3 - <<'PY'

@@ -735,7 +735,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     kCatalog = () => [...uniqueTitles(libs[Kind.vod]?.rows ?? []), ...uniqueTitles(libs[Kind.series]?.rows ?? [])];
     Epg.version.addListener(_epgChanged);
     Store.persoTick.addListener(_persoChanged);      // barre du bas et accueil personnalisés : on redessine
-    _tick = Timer.periodic(const Duration(minutes: 1), (_) => _epgChanged());
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (tab == 1) _epgChanged();      // seul « Direct » affiche des programmes qui changent : reconstruire tout l'accueil chaque minute figeait la télé ~0,5 s
+    });
     _sync();
     _syncT = Timer.periodic(const Duration(seconds: 45), (_) => _sync());
   }
