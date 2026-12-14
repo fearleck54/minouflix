@@ -176,7 +176,7 @@ class _AuthState extends State<AuthScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Avec un compte MinouFlix', style: T(16, w: 750)),
             const SizedBox(height: 10),
-            for (final t in const [
+            for (final t in [
               'Ta liste et ta reprise sur tous tes appareils',
               'Réinstalle ou change d\'appareil sans rien refaire',
               if (!Device.tv) 'Connecte ta télé en scannant un code',
