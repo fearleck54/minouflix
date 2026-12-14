@@ -246,6 +246,13 @@ $('go1').onclick=async()=>{
 };
 $('tX').onclick=()=>iptv('x');$('tM').onclick=()=>iptv('m');
 function iptv(m){S.iptv=m;$('tX').classList.toggle('on',m=='x');$('tM').classList.toggle('on',m=='m');show('fx',m=='x');show('fm',m=='m');}
+async function saveCreds(c){
+  const d={...S.data,creds:await seal(S.key,JSON.stringify(c)),creds_t:Date.now()};
+  delete d.creds_del_t;
+  const r=await fetch(SB+'/rest/v1/user_data',{method:'POST',headers:hdr({Authorization:'Bearer '+S.tok,Prefer:'resolution=merge-duplicates'}),body:JSON.stringify({user_id:S.uid,data:d,updated_at:new Date().toISOString()})});
+  if(!r.ok)throw 'Enregistrement refusé par le serveur ('+r.status+').';
+  S.data=d;
+}
 $('go2').onclick=async()=>{
   const b=$('go2');b.disabled=true;$('e2').textContent='';
   try{
@@ -257,11 +264,7 @@ $('go2').onclick=async()=>{
       const u=$('m3u').value.trim();if(!u)throw 'Renseigne le lien de la playlist.';
       c={server:u,user:'@m3u',pass:''};
     }
-    const d={...S.data,creds:await seal(S.key,JSON.stringify(c)),creds_t:Date.now()};
-    delete d.creds_del_t;
-    const r=await fetch(SB+'/rest/v1/user_data',{method:'POST',headers:hdr({Authorization:'Bearer '+S.tok,Prefer:'resolution=merge-duplicates'}),body:JSON.stringify({user_id:S.uid,data:d,updated_at:new Date().toISOString()})});
-    if(!r.ok)throw 'Enregistrement refusé par le serveur ('+r.status+').';
-    S.data=d;S.creds=c;loadCats();
+    await saveCreds(c);S.creds=c;loadCats();
   }catch(e){$('e2').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
   b.disabled=false;
 };
@@ -284,6 +287,7 @@ async function loadCats(){
     const c=S.creds;
     const r=await fetch(RELAY,{method:'POST',headers:{Authorization:'Bearer '+S.tok,'Content-Type':'application/json'},body:JSON.stringify(c)});
     const j=await r.json();if(!r.ok)throw j.error||r.status;
+    if(j.converted){S.creds=j.converted;try{await saveCreds(j.converted);}catch(e){}}      // lien M3U d'un serveur Xtream : enregistré en mode Xtream, plus fiable et plus rapide
     S.cats=j.m3u?{live:j.m3u.map(g=>({id:g.name,name:g.name,raw:g.name})),vod:[],series:[]}:j;
     initCats();
   }catch(e){S.cats=null;show('catui',false);$('cmsg').textContent='Impossible de lire tes catégories pour l\'instant ('+(typeof e=='string'?e:'erreur')+'). Tu pourras les choisir sur la télé.';}

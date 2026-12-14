@@ -68,13 +68,21 @@ export default {
         if (!r.success) return out(req, { error: 'Trop de demandes, réessaie dans une minute.' }, 429);
       }
 
-      const { server, user, pass } = await req.json();
+      let { server, user, pass } = await req.json();
       let base = String(server || '').trim();
       if (!/^https?:\/\//i.test(base)) base = 'http://' + base;
       base = base.replace(/\/+$/, '');
       const u = new URL(base);
       if (!hostOk(u)) return out(req, { error: 'Adresse de serveur refusée.' }, 400);
 
+      // lien M3U « get.php?username=…&password=… » : le même serveur parle Xtream, bien plus léger qu'une playlist de plusieurs dizaines de Mo
+      let converted = null;
+      if (user === '@m3u' && /\/get\.php$/.test(u.pathname) && u.searchParams.get('username') && u.searchParams.get('password')) {
+        user = u.searchParams.get('username');
+        pass = u.searchParams.get('password');
+        base = u.origin + u.pathname.replace(/\/get\.php$/, '');
+        converted = { server: base, user, pass };
+      }
       // playlist M3U : les catégories sont les groupes (group-title)
       if (user === '@m3u') {
         const r = await fetchUa(u.toString(), 25000);
@@ -88,7 +96,7 @@ export default {
       const q = `${base}/player_api.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}`;
       const [live, vod, series] = await Promise.all(['get_live_categories', 'get_vod_categories', 'get_series_categories'].map((a) => getJson(`${q}&action=${a}`)));
       const slim = (l) => (Array.isArray(l) ? l.map((c) => ({ id: String(c.category_id), name: String(c.category_name) })) : []);
-      return out(req, { live: slim(live), vod: slim(vod), series: slim(series) });
+      return out(req, { live: slim(live), vod: slim(vod), series: slim(series), ...(converted ? { converted } : {}) });
     } catch (e) {
       return out(req, { error: String(e.message || e) }, 502);
     }
