@@ -4,7 +4,7 @@ Textes prêts à coller. Rien ici ne cite de chaîne, de bouquet ni de fournisse
 
 ## Identité
 - Nom : MinouFlix. Sous-titre (Apple, 30 car.) : « Ton lecteur IPTV et sport ».
-- Identifiant : fr.maison.minouflix. Catégorie : Divertissement (Google : Lecteurs et éditeurs vidéo).
+- Identifiant : fr.app.minouflix. Catégorie : Divertissement (Google : Lecteurs et éditeurs vidéo).
 - Langues de la fiche : français (principal), anglais. L'appli existe en fr, en, es, de, pt.
 
 ## Description courte (Google, 80 car.)

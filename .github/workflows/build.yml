@@ -15,7 +15,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - name: Générer le projet Android
-        run: flutter create --platforms=android --org fr.maison --project-name minouflix .
+        run: flutter create --platforms=android --org fr.app --project-name minouflix .
       - name: Manifeste (Android TV, trafic http des serveurs IPTV)
         run: |
           python3 - <<'PY'
@@ -46,7 +46,7 @@ jobs:
           s = s.replace("<activity", '<activity android:supportsPictureInPicture="true"', 1)
           open(p, "w", encoding="utf-8").write(s)
           f = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)[0]
-          open(f, "w", encoding="utf-8").write("""package fr.maison.minouflix
+          open(f, "w", encoding="utf-8").write("""package fr.app.minouflix
 
           import android.app.PictureInPictureParams
           import android.os.Build

@@ -1,4 +1,4 @@
-package fr.maison.minouflix
+package fr.app.minouflix
 
 import android.content.Context
 import android.os.Handler

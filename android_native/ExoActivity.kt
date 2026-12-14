@@ -1,4 +1,4 @@
-package fr.maison.minouflix
+package fr.app.minouflix
 
 import android.app.Activity
 import android.content.Intent
