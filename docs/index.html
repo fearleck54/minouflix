@@ -16,6 +16,11 @@ body:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opac
  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
 main{max-width:460px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 20px 56px}
 .brand{display:flex;flex-direction:column;align-items:center;margin:8px 0 18px}
+body.compact .brand{flex-direction:row;justify-content:center;gap:10px;margin:0 0 12px}
+body.compact .brand img{width:42px;height:42px}
+body.compact .brand h1{font-size:28px;margin:0}
+body.compact .sub{display:none}
+body.compact .steps{margin-bottom:14px}
 .brand img{width:64px;height:64px;filter:drop-shadow(0 10px 24px rgba(229,72,77,.45))}
 .brand h1{font-size:36px;font-weight:850;letter-spacing:-.045em;margin-top:6px}
 .sub{color:var(--mut);text-align:center;font-size:15px;margin:0 0 16px}
@@ -56,6 +61,21 @@ details[open] summary::after{transform:rotate(270deg)}
 .row input{width:22px;height:22px;flex:none;accent-color:var(--acc)}
 .ok{width:84px;height:84px;margin:6px auto 16px;border-radius:50%;background:#30d158;color:#06210f;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900;box-shadow:0 12px 36px rgba(48,209,88,.4)}
 .center{text-align:center}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 14px}
+.q{padding:9px 14px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--line);color:#f4f5f8;font:650 14px "Inter",system-ui,sans-serif;cursor:pointer;height:auto;margin:0;width:auto;transition:.15s}
+.q.on{background:var(--acc);border-color:var(--acc)}
+input[type=search]{margin-bottom:12px}
+.gh{display:flex;align-items:center;gap:10px;padding:14px 4px;border-top:1px solid var(--line);cursor:pointer;font-weight:700}
+.gh:first-child{border-top:0}
+.gh .t{flex:1}.gh .n{color:var(--mut);font-weight:600;font-size:14px}
+.gh .ar{color:var(--mut);transition:.2s;font-size:18px}.gh.o .ar{transform:rotate(90deg)}
+.gh .all{padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1);font-size:13px;color:#fff;border:0;height:auto;width:auto;margin:0;font-weight:700}
+.list{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:18px;padding:2px 14px;max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.more{padding:12px 4px;color:var(--mut);font-size:14px}
+.bar{position:sticky;bottom:10px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 4px;padding:10px 10px 10px 18px;border-radius:99px;background:rgba(20,20,24,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.bar b{display:block;font-size:16px}.bar span{display:block;font-size:12px;color:#ffb86b}
+.bar button{width:auto;margin:0;padding:0 24px;height:48px;flex:none}
+
 </style></head><body><main>
 <div class="brand"><img src="logo.svg" alt=""><h1>MinouFlix</h1></div>
 <p class="sub" id="sub">Connecte ta télé depuis ton téléphone</p>
@@ -103,12 +123,16 @@ details[open] summary::after{transform:rotate(270deg)}
 
 <div id="s2b" class="card hide">
   <h2>Tes catégories</h2>
-  <p id="cmsg">Coche ce que tu veux regarder. Le français est déjà coché.</p>
-  <label>Langue de l'appli</label>
-  <select id="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option></select>
-  <div id="cats"></div>
-  <button id="go2b" type="button">Enregistrer</button>
-  <button id="allno" class="s" type="button">Tout décocher</button>
+  <p id="cmsg">Le français est déjà coché. Tu pourras tout modifier plus tard dans l'appli.</p>
+  <div id="catui">
+    <label>Langue de l'appli</label>
+    <select id="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option></select>
+    <div class="quick" id="quick"></div>
+    <input id="q" type="search" placeholder="Rechercher une catégorie…" autocapitalize="off" autocorrect="off">
+    <div class="tabs" id="kt"></div>
+    <div id="cats"></div>
+    <div class="bar"><div><b id="cnt"></b><span id="cwarn"></span></div><button id="go2b" type="button">Enregistrer</button></div>
+  </div>
   <button id="skip2b" class="s" type="button">Choisir plus tard, sur la télé</button>
   <div class="err" id="e2b"></div>
 </div>
@@ -132,7 +156,7 @@ const SB='https://huvxeflutvbmjryvmyzg.supabase.co', KEY='sb_publishable_54QMEMe
 const $=id=>document.getElementById(id);
 const STEP={s1:1,s2:2,s2b:3,s3:3};
 function setStep(n){[1,2,3].forEach(i=>{const e=$('p'+i);e.className='pill'+(i===n?' on':(i<n?' done':''));});}
-const show=(id,v=true)=>{$(id).classList.toggle('hide',!v);if(v&&STEP[id])setStep(STEP[id]);if(v&&id==='done')setStep(4);if(v&&id==='android'||(v&&id==='done'))$('steps').classList.toggle('hide',id==='android');};
+const show=(id,v=true)=>{$(id).classList.toggle('hide',!v);if(v&&STEP[id]){setStep(STEP[id]);document.body.classList.toggle('compact',id!=='s1');}if(v&&id==='done')setStep(4);if(v&&id==='android'||(v&&id==='done'))$('steps').classList.toggle('hide',id==='android');};
 const enc=new TextEncoder();
 const b64=u=>btoa(String.fromCharCode(...u)), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -228,40 +252,92 @@ const NOPE=/adult|xxx|\+18|18\+|porn|erotic|vostfr|multi|outre|dom-?tom|delay|de
 const FR=/(^|[^a-z])(fr|fra|france|francais|français|french|vf|vff|truefrench)([^a-z]|$)/i;
 const pre=n=>FR.test(n)&&!NOPE.test(n);
 const KINDS=[['live','Chaînes en direct'],['vod','Films'],['series','Séries']];
+
+const CC={FR:'France',FRA:'France',FRANCE:'France',UK:'Royaume-Uni',GB:'Royaume-Uni',US:'États-Unis',USA:'États-Unis',ES:'Espagne',IT:'Italie',DE:'Allemagne',PT:'Portugal',BE:'Belgique',CH:'Suisse',CA:'Canada',NL:'Pays-Bas',AR:'Arabe',TR:'Turquie',PL:'Pologne',RU:'Russie',IN:'Inde',BR:'Brésil',MA:'Maghreb',DZ:'Maghreb',TN:'Maghreb',AF:'Afrique',AL:'Albanie',RO:'Roumanie',GR:'Grèce',SE:'Suède',NO:'Norvège',DK:'Danemark',IR:'Iran',PK:'Pakistan',AU:'Australie',MX:'Mexique',LAT:'Amérique latine',EX:'Ex-Yougoslavie'};
+const grp=n=>{if(FR.test(n))return 'France';const m=n.match(/^\W*([A-Za-zÀ-ÿ]{2,12})\s*(?:[|:\-–\/\]]|\s{2})/);if(!m)return 'Autres';const t=m[1].toUpperCase();return CC[t]||(t.length<=3?t:t[0]+t.slice(1).toLowerCase());};
+const QUICK=[['Français',null],['Enfants',/kid|enfant|jeunesse|anim|disney|pixar|famil|cartoon/i],['Sport',/sport|foot|rugby|tennis|f1|nba|ufc|dazn|bein|golf|basket/i],['Documentaires',/docu|nature|histoire|decouverte|discovery|science|planete/i]];
+const nz=x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 async function loadCats(){
   show('s2',false);show('s2b');
   try{
     const c=S.creds;
     const r=await fetch(RELAY,{method:'POST',headers:{Authorization:'Bearer '+S.tok,'Content-Type':'application/json'},body:JSON.stringify(c)});
     const j=await r.json();if(!r.ok)throw j.error||r.status;
-    S.cats=j.m3u?{live:j.m3u.map(g=>({id:g.name,name:g.name+' ('+g.n+')',raw:g.name})),vod:[],series:[]}:j;
-    draw();
-  }catch(e){S.cats=null;$('cats').innerHTML='';$('cmsg').textContent='Impossible de lire tes catégories pour l\'instant ('+(typeof e=='string'?e:'erreur')+'). Tu pourras les choisir sur la télé.';show('go2b',false);show('allno',false);}
+    S.cats=j.m3u?{live:j.m3u.map(g=>({id:g.name,name:g.name,raw:g.name})),vod:[],series:[]}:j;
+    initCats();
+  }catch(e){S.cats=null;show('catui',false);$('cmsg').textContent='Impossible de lire tes catégories pour l\'instant ('+(typeof e=='string'?e:'erreur')+'). Tu pourras les choisir sur la télé.';}
 }
-function draw(){
-  const box=$('cats');box.innerHTML='';
-  KINDS.forEach(([k,t])=>{
-    const l=S.cats[k]||[];if(!l.length)return;
-    const d=document.createElement('details');if(k=='live')d.open=true;
-    const sm=document.createElement('summary');d.appendChild(sm);
-    l.forEach(c=>{const r=document.createElement('label');r.className='row';
-      const i=document.createElement('input');i.type='checkbox';i.dataset.k=k;i.dataset.id=c.id;i.dataset.n=c.raw||c.name;i.checked=pre(c.raw||c.name);i.onchange=count;
-      r.style.margin=0;r.style.color='#f2f2f5';r.appendChild(i);r.appendChild(document.createTextNode(c.name));d.appendChild(r);});
-    d.dataset.k=k;d.dataset.t=t;box.appendChild(d);
-  });
-  count();
+function initCats(){
+  S.sel={};S.names={};S.open=new Set(['France']);S.q='';
+  KINDS.forEach(([k])=>{S.sel[k]=new Set();(S.cats[k]||[]).forEach(c=>{S.names[k+'|'+c.id]=c.raw||c.name;c._g=grp(c.raw||c.name);c._n=nz(c.raw||c.name);if(pre(c.raw||c.name))S.sel[k].add(c.id);});});
+  S.kind=KINDS.map(x=>x[0]).find(k=>(S.cats[k]||[]).length)||'live';
+  show('catui');$('q').value='';
+  $('quick').innerHTML='';
+  QUICK.forEach(([t,rx])=>{const b=document.createElement('button');b.type='button';b.className='q';b.textContent=t;b.onclick=()=>quick(rx);$('quick').appendChild(b);});
+  const z=document.createElement('button');z.type='button';z.className='q';z.textContent='Tout décocher';z.onclick=()=>{KINDS.forEach(([k])=>S.sel[k].clear());render();};$('quick').appendChild(z);
+  render();
 }
-function count(){document.querySelectorAll('#cats details').forEach(d=>{const a=d.querySelectorAll('input'),n=[...a].filter(x=>x.checked).length;d.querySelector('summary').textContent=d.dataset.t+' · '+n+' sur '+a.length;});}
-$('allno').onclick=()=>{document.querySelectorAll('#cats input').forEach(i=>i.checked=false);count();};
+function quick(rx){
+  const hit=[];
+  KINDS.forEach(([k])=>(S.cats[k]||[]).forEach(c=>{const n=c.raw||c.name;if(rx?(rx.test(nz(n))&&!NOPE.test(n)&&(FR.test(n)||k==='live'||true)):pre(n))hit.push([k,c.id]);}));
+  const all=hit.every(([k,id])=>S.sel[k].has(id));
+  hit.forEach(([k,id])=>all&&rx?S.sel[k].delete(id):S.sel[k].add(id));
+  render();
+}
+function row(k,c){const l=document.createElement('label');l.className='row';const i=document.createElement('input');i.type='checkbox';i.checked=S.sel[k].has(c.id);i.onchange=()=>{i.checked?S.sel[k].add(c.id):S.sel[k].delete(c.id);status();grpCounts();};l.appendChild(i);l.appendChild(document.createTextNode(c.raw||c.name));return l;}
+function status(){
+  let n=0;KINDS.forEach(([k])=>n+=S.sel[k].size);
+  $('cnt').textContent=n+' catégorie'+(n>1?'s':'')+' sélectionnée'+(n>1?'s':'');
+  $('cwarn').textContent=n>150?'Beaucoup : le premier chargement sera plus long':(n===0?'Choisis-en au moins une, ou passe cette étape':'');
+  KINDS.forEach(([k])=>{const b=$('kt_'+k);if(b)b.textContent=KL[k]+' · '+S.sel[k].size;});
+}
+const KL={live:'Chaînes',vod:'Films',series:'Séries'};
+function grpCounts(){document.querySelectorAll('.gh').forEach(h=>{const g=h.dataset.g,k=S.kind;const items=(S.cats[k]||[]).filter(c=>c._g===g);h.querySelector('.n').textContent=items.filter(c=>S.sel[k].has(c.id)).length+' / '+items.length;});}
+function render(){
+  const k=S.kind,list=S.cats[k]||[],box=$('cats'),q=nz(S.q.trim());
+  const kt=$('kt');kt.innerHTML='';
+  KINDS.filter(([kk])=>(S.cats[kk]||[]).length).forEach(([kk])=>{const b=document.createElement('button');b.type='button';b.id='kt_'+kk;b.className=kk===k?'on':'';b.onclick=()=>{S.kind=kk;render();};kt.appendChild(b);});
+  box.innerHTML='';
+  if(q){
+    const m=list.filter(c=>c._n.includes(q));
+    const w=document.createElement('div');w.className='list';
+    m.slice(0,100).forEach(c=>w.appendChild(row(k,c)));
+    if(!m.length){const d=document.createElement('div');d.className='more';d.textContent='Aucune catégorie ne correspond.';w.appendChild(d);}
+    if(m.length>100){const d=document.createElement('div');d.className='more';d.textContent=(m.length-100)+' autres résultats : précise ta recherche.';w.appendChild(d);}
+    box.appendChild(w);
+  }else{
+    const groups={};list.forEach(c=>(groups[c._g]=groups[c._g]||[]).push(c));
+    const names=Object.keys(groups).sort((a,b)=>a==='France'?-1:b==='France'?1:a==='Autres'?1:b==='Autres'?-1:groups[b].length-groups[a].length);
+    const w=document.createElement('div');w.className='list';w.style.maxHeight='none';
+    names.forEach(g=>{
+      const open=S.open.has(k+'|'+g)||(g==='France'&&!S.open.has('x'+k+'|'+g));
+      const h=document.createElement('div');h.className='gh'+(open?' o':'');h.dataset.g=g;
+      const t=document.createElement('span');t.className='t';t.textContent=g;
+      const n=document.createElement('span');n.className='n';
+      const all=document.createElement('button');all.type='button';all.className='all';
+      const allOn=()=>groups[g].every(c=>S.sel[k].has(c.id));
+      all.textContent=allOn()?'Aucun':'Tout';
+      all.onclick=e=>{e.stopPropagation();const on=!allOn();groups[g].forEach(c=>on?S.sel[k].add(c.id):S.sel[k].delete(c.id));render();};
+      const ar=document.createElement('span');ar.className='ar';ar.textContent='›';
+      h.append(t,n,all,ar);
+      h.onclick=()=>{const key=k+'|'+g;if(open){S.open.delete(key);S.open.add('x'+key);}else{S.open.add(key);S.open.delete('x'+key);}render();};
+      w.appendChild(h);
+      if(open){const lw=document.createElement('div');groups[g].slice(0,300).forEach(c=>lw.appendChild(row(k,c)));if(groups[g].length>300){const d=document.createElement('div');d.className='more';d.textContent='Utilise la recherche pour les '+(groups[g].length-300)+' autres.';lw.appendChild(d);}w.appendChild(lw);}
+    });
+    box.appendChild(w);
+  }
+  status();grpCounts();
+}
+$('q').oninput=e=>{S.q=e.target.value;render();};
 $('skip2b').onclick=()=>next();
 $('go2b').onclick=async()=>{
   const b=$('go2b');b.disabled=true;$('e2b').textContent='';
   try{
     const now=Date.now(),sel={t:now,hid:[],colls:'{}'};
     for(const [k] of KINDS){
-      const on=[...document.querySelectorAll('#cats input[data-k="'+k+'"]')].filter(i=>i.checked);
-      sel['sel_'+k]=on.map(i=>i.dataset.id);
-      sel['names_'+k]=JSON.stringify(Object.fromEntries(on.map(i=>[i.dataset.id,i.dataset.n])));
+      const ids=[...S.sel[k]];
+      sel['sel_'+k]=ids;
+      sel['names_'+k]=JSON.stringify(Object.fromEntries(ids.map(id=>[id,S.names[k+'|'+id]])));
     }
     const d={...S.data,sel:{...(S.data.sel||{}),'_':sel},settings:{...(S.data.settings||{}),lang:$('lang').value},settings_t:now};
     const r=await fetch(SB+'/rest/v1/user_data',{method:'POST',headers:hdr({Authorization:'Bearer '+S.tok,Prefer:'resolution=merge-duplicates'}),body:JSON.stringify({user_id:S.uid,data:d,updated_at:new Date().toISOString()})});
@@ -270,7 +346,6 @@ $('go2b').onclick=async()=>{
   }catch(e){$('e2b').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
   b.disabled=false;
 };
-
 function next(){show('s2',false);show('s2b',false);if(S.code)sendTv();else{show('s3');}}
 $('go3').onclick=()=>{const c=norm($('code').value);if(c.length!=8){$('e3').textContent='Le code a 8 caractères (affiché sur la télé).';return;}S.code=c;sendTv();};
 async function sendTv(){
