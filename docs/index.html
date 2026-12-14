@@ -28,7 +28,8 @@ body.compact .steps{margin-bottom:14px}
 .steps i{font-style:normal;color:#5d6678;font-size:15px}
 .pill{padding:7px 12px;border-radius:99px;background:var(--glass);color:var(--mut);font-size:13px;white-space:nowrap;font-weight:650;border:1px solid transparent;transition:.3s}
 .pill.on{background:var(--acc);color:#fff;box-shadow:0 6px 20px rgba(229,72,77,.35)}
-.pill.done{color:#c9d3e5;border-color:var(--line)}
+.pill.done{color:#c9d3e5;border-color:var(--line);cursor:pointer}
+.pill.done:active{transform:scale(.95)}
 .card{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:26px;padding:22px 20px 20px;margin-bottom:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:in .45s cubic-bezier(.2,.8,.2,1)}
 @keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.card{animation:none}.pill{transition:none}}
@@ -124,6 +125,7 @@ input[type=search]{margin-bottom:12px}
 <div id="s2b" class="card hide">
   <h2>Tes catégories</h2>
   <p id="cmsg">Le français est déjà coché. Tu pourras tout modifier plus tard dans l'appli.</p>
+  <button id="backSrc" class="s" type="button" style="margin-top:0;height:46px;font-size:15px">‹ Modifier mon abonnement</button>
   <div id="catui">
     <label>Langue de l'appli</label>
     <select id="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option></select>
@@ -155,7 +157,13 @@ input[type=search]{margin-bottom:12px}
 const SB='https://huvxeflutvbmjryvmyzg.supabase.co', KEY='sb_publishable_54QMEMeqIcD33p-akCzsdw_V_YJNDLm';
 const $=id=>document.getElementById(id);
 const STEP={s1:1,s2:2,s2b:3,s3:3};
-function setStep(n){[1,2,3].forEach(i=>{const e=$('p'+i);e.className='pill'+(i===n?' on':(i<n?' done':''));});}
+function setStep(n){window.MAXS=Math.max(window.MAXS||0,Math.min(n,3));[1,2,3].forEach(i=>{const e=$('p'+i);e.className='pill'+(i===n?' on':(i<n?' done':(i<=MAXS?' done':'')));});}
+function goStep(n){
+  ['android','s1','s2','s2b','s3','done'].forEach(i=>$(i).classList.add('hide'));
+  if(n===1)show('s1');
+  else if(n===2){show('s2');if(S.hasCreds&&!S.otherForm){show('have');show('newForm',false);}else{show('have',false);show('newForm');show('back2',!!S.hasCreds);}}
+  else if(n===3)show(S.cats?'s2b':'s2');
+}
 const show=(id,v=true)=>{$(id).classList.toggle('hide',!v);if(v&&STEP[id]){setStep(STEP[id]);document.body.classList.toggle('compact',id!=='s1');}if(v&&id==='done')setStep(4);if(v&&id==='android'||(v&&id==='done'))$('steps').classList.toggle('hide',id==='android');};
 const enc=new TextEncoder();
 const b64=u=>btoa(String.fromCharCode(...u)), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -192,6 +200,8 @@ function confirmedBanner(){
     $('e1').textContent='Ce lien a expiré : recrée ton compte ou demande un nouvel e-mail.';history.replaceState(null,'',location.pathname+location.search);
   }
 }
+[1,2,3].forEach(i=>{$('p'+i).onclick=()=>{if($('p'+i).classList.contains('done'))goStep(i);};});
+$('backSrc').onclick=()=>goStep(2);
 function start(){
   if(/type=signup|type=email|access_token=|error_description=/.test(location.hash))sessionStorage.setItem('web','1');
   if(isAndroid&&!sessionStorage.getItem('web')){
@@ -256,8 +266,8 @@ $('go2').onclick=async()=>{
   b.disabled=false;
 };
 $('keep').onclick=()=>{if(S.data.sel&&S.data.sel['_'])next();else loadCats();};
-$('other').onclick=()=>{show('have',false);show('newForm');show('back2');};
-$('back2').onclick=()=>{show('newForm',false);show('have');};
+$('other').onclick=()=>{S.otherForm=true;show('have',false);show('newForm');show('back2');};
+$('back2').onclick=()=>{S.otherForm=false;show('newForm',false);show('have');};
 const RELAY='https://minouflix-relais.romainpardieu.workers.dev';
 const NOPE=/adult|xxx|\+18|18\+|porn|erotic|vostfr|multi|outre|dom-?tom|delay|decal|camera|bouquet/i;
 const FR=/(^|[^a-z])(fr|fra|france|francais|français|french|vf|vff|truefrench)([^a-z]|$)/i;

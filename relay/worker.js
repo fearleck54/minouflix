@@ -29,8 +29,25 @@ function hostOk(u) {
   return true;
 }
 
+// les serveurs IPTV refusent souvent les clients inconnus : on essaie les mêmes identités que l'appli (VLC, okhttp, IPTV Smarters, ffmpeg)
+const UAS = ['VLC/3.0.20 LibVLC/3.0.20', 'okhttp/4.12.0', 'IPTVSmartersPro', 'Lavf/60.3.100'];
+async function fetchUa(url, ms) {
+  let last;
+  for (const ua of UAS) {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(ms), redirect: 'manual' });
+      if (r.ok) return r;
+      last = r;
+    } catch (e) {
+      last = last || e;
+    }
+  }
+  if (last instanceof Response) return last;
+  throw last || new Error('Serveur injoignable');
+}
+
 async function getJson(url) {
-  const r = await fetch(url, { headers: { 'User-Agent': 'MinouFlix' }, signal: AbortSignal.timeout(15000), redirect: 'manual' });
+  const r = await fetchUa(url, 12000);
   if (!r.ok) throw new Error('Serveur IPTV : réponse ' + r.status);
   return r.json();
 }
@@ -60,7 +77,7 @@ export default {
 
       // playlist M3U : les catégories sont les groupes (group-title)
       if (user === '@m3u') {
-        const r = await fetch(u.toString(), { headers: { 'User-Agent': 'MinouFlix' }, signal: AbortSignal.timeout(25000), redirect: 'manual' });
+        const r = await fetchUa(u.toString(), 25000);
         if (!r.ok) return out(req, { error: 'Playlist : réponse ' + r.status }, 502);
         const t = (await r.text()).slice(0, 40_000_000);
         const g = new Map();
