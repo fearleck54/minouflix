@@ -2575,14 +2575,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Widget _sec(String t) => Padding(padding: const EdgeInsets.fromLTRB(32, 0, 24, 8), child: Text(t, style: T(12, w: 700, color: kMut, h: 1.3)));
+  Widget _dcTitre(String t) => Padding(padding: const EdgeInsets.fromLTRB(32, 0, 24, 8), child: Text(t, style: T(12, w: 700, color: kMut, h: 1.3)));
 
   /// actions groupées par thème : compte, abonnement IPTV, appareil ; une phrase sous chaque action, le détail est dans la confirmation
   void _disconnectPage() => _page('Déconnexion et suppression', _disconnectItems);
 
   List<Widget> _disconnectItems() => [
         if (Account.signedIn) ...[
-          _sec('MON COMPTE · ${Account.email}'),
+          _dcTitre('MON COMPTE · ${Account.email}'),
           _box([_row(CupertinoIcons.person_crop_circle_badge_xmark, const Color(0xFFFF9F0A), 'Me déconnecter', onTap: _accountOut)]),
           _foot('Cet appareil n\'est plus synchronisé. Rien n\'est effacé : tu peux te reconnecter quand tu veux.'),
           const SizedBox(height: 14),
@@ -2590,11 +2590,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _foot('Efface définitivement ton compte et tes données synchronisées. Irréversible.'),
           const SizedBox(height: 28),
         ],
-        _sec('MON ABONNEMENT IPTV'),
+        _dcTitre('MON ABONNEMENT IPTV'),
         _box([_row(CupertinoIcons.arrow_right_square_fill, const Color(0xFFFF9F0A), 'Changer d\'abonnement IPTV', onTap: _logout)]),
         _foot('Retire l\'abonnement de cet appareil pour en saisir un autre. Ta liste, ta reprise et tes réglages restent.'),
         const SizedBox(height: 28),
-        _sec('CET APPAREIL'),
+        _dcTitre('CET APPAREIL'),
         _box([_row(CupertinoIcons.trash_fill, const Color(0xFFFF453A), 'Réinitialiser MinouFlix', danger: true, onTap: _wipe)]),
         _foot('Remet l\'appli à zéro sur cet appareil. Ton compte n\'est pas touché.'),
       ];
