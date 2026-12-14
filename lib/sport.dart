@@ -802,7 +802,7 @@ class _SportHeroState extends State<SportHero> {
             Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [l.color.withOpacity(0.0), l.color.withOpacity(0.22)])))))
             ,
             if (!Perf.lite && lgHasLogo(e.lg) && e.lg != 'l2')
-              Positioned(right: -70, top: -80, child: IgnorePointer(child: Opacity(opacity: 0.09, child: ColorFiltered(colorFilter: const ColorFilter.matrix(<double>[0.33, 0.33, 0.33, 0, 60, 0.33, 0.33, 0.33, 0, 60, 0.33, 0.33, 0.33, 0, 60, 0, 0, 0, 1, 0]), child: LgIcon(e.lg, size: 300))))),
+              Positioned(right: -70, top: -80, child: IgnorePointer(child: RepaintBoundary(child: ColorFiltered(colorFilter: const ColorFilter.matrix(<double>[0.33, 0.33, 0.33, 0, 60, 0.33, 0.33, 0.33, 0, 60, 0.33, 0.33, 0.33, 0, 60, 0, 0, 0, 0.09, 0]), child: LgIcon(e.lg, size: 300))))),
             Positioned(left: 0, right: 0, bottom: 0, height: 5, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [l.color, Color.lerp(l.color, Colors.white, 0.5)!])))),
             if (!Perf.lite && !e.f1) ...[
               Positioned(left: -70, top: 10, child: IgnorePointer(child: Opacity(opacity: 0.12, child: _logo(e.h.logo, s: 240)))),
