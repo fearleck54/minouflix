@@ -215,7 +215,7 @@ class Sync {
           final id = src.$1, key = id.isEmpty ? '_' : id;
           final rm = remote[key];
           final rt = rm is Map ? (rm['t'] as num?)?.toInt() ?? 0 : 0;
-          if (rm is Map && rt > lt(Store.selT(id))) {
+          if (rm is Map && (rt > lt(Store.selT(id)) || Store.selSnap(id) == null)) {      // sélection absente ici (source retirée puis remise) : celle du compte revient toujours
             await Store.applySel(id, rm.cast<String, dynamic>());
             changed = true;
           } else {

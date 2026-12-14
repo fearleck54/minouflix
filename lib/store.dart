@@ -485,7 +485,7 @@ class Store {
       await _p.remove('${p}sel_${k.name}');
       await _p.remove('${p}names_${k.name}');
     }
-    for (final k in ['cat_t', 'prog', 'favs', 'favs_t', 'colls', 'hid']) {
+    for (final k in ['cat_t', 'sel_t', 'prog', 'favs', 'favs_t', 'colls', 'hid']) {
       await _p.remove('$p$k');
     }
     if (kIsWeb) return;
