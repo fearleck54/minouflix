@@ -356,6 +356,8 @@ class _FocusCardState extends State<FocusCard> {
             return KeyEventResult.handled;
           }
           final ok = k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.gameButtonA;
+          // ignore: avoid_print
+          if (ok) print('TVKEY|${e.runtimeType}|${k.keyLabel}|long=${widget.onLong != null}|t=${DateTime.now().millisecondsSinceEpoch % 100000}');
           if (ok && widget.onLong != null) {
             // appui bref = action, OK maintenu 1,2 s = action longue (elle part pendant le maintien, pas au relâchement)
             if (e is KeyDownEvent) {
@@ -363,6 +365,8 @@ class _FocusCardState extends State<FocusCard> {
               _down = true;
               _holdT?.cancel();
               _holdT = Timer(const Duration(milliseconds: 1500), () {
+                // ignore: avoid_print
+                print('TVKEY|timer|down=$_down|long=$_long|mounted=$mounted');
                 if (_down && !_long && mounted) {
                   _long = true;
                   _beginSwallow();
