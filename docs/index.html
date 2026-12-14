@@ -12,6 +12,11 @@ h2{font-size:20px;margin:0 0 6px}
 .card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:16px}
 p{color:var(--mut);margin:0 0 12px}
 label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+select{width:100%;padding:14px;border-radius:14px;border:0;background:#2a2a32;color:#fff;font-size:16px}
+details{margin-top:12px;background:#222228;border-radius:14px;padding:4px 12px}
+summary{padding:12px 0;font-weight:600;cursor:pointer}
+.row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #2f2f37;font-size:15px}
+.row input{width:auto}
 input{width:100%;padding:14px;border-radius:14px;border:0;background:#2a2a32;color:#fff;font-size:16px}
 button,a.b{display:block;width:100%;margin-top:16px;padding:15px;border:0;border-radius:999px;background:var(--acc);color:var(--on);font-weight:700;font-size:16px;text-align:center;text-decoration:none;cursor:pointer}
 button.s,a.s{background:#2a2a32;color:#fff}
@@ -59,6 +64,18 @@ small{color:var(--mut)}
   <button id="go2" type="button">Enregistrer</button>
   <button id="skip" class="s hide" type="button">Garder l'abonnement actuel</button>
   <div class="err" id="e2"></div>
+</div>
+
+<div id="s2b" class="card hide">
+  <h2>Tes catégories</h2>
+  <p id="cmsg">Coche ce que tu veux regarder. J'ai déjà coché le français.</p>
+  <label>Langue de l'appli</label>
+  <select id="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option></select>
+  <div id="cats"></div>
+  <button id="go2b" type="button">Enregistrer</button>
+  <button id="allno" class="s" type="button">Tout décocher</button>
+  <button id="skip2b" class="s" type="button">Choisir plus tard, sur la télé</button>
+  <div class="err" id="e2b"></div>
 </div>
 
 <div id="s3" class="card hide">
@@ -153,12 +170,60 @@ $('go2').onclick=async()=>{
     delete d.creds_del_t;
     const r=await fetch(SB+'/rest/v1/user_data',{method:'POST',headers:hdr({Authorization:'Bearer '+S.tok,Prefer:'resolution=merge-duplicates'}),body:JSON.stringify({user_id:S.uid,data:d,updated_at:new Date().toISOString()})});
     if(!r.ok)throw 'Enregistrement refusé par le serveur ('+r.status+').';
-    S.data=d;S.creds=c;next();
+    S.data=d;S.creds=c;loadCats();
   }catch(e){$('e2').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
   b.disabled=false;
 };
 $('skip').onclick=()=>next();
-function next(){show('s2',false);if(S.code)sendTv();else{show('s3');}}
+const RELAY='https://minouflix-relais.romainpardieu.workers.dev';
+const NOPE=/adult|xxx|\+18|18\+|porn|erotic|vostfr|multi|outre|dom-?tom|delay|decal|camera|bouquet/i;
+const FR=/(^|[^a-z])(fr|fra|france|francais|français|french|vf|vff|truefrench)([^a-z]|$)/i;
+const pre=n=>FR.test(n)&&!NOPE.test(n);
+const KINDS=[['live','Chaînes en direct'],['vod','Films'],['series','Séries']];
+async function loadCats(){
+  show('s2',false);show('s2b');
+  try{
+    const c=S.creds;
+    const r=await fetch(RELAY,{method:'POST',headers:{Authorization:'Bearer '+S.tok,'Content-Type':'application/json'},body:JSON.stringify(c)});
+    const j=await r.json();if(!r.ok)throw j.error||r.status;
+    S.cats=j.m3u?{live:j.m3u.map(g=>({id:g.name,name:g.name+' ('+g.n+')',raw:g.name})),vod:[],series:[]}:j;
+    draw();
+  }catch(e){S.cats=null;$('cats').innerHTML='';$('cmsg').textContent='Impossible de lire tes catégories pour l\'instant ('+(typeof e=='string'?e:'erreur')+'). Tu pourras les choisir sur la télé.';show('go2b',false);show('allno',false);}
+}
+function draw(){
+  const box=$('cats');box.innerHTML='';
+  KINDS.forEach(([k,t])=>{
+    const l=S.cats[k]||[];if(!l.length)return;
+    const d=document.createElement('details');if(k=='live')d.open=true;
+    const sm=document.createElement('summary');d.appendChild(sm);
+    l.forEach(c=>{const r=document.createElement('label');r.className='row';
+      const i=document.createElement('input');i.type='checkbox';i.dataset.k=k;i.dataset.id=c.id;i.dataset.n=c.raw||c.name;i.checked=pre(c.raw||c.name);i.onchange=count;
+      r.style.margin=0;r.style.color='#f2f2f5';r.appendChild(i);r.appendChild(document.createTextNode(c.name));d.appendChild(r);});
+    d.dataset.k=k;d.dataset.t=t;box.appendChild(d);
+  });
+  count();
+}
+function count(){document.querySelectorAll('#cats details').forEach(d=>{const a=d.querySelectorAll('input'),n=[...a].filter(x=>x.checked).length;d.querySelector('summary').textContent=d.dataset.t+' · '+n+' sur '+a.length;});}
+$('allno').onclick=()=>{document.querySelectorAll('#cats input').forEach(i=>i.checked=false);count();};
+$('skip2b').onclick=()=>next();
+$('go2b').onclick=async()=>{
+  const b=$('go2b');b.disabled=true;$('e2b').textContent='';
+  try{
+    const now=Date.now(),sel={t:now,hid:[],colls:'{}'};
+    for(const [k] of KINDS){
+      const on=[...document.querySelectorAll('#cats input[data-k="'+k+'"]')].filter(i=>i.checked);
+      sel['sel_'+k]=on.map(i=>i.dataset.id);
+      sel['names_'+k]=JSON.stringify(Object.fromEntries(on.map(i=>[i.dataset.id,i.dataset.n])));
+    }
+    const d={...S.data,sel:{...(S.data.sel||{}),'_':sel},settings:{...(S.data.settings||{}),lang:$('lang').value},settings_t:now};
+    const r=await fetch(SB+'/rest/v1/user_data',{method:'POST',headers:hdr({Authorization:'Bearer '+S.tok,Prefer:'resolution=merge-duplicates'}),body:JSON.stringify({user_id:S.uid,data:d,updated_at:new Date().toISOString()})});
+    if(!r.ok)throw 'Enregistrement refusé par le serveur ('+r.status+').';
+    S.data=d;next();
+  }catch(e){$('e2b').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
+  b.disabled=false;
+};
+
+function next(){show('s2',false);show('s2b',false);if(S.code)sendTv();else{show('s3');}}
 $('go3').onclick=()=>{const c=norm($('code').value);if(c.length!=8){$('e3').textContent='Le code a 8 caractères (affiché sur la télé).';return;}S.code=c;sendTv();};
 async function sendTv(){
   show('s3',false);
@@ -175,6 +240,6 @@ async function sendTv(){
     fin('Télé connectée','Regarde ta télé : elle se connecte toute seule. Tes réglages et tes catégories se synchronisent avec ton compte.');
   }catch(e){show('s3');$('e3').textContent='Envoi impossible. Vérifie le code et réessaie.';}
 }
-function fin(t,m){['android','s1','s2','s3'].forEach(i=>show(i,false));$('dt').textContent=t;$('dm').textContent=m;show('done');}
+function fin(t,m){['android','s1','s2','s2b','s3'].forEach(i=>show(i,false));$('dt').textContent=t;$('dm').textContent=m;show('done');}
 start();
 </script></body></html>
