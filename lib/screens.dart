@@ -2602,6 +2602,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _logout() async {
     if (!await _confirm('Changer d\'abonnement IPTV ?', 'Les identifiants IPTV de cet appareil seront effacés. Ton compte MinouFlix, ta liste et ta reprise sont conservés.', 'Continuer')) return;
     if (!mounted) return;
+    if (!Account.signedIn) await Store.setFlag('noacct', false);    // sans compte : le parcours repropose connexion / création (avec « sans compte » possible)
     _leave();     // ferme aussi la page de catégorie ouverte
     widget.onLogout();
   }
