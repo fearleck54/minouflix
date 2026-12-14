@@ -97,23 +97,24 @@ class _FocusCardState extends State<FocusCard> {
   bool focused = false, pressed = false, _long = false, _down = false;
   /// appui long : l'action part au bout de 1,5 s de maintien, touche enfoncée. Jusqu'au relâchement, les événements de OK (répétitions comprises) sont avalés : sinon la fenêtre ouverte les recevait et son bouton par défaut (Annuler) se déclenchait aussitôt
   Timer? _swT;
-  bool _swallow(KeyEvent e) {
+  KeyEventResult _swallow(KeyEvent e) {
     final k = e.logicalKey;
-    if (k != LogicalKeyboardKey.select && k != LogicalKeyboardKey.enter && k != LogicalKeyboardKey.numpadEnter && k != LogicalKeyboardKey.gameButtonA) return false;
+    if (k != LogicalKeyboardKey.select && k != LogicalKeyboardKey.enter && k != LogicalKeyboardKey.numpadEnter && k != LogicalKeyboardKey.gameButtonA) return KeyEventResult.ignored;
     if (e is KeyUpEvent) _endSwallow();
-    return true;
+    return KeyEventResult.handled;
   }
 
+  /// gestionnaire « précoce » : il passe avant l'arbre de focus (la fenêtre ouverte ne voit donc pas les répétitions de OK)
   void _beginSwallow() {
-    HardwareKeyboard.instance.removeHandler(_swallow);
-    HardwareKeyboard.instance.addHandler(_swallow);
+    FocusManager.instance.removeEarlyKeyEventHandler(_swallow);
+    FocusManager.instance.addEarlyKeyEventHandler(_swallow);
     _swT?.cancel();
     _swT = Timer(const Duration(seconds: 4), _endSwallow);      // sécurité : si le relâchement n'arrive jamais, OK redevient normal
   }
 
   void _endSwallow() {
     _swT?.cancel();
-    HardwareKeyboard.instance.removeHandler(_swallow);
+    FocusManager.instance.removeEarlyKeyEventHandler(_swallow);
   }
 
   Timer? _holdT;      // 09/12 : appui long à la télécommande = l'action part après 1,2 s de maintien (avant : au relâchement)
@@ -356,8 +357,6 @@ class _FocusCardState extends State<FocusCard> {
             return KeyEventResult.handled;
           }
           final ok = k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter || k == LogicalKeyboardKey.gameButtonA;
-          // ignore: avoid_print
-          if (ok) print('TVKEY|${e.runtimeType}|${k.keyLabel}|long=${widget.onLong != null}|t=${DateTime.now().millisecondsSinceEpoch % 100000}');
           if (ok && widget.onLong != null) {
             // appui bref = action, OK maintenu 1,2 s = action longue (elle part pendant le maintien, pas au relâchement)
             if (e is KeyDownEvent) {
@@ -365,8 +364,6 @@ class _FocusCardState extends State<FocusCard> {
               _down = true;
               _holdT?.cancel();
               _holdT = Timer(const Duration(milliseconds: 1500), () {
-                // ignore: avoid_print
-                print('TVKEY|timer|down=$_down|long=$_long|mounted=$mounted');
                 if (_down && !_long && mounted) {
                   _long = true;
                   _beginSwallow();
