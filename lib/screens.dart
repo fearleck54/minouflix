@@ -4071,6 +4071,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// tampon réglable (Réglages › Lecture) : secondes d'avance gardées en mémoire, et d'attente après une coupure
   /// attente après une coupure (films) : courte la 1re fois (15 s), doublée à chaque nouvelle coupure, jamais au-delà du réglage ni de ce que la mémoire peut contenir
   int _stalls = 0;
+  int _liveStalls = 0;
+  bool _liveSeen = false;
   StreamSubscription<bool>? _stallSub;
   Timer? _freezeT;      // image figée alors que le son continue (rendu direct de la télé) : on recale la lecture
   int _freezeN = 0;
@@ -4979,6 +4981,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
       } catch (_) {}
     });
     _stallSub = player.stream.buffering.listen((b) async {
+      if (_live) {
+        // direct : le fournisseur coupe ou ralentit ? après chaque 2e saccade le tampon grandit de 4 s (jusqu'à 30 s, sans dépasser ce que la mémoire peut tenir)
+        if (!b) {
+          _liveSeen = true;
+        } else if (_liveSeen) {
+          _liveStalls++;
+          if (_liveStalls % 2 == 0) {
+            final cap = (_cacheBytes / (1.5 * 1024 * 1024)).floor();
+            final n = (bufSecs + 4 * (_liveStalls ~/ 2)).clamp(bufSecs, 30);
+            final v = n > cap ? cap : n;
+            try {
+              final dynamic pn = player.platform;
+              await pn.setProperty('demuxer-readahead-secs', '$v');
+              await pn.setProperty('cache-secs', '$v');
+            } catch (_) {}
+          }
+        }
+      }
       if (b && !_live && player.state.position > const Duration(seconds: 5)) {
         _stalls++;
         try {
