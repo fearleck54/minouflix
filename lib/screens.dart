@@ -995,6 +995,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       for (final k in Kind.values) {
         final ks = {for (final q in queue) if (q.$1 == k) q.$2};
         if (ks.length < 15 || !mounted) continue;
+        // moins de la moitié des catégories du fournisseur cochées : une requête par catégorie télécharge bien moins que tout le catalogue d'un coup
+        try {
+          final tot = (await x.categories(k)).length;
+          if (tot > 0 && ks.length * 2 < tot) {
+            Journal.add('Catalogue ${k.name}', '${ks.length} catégories cochées sur $tot : chargement catégorie par catégorie');
+            continue;
+          }
+        } catch (_) {}
         if (g != null && !g.ready.value) g.step.value = k == Kind.vod ? 'Chargement des films…' : (k == Kind.series ? 'Chargement des séries…' : 'Chargement du direct…');
         final got = await x.bulk(k, ks);
         if (got == null) continue;
