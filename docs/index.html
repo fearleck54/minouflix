@@ -2,61 +2,87 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MinouFlix</title>
 <style>
-:root{color-scheme:dark;--bg:#0b0b0e;--card:#1b1b21;--mut:#a0a0ab;--acc:#f4b3ae;--on:#3a0d0a}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(120% 60% at 50% 0,#2a1214 0,var(--bg) 60%);color:#f2f2f5;font:16px/1.5 -apple-system,system-ui,sans-serif}
-main{max-width:440px;margin:0 auto;padding:32px 20px 48px}
-h1{font-size:34px;margin:8px 0 4px;text-align:center}
-h2{font-size:20px;margin:0 0 6px}
-.sub{color:var(--mut);text-align:center;margin:0 0 24px}
-.card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:16px}
-p{color:var(--mut);margin:0 0 12px}
-label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
-select{width:100%;padding:14px;border-radius:14px;border:0;background:#2a2a32;color:#fff;font-size:16px}
-details{margin-top:12px;background:#222228;border-radius:14px;padding:4px 12px}
-summary{padding:12px 0;font-weight:600;cursor:pointer}
-.row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #2f2f37;font-size:15px}
-.row input{width:auto}
-input{width:100%;padding:14px;border-radius:14px;border:0;background:#2a2a32;color:#fff;font-size:16px}
-button,a.b{display:block;width:100%;margin-top:16px;padding:15px;border:0;border-radius:999px;background:var(--acc);color:var(--on);font-weight:700;font-size:16px;text-align:center;text-decoration:none;cursor:pointer}
-button.s,a.s{background:#2a2a32;color:#fff}
+@font-face{font-family:"Inter";src:url(Inter.ttf) format("truetype");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--bg:#0a0a0c;--acc:#e5484d;--mut:#95a0b4;--glass:rgba(255,255,255,.08);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{min-height:100vh;color:#f4f5f8;font:500 16px/1.45 "Inter",-apple-system,system-ui,sans-serif;position:relative;overflow-x:hidden}
+/* fond « Studio Rouge » de l'appli : lueurs rouge / prune / indigo, bords assombris, grain fin */
+body:before{content:"";position:fixed;inset:0;z-index:-2;background:
+ radial-gradient(70% 45% at 12% 0%,rgba(229,72,77,.50),transparent 70%),
+ radial-gradient(60% 40% at 100% 28%,rgba(122,31,61,.55),transparent 72%),
+ radial-gradient(70% 45% at 30% 100%,rgba(59,42,122,.50),transparent 70%),var(--bg)}
+body:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.07;mix-blend-mode:overlay;
+ background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+main{max-width:460px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 20px 56px}
+.brand{display:flex;flex-direction:column;align-items:center;margin:8px 0 18px}
+.brand img{width:64px;height:64px;filter:drop-shadow(0 10px 24px rgba(229,72,77,.45))}
+.brand h1{font-size:36px;font-weight:850;letter-spacing:-.045em;margin-top:6px}
+.sub{color:var(--mut);text-align:center;font-size:15px;margin:0 0 16px}
+.steps{display:flex;justify-content:center;align-items:center;gap:5px;margin:0 0 20px}
+.steps i{font-style:normal;color:#5d6678;font-size:15px}
+.pill{padding:7px 12px;border-radius:99px;background:var(--glass);color:var(--mut);font-size:13px;white-space:nowrap;font-weight:650;border:1px solid transparent;transition:.3s}
+.pill.on{background:var(--acc);color:#fff;box-shadow:0 6px 20px rgba(229,72,77,.35)}
+.pill.done{color:#c9d3e5;border-color:var(--line)}
+.card{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:26px;padding:22px 20px 20px;margin-bottom:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:in .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.card{animation:none}.pill{transition:none}}
+h2{font-size:22px;font-weight:800;letter-spacing:-.03em;margin-bottom:6px}
+p{color:var(--mut);margin:0 0 14px}
+label{display:block;font-size:13px;font-weight:650;color:var(--mut);margin:16px 0 6px;letter-spacing:.01em}
+input,select{width:100%;height:54px;padding:0 16px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font:500 17px "Inter",system-ui,sans-serif;outline:0;transition:border-color .2s,background .2s}
+input:focus,select:focus{border-color:var(--acc);background:rgba(255,255,255,.11)}
+input::placeholder{color:#6d7689}
+button,a.b{display:flex;align-items:center;justify-content:center;width:100%;height:56px;margin-top:14px;padding:0 20px;border:0;border-radius:99px;background:#fff;color:#0a0a0c;font:700 17px "Inter",system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;transition:transform .15s,opacity .2s}
+button:active,a.b:active{transform:scale(.97)}
+button.s,a.s{background:rgba(255,255,255,.1);color:#fff;border:1px solid var(--line)}
 button:disabled{opacity:.5}
-.tabs{display:flex;gap:8px;margin-bottom:4px}
-.tabs button{margin:0;padding:10px;font-size:14px;background:#2a2a32;color:#fff}
-.tabs button.on{background:var(--acc);color:var(--on)}
-.have{background:#14301f;border:1px solid #2c7a4b;border-radius:16px;padding:14px 16px;margin-bottom:6px;font-size:16px}
-.have b{display:block;color:#7dffb0;font-size:18px;margin-bottom:4px}
-.have span{color:#c9d6cf;font-size:15px;word-break:break-all}
-.err{color:#ffb86b;margin-top:12px;min-height:1px}
-.ok{text-align:center;font-size:48px}
-.hide{display:none}
-small{color:var(--mut)}
+.tabs{display:flex;gap:6px;padding:5px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:99px;margin:6px 0 4px}
+.tabs button{margin:0;height:44px;padding:0 8px;white-space:nowrap;font-size:14px;font-weight:700;background:transparent;color:var(--mut);border:0}
+.tabs button.on{background:var(--acc);color:#fff;box-shadow:0 4px 14px rgba(229,72,77,.35)}
+.err{color:#ffb86b;margin-top:12px;font-size:15px}
+.err:empty{display:none}
+small{display:block;color:var(--mut);font-size:13px;line-height:1.45;margin-top:14px}
+.hide{display:none!important}
+.have{display:flex;gap:14px;align-items:center;background:rgba(48,209,88,.12);border:1px solid rgba(48,209,88,.4);border-radius:20px;padding:16px;margin:8px 0 4px}
+.have .ck{flex:none;width:42px;height:42px;border-radius:50%;background:#30d158;color:#06210f;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900}
+.have b{display:block;font-size:17px;font-weight:800}
+.have span{display:block;color:#b9c7bf;font-size:14px;word-break:break-all;margin-top:2px}
+details{margin-top:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:18px;padding:2px 14px}
+summary{padding:14px 0;font-weight:700;font-size:16px;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"›";transform:rotate(90deg);color:var(--mut);font-size:20px;transition:.2s}
+details[open] summary::after{transform:rotate(270deg)}
+.row{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:16px;margin:0;color:#f4f5f8}
+.row input{width:22px;height:22px;flex:none;accent-color:var(--acc)}
+.ok{width:84px;height:84px;margin:6px auto 16px;border-radius:50%;background:#30d158;color:#06210f;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900;box-shadow:0 12px 36px rgba(48,209,88,.4)}
+.center{text-align:center}
 </style></head><body><main>
-<h1>MinouFlix</h1>
+<div class="brand"><img src="logo.svg" alt=""><h1>MinouFlix</h1></div>
 <p class="sub" id="sub">Connecte ta télé depuis ton téléphone</p>
+<div class="steps" id="steps"><span class="pill" id="p1">1. Compte</span><i>›</i><span class="pill" id="p2">2. Source</span><i>›</i><span class="pill" id="p3">3. Catégories</span></div>
 
 <div id="android" class="card hide">
   <h2>Tu as un téléphone Android</h2>
   <p>Le plus simple : installe l'appli, elle connecte ta télé en un geste.</p>
   <a class="b" id="open" href="#">J'ai l'appli mobile</a>
   <a class="b s" id="dl" href="https://github.com/fearleck54/minouflix/releases/latest/download/MinouFlix.apk">Télécharger l'appli</a>
-  <button class="s" id="web1" type="button">Continuer sans l'appli (ici, dans le navigateur)</button>
+  <button class="s" id="web1" type="button">Continuer dans le navigateur</button>
 </div>
 
 <div id="s1" class="card hide">
-  <h2>1. Ton compte</h2>
+  <h2>Ton compte</h2>
   <div class="tabs"><button id="tIn" class="on" type="button">Se connecter</button><button id="tUp" type="button">Créer un compte</button></div>
-  <label>E-mail</label><input id="mail" type="email" autocomplete="email" autocapitalize="off">
-  <label>Mot de passe <small id="pwh"></small></label><input id="pw" type="password" autocomplete="current-password">
+  <label>E-mail</label><input id="mail" type="email" autocomplete="email" autocapitalize="off" placeholder="toi@exemple.fr">
+  <label>Mot de passe <span id="pwh"></span></label><input id="pw" type="password" autocomplete="current-password" placeholder="••••••••">
   <button id="go1" type="button">Continuer</button>
   <div class="err" id="e1"></div>
   <a class="b s" id="open2" href="#">J'ai l'appli mobile</a>
 </div>
 
 <div id="s2" class="card hide">
-  <h2>2. Ton abonnement IPTV</h2>
+  <h2>Ton abonnement IPTV</h2>
   <div id="have" class="hide">
-    <div class="have"><b>✓ Abonnement déjà enregistré</b><span id="haveInfo"></span></div>
+    <div class="have"><div class="ck">✓</div><div><b>Abonnement déjà enregistré</b><span id="haveInfo"></span></div></div>
     <button id="keep" type="button">Continuer avec cet abonnement</button>
     <button id="other" class="s" type="button">Utiliser un autre abonnement</button>
   </div>
@@ -68,7 +94,7 @@ small{color:var(--mut)}
       <label>Mot de passe</label><input id="ps" type="password" autocapitalize="off">
     </div>
     <div id="fm" class="hide"><label>Lien de la playlist</label><input id="m3u" placeholder="http://…" autocapitalize="off" autocorrect="off"></div>
-    <small>Les identifiants sont chiffrés avec ton mot de passe avant d'être envoyés : personne d'autre ne peut les lire.</small>
+    <small>🔒 Tes identifiants sont chiffrés avec ton mot de passe avant d'être envoyés : personne d'autre ne peut les lire.</small>
     <button id="go2" type="button">Enregistrer</button>
     <button id="back2" class="s hide" type="button">Revenir à mon abonnement enregistré</button>
     <div class="err" id="e2"></div>
@@ -77,7 +103,7 @@ small{color:var(--mut)}
 
 <div id="s2b" class="card hide">
   <h2>Tes catégories</h2>
-  <p id="cmsg">Coche ce que tu veux regarder. J'ai déjà coché le français.</p>
+  <p id="cmsg">Coche ce que tu veux regarder. Le français est déjà coché.</p>
   <label>Langue de l'appli</label>
   <select id="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option></select>
   <div id="cats"></div>
@@ -88,22 +114,25 @@ small{color:var(--mut)}
 </div>
 
 <div id="s3" class="card hide">
-  <h2>3. Ta télé</h2>
+  <h2>Connecte ta télé</h2>
   <p>Entre le code affiché sur la télé.</p>
-  <label>Code de la télé</label><input id="code" placeholder="XXXX-XXXX" autocapitalize="characters" autocorrect="off" maxlength="9">
+  <label>Code de la télé</label><input id="code" placeholder="XXXX-XXXX" autocapitalize="characters" autocorrect="off" maxlength="9" style="text-align:center;font-weight:800;letter-spacing:.12em;font-size:22px">
   <button id="go3" type="button">Connecter la télé</button>
   <div class="err" id="e3"></div>
 </div>
 
-<div id="done" class="card hide">
+<div id="done" class="card hide center">
   <div class="ok">✓</div>
-  <h2 style="text-align:center" id="dt">C'est fait</h2>
-  <p style="text-align:center" id="dm"></p>
+  <h2 id="dt">C'est fait</h2>
+  <p id="dm"></p>
 </div>
 </main>
 <script>
 const SB='https://huvxeflutvbmjryvmyzg.supabase.co', KEY='sb_publishable_54QMEMeqIcD33p-akCzsdw_V_YJNDLm';
-const $=id=>document.getElementById(id), show=(id,v=true)=>$(id).classList.toggle('hide',!v);
+const $=id=>document.getElementById(id);
+const STEP={s1:1,s2:2,s2b:3,s3:3};
+function setStep(n){[1,2,3].forEach(i=>{const e=$('p'+i);e.className='pill'+(i===n?' on':(i<n?' done':''));});}
+const show=(id,v=true)=>{$(id).classList.toggle('hide',!v);if(v&&STEP[id])setStep(STEP[id]);if(v&&id==='done')setStep(4);if(v&&id==='android'||(v&&id==='done'))$('steps').classList.toggle('hide',id==='android');};
 const enc=new TextEncoder();
 const b64=u=>btoa(String.fromCharCode(...u)), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
