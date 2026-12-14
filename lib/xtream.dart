@@ -626,6 +626,10 @@ Map<String, (List<Item>, String)> encodeBulk(Map<String, List<Item>> by) => {for
 final _frRx = RegExp(r'(^|[^a-z])(fr|fra|france|francais|français|french|vf|vff|vostfr|truefrench)([^a-z]|$)', caseSensitive: false);
 bool looksFrench(String name) => _frRx.hasMatch(name);
 
+/// pré-cochage : seulement ce qui annonce clairement le français (FR, France, VF…) ; ni VOSTFR ni nom ambigu
+final _frStrictRx = RegExp(r'(^|[^a-z])(fr|fra|france|francais|français|french|vf|vff|truefrench)([^a-z]|$)', caseSensitive: false);
+bool looksFrenchStrict(String name) => _frStrictRx.hasMatch(name);
+
 /// pré-cochage resserré : français (ou anglais si choisi au parcours de configuration), sans les rayons rarement regardés (VOSTFR, caméra, vieilles années, décalé, outre-mer, adultes)
 /// Avec les goûts du parcours de configuration : seuls les types voulus sont cochés ; enfants et documentaires ajoutent leurs catégories.
 bool suggested(Kind k, String name) {
@@ -633,14 +637,14 @@ bool suggested(Kind k, String name) {
   if (RegExp(r'adult|xxx|\+18|18\+|porn|erotique').hasMatch(n)) return false;
   final pr = OnbPrefs.active ? OnbPrefs.tastes : const <String>[];
   final ver = pr.isEmpty ? const <String>[] : OnbPrefs.ver;
-  final okLang = pr.isEmpty ? looksFrench(name) : looksLang(L.lang, name, looksFrench);
+  final okLang = pr.isEmpty ? looksFrenchStrict(name) : looksLang(L.lang, name, looksFrenchStrict);
   if (k == Kind.live) {
     final th = liveThemeOf(name);
     if (pr.isNotEmpty) {
-      if (th == 'sport') return pr.contains('sport') && !kStore;
+      if (th == 'sport') return pr.contains('sport') && !kStore && okLang;
       if (!pr.contains('live')) return false;
     } else if (th == 'sport' && !kStore) {
-      return true;     // version store : pas de pré-cochage d'après les noms de chaînes payantes
+      return okLang;     // version store : pas de pré-cochage d'après les noms de chaînes payantes
     }
     return okLang && !const {'delay', 'outremer', 'bouquets', 'autres'}.contains(th);
   }

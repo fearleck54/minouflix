@@ -95,14 +95,25 @@ class FocusCard extends StatefulWidget {
 
 class _FocusCardState extends State<FocusCard> {
   bool focused = false, pressed = false, _long = false, _down = false;
-  /// l'action longue part dès que OK est relâché (ou après 2,5 s si la télécommande n'envoie pas le relâchement) : sinon la fenêtre qu'elle ouvre recevait les répétitions de la touche encore enfoncée, et son bouton par défaut (Annuler) se déclenchait aussitôt
-  bool _longWait = false;
-  Timer? _waitT;
-  void _fireLong() {
-    _waitT?.cancel();
-    if (!_longWait || !mounted) return;
-    _longWait = false;
-    widget.onLong?.call();
+  /// appui long : l'action part au bout de 1,5 s de maintien, touche enfoncée. Jusqu'au relâchement, les événements de OK (répétitions comprises) sont avalés : sinon la fenêtre ouverte les recevait et son bouton par défaut (Annuler) se déclenchait aussitôt
+  Timer? _swT;
+  bool _swallow(KeyEvent e) {
+    final k = e.logicalKey;
+    if (k != LogicalKeyboardKey.select && k != LogicalKeyboardKey.enter && k != LogicalKeyboardKey.numpadEnter && k != LogicalKeyboardKey.gameButtonA) return false;
+    if (e is KeyUpEvent) _endSwallow();
+    return true;
+  }
+
+  void _beginSwallow() {
+    HardwareKeyboard.instance.removeHandler(_swallow);
+    HardwareKeyboard.instance.addHandler(_swallow);
+    _swT?.cancel();
+    _swT = Timer(const Duration(seconds: 4), _endSwallow);      // sécurité : si le relâchement n'arrive jamais, OK redevient normal
+  }
+
+  void _endSwallow() {
+    _swT?.cancel();
+    HardwareKeyboard.instance.removeHandler(_swallow);
   }
 
   Timer? _holdT;      // 09/12 : appui long à la télécommande = l'action part après 1,2 s de maintien (avant : au relâchement)
@@ -112,7 +123,7 @@ class _FocusCardState extends State<FocusCard> {
   @override
   void dispose() {
     _holdT?.cancel();
-    _waitT?.cancel();
+    _endSwallow();
     _own?.dispose();
     super.dispose();
   }
@@ -351,22 +362,17 @@ class _FocusCardState extends State<FocusCard> {
               _long = false;
               _down = true;
               _holdT?.cancel();
-              _holdT = Timer(const Duration(milliseconds: 1200), () {
+              _holdT = Timer(const Duration(milliseconds: 1500), () {
                 if (_down && !_long && mounted) {
                   _long = true;
-                  _longWait = true;
-                  _waitT?.cancel();
-                  _waitT = Timer(const Duration(milliseconds: 2500), _fireLong);
+                  _beginSwallow();
+                  widget.onLong!();
                 }
               });
             }
             if (e is KeyUpEvent) {
               _holdT?.cancel();
-              if (_longWait) {
-                _fireLong();
-              } else if (_down && !_long) {
-                widget.onTap();
-              }
+              if (_down && !_long) widget.onTap();
               _down = false;
               _long = false;
             }
