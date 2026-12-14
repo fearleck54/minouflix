@@ -1096,6 +1096,56 @@ class AuroraPreview extends StatelessWidget {
   }
 }
 
+/// fond fixe « cuit » : dessiné une fois à 640 x 360 puis étalé sur l'écran (une seule texture par image au lieu de plusieurs dégradés plein écran)
+class _BakedBg extends StatefulWidget {
+  final String id;
+  final _AuroraPainter Function() make;
+  const _BakedBg({required this.id, required this.make});
+  @override
+  State<_BakedBg> createState() => _BakedBgState();
+}
+
+class _BakedBgState extends State<_BakedBg> {
+  static final _cache = <String, ui.Image>{};
+  ui.Image? _img;
+
+  @override
+  void initState() {
+    super.initState();
+    _img = _cache[widget.id];
+    if (_img == null) _bake();
+  }
+
+  @override
+  void didUpdateWidget(_BakedBg old) {
+    super.didUpdateWidget(old);
+    if (old.id != widget.id) {
+      _img = _cache[widget.id];
+      if (_img == null) _bake();
+    }
+  }
+
+  Future<void> _bake() async {
+    final id = widget.id;
+    for (var i = 0; i < 4; i++) {
+      const w = 640.0, h = 360.0;
+      final rec = ui.PictureRecorder();
+      final grainReady = _AuroraPainter._grain != null;
+      widget.make().paint(Canvas(rec, const Rect.fromLTWH(0, 0, w, h)), const Size(w, h));
+      final pic = rec.endRecording();
+      final im = await pic.toImage(w.toInt(), h.toInt());
+      pic.dispose();
+      if (grainReady || i == 3) _cache[id] = im;
+      if (mounted && widget.id == id) setState(() => _img = im);
+      if (grainReady) return;
+      await Future<void>.delayed(const Duration(milliseconds: 400));      // le grain se prépare en arrière-plan : on recuit le fond une fois prêt
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.expand(child: _img == null ? null : RawImage(image: _img, fit: BoxFit.fill, filterQuality: FilterQuality.low));
+}
+
 class AuroraState extends State<Aurora> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 24));
 
@@ -1130,7 +1180,12 @@ class AuroraState extends State<Aurora> with SingleTickerProviderStateMixin {
             duration: Duration(milliseconds: Perf.lite ? 0 : 800),
             builder: (_, col, __) => AnimatedBuilder(
               animation: anim ? AuroraClock.t : _c,
-              builder: (_, __) => CustomPaint(painter: _AuroraPainter(anim ? AuroraClock.t.value : _c.value, col ?? const Color(0xFF7A5CFF), widget.page, st.$3, st.$4, st.$6, studio: st.$1.startsWith('am_'))),
+              builder: (_, __) {
+                _AuroraPainter mk() => _AuroraPainter(anim ? AuroraClock.t.value : _c.value, col ?? const Color(0xFF7A5CFF), widget.page, st.$3, st.$4, st.$6, studio: st.$1.startsWith('am_'));
+                // télé / appareils légers : le fond fixe est dessiné une seule fois en petite image puis simplement étalé (dégradés, bords assombris et grain ne sont plus recalculés à chaque image)
+                if (Perf.lite) return _BakedBg(id: '${st.$1}|${(col ?? const Color(0xFF7A5CFF)).value}|${widget.page}', make: mk);
+                return CustomPaint(painter: mk());
+              },
             ),
           );
         },
