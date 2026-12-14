@@ -248,44 +248,6 @@ jobs:
         if: contains(github.event.head_commit.message, '[aab]')
         with: { name: minouflix-aab, path: build/app/outputs/bundle/release/app-release.aab }
 
-  ios: true/  ios: false/' pubspec.yaml
-          dart run flutter_launcher_icons
-          sed -i 's/android:label="[^"]*"/android:label="MinouFlix"/' android/app/src/main/AndroidManifest.xml
-      - name: Bannière Android TV (le logo carré ne doit pas être étiré en 16/9)
-        run: |
-          pip install pillow
-          mkdir -p android/app/src/main/res/drawable-xhdpi
-          python3 tools/tv_banner.py android/app/src/main/res/drawable-xhdpi/tv_banner.png
-          sed -i 's#android:banner="@mipmap/ic_launcher"#android:banner="@drawable/tv_banner"#' android/app/src/main/AndroidManifest.xml
-          grep -c 'tv_banner' android/app/src/main/AndroidManifest.xml
-      - name: Signature stable (permet la mise à jour par-dessus l'appli installée)
-        run: |
-          mkdir -p ~/.android
-          echo "$KS" | base64 -d > ~/.android/debug.keystore
-        env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-      - run: flutter build apk --release --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
-      - uses: actions/upload-artifact@v4
-        with: { name: minouflix-apk, path: build/app/outputs/flutter-apk/app-release.apk }
-      - name: APK télé 32 bits (bibliothèques 64 bits retirées, même clé de signature)
-        continue-on-error: true
-        run: |
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          cp build/app/outputs/flutter-apk/app-release.apk /tmp/tv-raw.apk
-          zip -q -d /tmp/tv-raw.apk 'lib/arm64-v8a/*' 'lib/x86_64/*'
-          $BT/zipalign -f -p 4 /tmp/tv-raw.apk /tmp/tv-aligned.apk
-          $BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out /tmp/minouflix-tv.apk /tmp/tv-aligned.apk
-          $BT/apksigner verify --print-certs /tmp/minouflix-tv.apk | head -3
-          ls -la /tmp/minouflix-tv.apk
-      - uses: actions/upload-artifact@v4
-        with: { name: minouflix-tv32, path: /tmp/minouflix-tv.apk, if-no-files-found: ignore }
-      - name: Bundle Play Store (.aab), seulement si le message de commit contient [aab]
-        if: contains(github.event.head_commit.message, '[aab]')
-        run: flutter build appbundle --release --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
-      - uses: actions/upload-artifact@v4
-        if: contains(github.event.head_commit.message, '[aab]')
-        with: { name: minouflix-aab, path: build/app/outputs/bundle/release/app-release.aab }
-
   ios:
     # machines Mac comptées 10 fois plus cher : seulement à la demande (message de commit contenant [ios] ou lancement manuel)
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ios]')
