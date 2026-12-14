@@ -1,0 +1,73 @@
+// Relais MinouFlix : lit les catégories d'un abonnement IPTV pour la page web de configuration.
+// Les navigateurs ne peuvent pas interroger un serveur IPTV (http, pas de CORS) : ce relais le fait à leur place.
+// Rien n'est stocké ni journalisé. Réservé aux comptes MinouFlix (jeton Supabase vérifié) et aux seules listes de catégories.
+const SB = 'https://huvxeflutvbmjryvmyzg.supabase.co';
+const KEY = 'sb_publishable_54QMEMeqIcD33p-akCzsdw_V_YJNDLm';
+const ORIGINS = ['https://fearleck54.github.io', 'https://minouflix.fearleck.org'];
+
+function cors(req) {
+  const o = req.headers.get('Origin') || '';
+  return {
+    'Access-Control-Allow-Origin': ORIGINS.includes(o) ? o : ORIGINS[0],
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
+}
+const out = (req, obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...cors(req), 'Content-Type': 'application/json' } });
+
+// pas de réseau local ni d'adresse interne : le relais ne doit pas servir à sonder autre chose qu'un serveur public
+function hostOk(u) {
+  if (!/^https?:$/.test(u.protocol)) return false;
+  const h = u.hostname.toLowerCase();
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h.includes(':')) return false;
+  const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (m) {
+    const [a, b] = [+m[1], +m[2]];
+    if (a === 10 || a === 127 || a === 0 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) return false;
+  } else if (!h.includes('.')) return false;
+  return true;
+}
+
+async function getJson(url) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'MinouFlix' }, signal: AbortSignal.timeout(15000), redirect: 'manual' });
+  if (!r.ok) throw new Error('Serveur IPTV : réponse ' + r.status);
+  return r.json();
+}
+
+export default {
+  async fetch(req) {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+    if (req.method !== 'POST') return out(req, { error: 'méthode' }, 405);
+    try {
+      // seulement un compte MinouFlix connecté
+      const auth = req.headers.get('Authorization') || '';
+      const v = await fetch(SB + '/auth/v1/user', { headers: { apikey: KEY, Authorization: auth } });
+      if (!v.ok) return out(req, { error: 'Connecte-toi à ton compte.' }, 401);
+
+      const { server, user, pass } = await req.json();
+      let base = String(server || '').trim();
+      if (!/^https?:\/\//i.test(base)) base = 'http://' + base;
+      base = base.replace(/\/+$/, '');
+      const u = new URL(base);
+      if (!hostOk(u)) return out(req, { error: 'Adresse de serveur refusée.' }, 400);
+
+      // playlist M3U : les catégories sont les groupes (group-title)
+      if (user === '@m3u') {
+        const r = await fetch(u.toString(), { headers: { 'User-Agent': 'MinouFlix' }, signal: AbortSignal.timeout(25000), redirect: 'manual' });
+        if (!r.ok) return out(req, { error: 'Playlist : réponse ' + r.status }, 502);
+        const t = (await r.text()).slice(0, 40_000_000);
+        const g = new Map();
+        for (const m of t.matchAll(/#EXTINF[^\n]*?group-title="([^"]*)"/g)) g.set(m[1], (g.get(m[1]) || 0) + 1);
+        return out(req, { m3u: [...g].map(([name, n]) => ({ name, n })) });
+      }
+
+      const q = `${base}/player_api.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}`;
+      const [live, vod, series] = await Promise.all(['get_live_categories', 'get_vod_categories', 'get_series_categories'].map((a) => getJson(`${q}&action=${a}`)));
+      const slim = (l) => (Array.isArray(l) ? l.map((c) => ({ id: String(c.category_id), name: String(c.category_name) })) : []);
+      return out(req, { live: slim(live), vod: slim(vod), series: slim(series) });
+    } catch (e) {
+      return out(req, { error: String(e.message || e) }, 502);
+    }
+  },
+};
