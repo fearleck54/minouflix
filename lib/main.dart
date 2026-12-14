@@ -323,7 +323,10 @@ class _BootState extends State<Boot> {
       creds: creds!,
       gate: _gate,
       onSwitch: _switched,
-      onReset: () => setState(() => creds = null),
+      onReset: () => setState(() {
+        creds = null;
+        authed = _authed();    // sans compte : l'écran de connexion / création revient
+      }),
       onChangeSelection: () => setState(() => pick = true),
       onWipe: () => setState(() {
         creds = null;
