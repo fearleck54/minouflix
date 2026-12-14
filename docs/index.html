@@ -290,9 +290,13 @@ async function loadCats(){
     if(j.converted){S.creds=j.converted;try{await saveCreds(j.converted);}catch(e){}}      // lien M3U d'un serveur Xtream : enregistré en mode Xtream, plus fiable et plus rapide
     S.cats=j.m3u?{live:j.m3u.map(g=>({id:g.name,name:g.name,raw:g.name})),vod:[],series:[]}:j;
     initCats();
-  }catch(e){S.cats=null;show('catui',false);$('cmsg').textContent='Impossible de lire tes catégories pour l\'instant ('+(typeof e=='string'?e:'erreur')+'). Tu pourras les choisir sur la télé.';}
+  }catch(e){S.cats=null;show('catui',false);
+    const t=typeof e=='string'?e:'erreur', blocked=/réponse (4|5)\d\d/.test(t);
+    $('cmsg').textContent=blocked?'Ton fournisseur ne permet pas de lire ses catégories depuis le web. Ce n\'est pas grave : tu les choisiras directement sur la télé, avec la sélection française déjà proposée.':'Impossible de lire tes catégories pour l\'instant. Réessaie, ou choisis-les sur la télé.';
+    $('skip2b').classList.remove('s');$('skip2b').textContent='Continuer, choisir sur la télé';}
 }
 function initCats(){
+  $('skip2b').classList.add('s');$('skip2b').textContent='Choisir plus tard, sur la télé';
   S.sel={};S.names={};S.open=new Set(['France']);S.q='';
   KINDS.forEach(([k])=>{S.sel[k]=new Set();(S.cats[k]||[]).forEach(c=>{S.names[k+'|'+c.id]=c.raw||c.name;c._g=grp(c.raw||c.name);c._n=nz(c.raw||c.name);if(pre(c.raw||c.name))S.sel[k].add(c.id);});});
   S.kind=KINDS.map(x=>x[0]).find(k=>(S.cats[k]||[]).length)||'live';

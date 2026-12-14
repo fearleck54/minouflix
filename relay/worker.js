@@ -48,7 +48,11 @@ async function fetchUa(url, ms) {
 
 async function getJson(url) {
   const r = await fetchUa(url, 12000);
-  if (!r.ok) throw new Error('Serveur IPTV : réponse ' + r.status);
+  if (!r.ok) {
+    let t = '';
+    try { t = (await r.text()).replace(/\s+/g, ' ').slice(0, 160); } catch (e) {}
+    throw new Error('Serveur IPTV : réponse ' + r.status + ' (' + (r.headers.get('server') || '?') + ') ' + t + ' [' + new URL(url).host + ']');
+  }
   return r.json();
 }
 
