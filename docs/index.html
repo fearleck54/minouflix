@@ -24,6 +24,9 @@ button:disabled{opacity:.5}
 .tabs{display:flex;gap:8px;margin-bottom:4px}
 .tabs button{margin:0;padding:10px;font-size:14px;background:#2a2a32;color:#fff}
 .tabs button.on{background:var(--acc);color:var(--on)}
+.have{background:#14301f;border:1px solid #2c7a4b;border-radius:16px;padding:14px 16px;margin-bottom:6px;font-size:16px}
+.have b{display:block;color:#7dffb0;font-size:18px;margin-bottom:4px}
+.have span{color:#c9d6cf;font-size:15px;word-break:break-all}
 .err{color:#ffb86b;margin-top:12px;min-height:1px}
 .ok{text-align:center;font-size:48px}
 .hide{display:none}
@@ -52,18 +55,24 @@ small{color:var(--mut)}
 
 <div id="s2" class="card hide">
   <h2>2. Ton abonnement IPTV</h2>
-  <p id="known" class="hide">Un abonnement est déjà enregistré dans ton compte. Tu peux le garder ou le remplacer.</p>
-  <div class="tabs"><button id="tX" class="on" type="button">Identifiants</button><button id="tM" type="button">Playlist M3U</button></div>
-  <div id="fx">
-    <label>Adresse du serveur</label><input id="srv" placeholder="http://…" autocapitalize="off" autocorrect="off">
-    <label>Identifiant</label><input id="usr" autocapitalize="off" autocorrect="off">
-    <label>Mot de passe</label><input id="ps" type="password" autocapitalize="off">
+  <div id="have" class="hide">
+    <div class="have"><b>✓ Abonnement déjà enregistré</b><span id="haveInfo"></span></div>
+    <button id="keep" type="button">Continuer avec cet abonnement</button>
+    <button id="other" class="s" type="button">Utiliser un autre abonnement</button>
   </div>
-  <div id="fm" class="hide"><label>Lien de la playlist</label><input id="m3u" placeholder="http://…" autocapitalize="off" autocorrect="off"></div>
-  <small>Les identifiants sont chiffrés avec ton mot de passe avant d'être envoyés : personne d'autre ne peut les lire.</small>
-  <button id="go2" type="button">Enregistrer</button>
-  <button id="skip" class="s hide" type="button">Garder l'abonnement actuel</button>
-  <div class="err" id="e2"></div>
+  <div id="newForm">
+    <div class="tabs"><button id="tX" class="on" type="button">Identifiants</button><button id="tM" type="button">Playlist M3U</button></div>
+    <div id="fx">
+      <label>Adresse du serveur</label><input id="srv" placeholder="http://…" autocapitalize="off" autocorrect="off">
+      <label>Identifiant</label><input id="usr" autocapitalize="off" autocorrect="off">
+      <label>Mot de passe</label><input id="ps" type="password" autocapitalize="off">
+    </div>
+    <div id="fm" class="hide"><label>Lien de la playlist</label><input id="m3u" placeholder="http://…" autocapitalize="off" autocorrect="off"></div>
+    <small>Les identifiants sont chiffrés avec ton mot de passe avant d'être envoyés : personne d'autre ne peut les lire.</small>
+    <button id="go2" type="button">Enregistrer</button>
+    <button id="back2" class="s hide" type="button">Revenir à mon abonnement enregistré</button>
+    <div class="err" id="e2"></div>
+  </div>
 </div>
 
 <div id="s2b" class="card hide">
@@ -111,6 +120,7 @@ async function seal(key,text){
   const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:n},key,enc.encode(text)));
   const o=new Uint8Array(12+c.length);o.set(n);o.set(c,12);return b64(o);
 }
+async function open(key,b){const u=unb64(b);return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},key,u.slice(12)));}
 const hdr=(extra={})=>({apikey:KEY,'Content-Type':'application/json',...extra});
 const err=r=>{const t=(r.msg||r.error_description||r.message||r.error||'').toLowerCase();
   if(t.includes('invalid login'))return 'E-mail ou mot de passe incorrect.';
@@ -149,7 +159,14 @@ $('go1').onclick=async()=>{
     S.data=(rows[0]&&rows[0].data)||{};
     S.hasCreds=typeof S.data.creds==='string'&&S.data.creds.length>0&&!(S.data.creds_del_t>S.data.creds_t);
     show('s1',false);show('s2');
-    show('known',S.hasCreds);show('skip',S.hasCreds);
+    if(S.hasCreds){
+      try{
+        const c=JSON.parse(await open(S.key,S.data.creds));S.creds=c;
+        let h=c.server||'';try{h=new URL(/^https?:/i.test(h)?h:'http://'+h).host;}catch(e){}
+        $('haveInfo').textContent=c.user==='@m3u'?'Playlist M3U · '+h:h+' · identifiant '+(c.user||'').slice(0,2)+'•••';
+      }catch(e){$('haveInfo').textContent='Enregistré dans ton compte';}
+      show('have');show('newForm',false);
+    }else{show('have',false);show('newForm');}
   }catch(e){$('e1').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
   b.disabled=false;
 };
@@ -174,7 +191,9 @@ $('go2').onclick=async()=>{
   }catch(e){$('e2').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
   b.disabled=false;
 };
-$('skip').onclick=()=>next();
+$('keep').onclick=()=>{if(S.data.sel&&S.data.sel['_'])next();else loadCats();};
+$('other').onclick=()=>{show('have',false);show('newForm');show('back2');};
+$('back2').onclick=()=>{show('newForm',false);show('have');};
 const RELAY='https://minouflix-relais.romainpardieu.workers.dev';
 const NOPE=/adult|xxx|\+18|18\+|porn|erotic|vostfr|multi|outre|dom-?tom|delay|decal|camera|bouquet/i;
 const FR=/(^|[^a-z])(fr|fra|france|francais|français|french|vf|vff|truefrench)([^a-z]|$)/i;
