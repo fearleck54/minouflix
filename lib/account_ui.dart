@@ -125,7 +125,15 @@ class _AuthState extends State<AuthScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(children: [
+  Widget build(BuildContext context) => PopScope(
+        canPop: _intro,      // Retour depuis le formulaire : retour au choix (créer, se connecter, continuer) ; l'appli ne se ferme que depuis le premier écran
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) setState(() => _intro = true);
+        },
+        child: _stack(),
+      );
+
+  Widget _stack() => Stack(children: [
         _layout(),
         if (_linked)
           Positioned.fill(
@@ -171,7 +179,7 @@ class _AuthState extends State<AuthScreen> {
             for (final t in const [
               'Ta liste et ta reprise sur tous tes appareils',
               'Réinstalle ou change d\'appareil sans rien refaire',
-              'Connecte ta télé en scannant un code',
+              if (!Device.tv) 'Connecte ta télé en scannant un code',
               'Identifiants IPTV chiffrés, illisibles par le serveur',
             ])
               Padding(
@@ -187,20 +195,33 @@ class _AuthState extends State<AuthScreen> {
         const SizedBox(height: 10),
         Text('Sans compte, tout marche aussi : seulement sur cet appareil.', style: T(13, color: kMut, h: 1.35)),
         const SizedBox(height: 14),
-        PillButton(primary: true, height: 54, label: 'Créer mon compte', onTap: () => setState(() {
-              _intro = false;
-              create = true;
-            })),
-        const SizedBox(height: 10),
-        PillButton(label: 'J\'ai déjà un compte', onTap: () => setState(() {
-              _intro = false;
-              create = false;
-            })),
-        const SizedBox(height: 10),
-        PillButton(label: 'Continuer sans compte', onTap: () async {
-          await Store.setFlag('noacct', true);
-          if (mounted) widget.onDone();
-        }),
+        if (Device.tv) ...[
+          // télé : le QR de droite est le chemin le plus simple ; ici seulement la saisie à la main et « sans compte » (tout tient à l'écran)
+          PillButton(primary: true, height: 54, label: 'Saisir à la main', onTap: () => setState(() {
+                _intro = false;
+                create = true;
+              })),
+          const SizedBox(height: 10),
+          PillButton(label: 'Continuer sans compte', onTap: () async {
+            await Store.setFlag('noacct', true);
+            if (mounted) widget.onDone();
+          }),
+        ] else ...[
+          PillButton(primary: true, height: 54, label: 'Créer mon compte', onTap: () => setState(() {
+                _intro = false;
+                create = true;
+              })),
+          const SizedBox(height: 10),
+          PillButton(label: 'J\'ai déjà un compte', onTap: () => setState(() {
+                _intro = false;
+                create = false;
+              })),
+          const SizedBox(height: 10),
+          PillButton(label: 'Continuer sans compte', onTap: () async {
+            await Store.setFlag('noacct', true);
+            if (mounted) widget.onDone();
+          }),
+        ],
       ];
 
   Widget _layout() => AuthLayout(
@@ -211,14 +232,14 @@ class _AuthState extends State<AuthScreen> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(18)),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('Déjà connecté sur ton téléphone ?', textAlign: TextAlign.center, style: T(18, w: 700)),
+              Text('Plus simple : scanne avec ton téléphone', textAlign: TextAlign.center, style: T(20, w: 750)),
               const SizedBox(height: 4),
-              Text('Scanne ce code : l\'appli s\'ouvre et connecte la télé.', textAlign: TextAlign.center, style: T(14, color: kMut, h: 1.3)),
+              Text('Crée ton compte et saisis ton abonnement sur ton téléphone : la télé se connecte toute seule.', textAlign: TextAlign.center, style: T(15, color: kMut, h: 1.35)),
               const SizedBox(height: 12),
-              Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: _ready ? QrImageView(data: 'https://fearleck54.github.io/minouflix/?c=$code', size: 150, padding: EdgeInsets.zero, backgroundColor: Colors.white) : const SizedBox(width: 150, height: 150, child: Center(child: SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFFFF2D45)))))),
+              Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: _ready ? QrImageView(data: 'https://fearleck54.github.io/minouflix/?c=$code', size: 190, padding: EdgeInsets.zero, backgroundColor: Colors.white) : const SizedBox(width: 150, height: 150, child: Center(child: SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFFFF2D45)))))),
               const SizedBox(height: 10),
               Text(Pairing.show(code), style: T(24, w: 850, ls: 0.08)),
-              Text('ou Réglages → Connecter une télé', style: T(13, color: kMut)),
+              Text('Pas d\'appareil photo ? Va sur fearleck54.github.io/minouflix et saisis ce code', textAlign: TextAlign.center, style: T(13, color: kMut, h: 1.35)),
               if (Pairing.last.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(Pairing.last, textAlign: TextAlign.center, style: T(13, color: const Color(0xFFFFB86B), h: 1.35))),
             ]),
           ),
@@ -232,6 +253,25 @@ class _AuthState extends State<AuthScreen> {
           PillButton(primary: true, height: 54, label: busy ? 'Connexion…' : (create ? 'Créer mon compte' : 'Se connecter'), onTap: () {
             if (!busy) go();
           }),
+          if (Device.tv)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(spacing: 10, runSpacing: 10, children: [
+                if (!create)
+                  PillButton(label: 'Mot de passe oublié ?', onTap: () async {
+                    await Navigator.push<bool>(context, softRoute((_) => ResetPasswordScreen(mail: mail.text)));
+                  }),
+                PillButton(label: create ? 'J\'ai déjà un compte' : 'Créer un compte', onTap: () => setState(() {
+                      create = !create;
+                      msg = null;
+                    })),
+                PillButton(label: 'Continuer sans compte', onTap: () async {
+                  await Store.setFlag('noacct', true);
+                  if (mounted) widget.onDone();
+                }),
+              ]),
+            )
+          else ...[
           if (!create) ...[
             const SizedBox(height: 10),
             PillButton(label: 'Mot de passe oublié ?', onTap: () async {
@@ -248,6 +288,7 @@ class _AuthState extends State<AuthScreen> {
             await Store.setFlag('noacct', true);
             if (mounted) widget.onDone();
           }),
+          ],
         ],
       );
 }
