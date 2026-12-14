@@ -36,7 +36,7 @@ async function getJson(url) {
 }
 
 export default {
-  async fetch(req) {
+  async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     if (req.method !== 'POST') return out(req, { error: 'méthode' }, 405);
     try {
@@ -44,6 +44,12 @@ export default {
       const auth = req.headers.get('Authorization') || '';
       const v = await fetch(SB + '/auth/v1/user', { headers: { apikey: KEY, Authorization: auth } });
       if (!v.ok) return out(req, { error: 'Connecte-toi à ton compte.' }, 401);
+      // plafond par compte (30 requêtes par minute) : le relais ne sert pas de proxy ouvert
+      if (env && env.RL) {
+        const u = await v.json();
+        const r = await env.RL.limit({ key: String(u.id || 'x') });
+        if (!r.success) return out(req, { error: 'Trop de demandes, réessaie dans une minute.' }, 429);
+      }
 
       const { server, user, pass } = await req.json();
       let base = String(server || '').trim();

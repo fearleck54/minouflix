@@ -27,6 +27,7 @@ MinouFlix est un lecteur : il ne fournit aucun contenu. Aucune publicité, aucun
 | Calendrier sportif | Matchs des championnats choisis | Championnats demandés |
 | YouTube | Bandes-annonces | Identifiant de la vidéo |
 | Supabase | Compte et synchronisation (si compte) | E-mail, données synchronisées choisies |
+| Page web de configuration (GitHub Pages) et relais de lecture des catégories (Cloudflare Workers) | Saisir l'abonnement IPTV depuis un téléphone sans l'appli, et choisir ses catégories | Les identifiants IPTV sont chiffrés avec la clé du compte avant envoi au compte ; pour afficher les catégories, ils passent quelques secondes par le relais, qui ne les enregistre ni ne les journalise |
 | Reconnaissance vocale du système (Apple ou Google) | Dicter une recherche, seulement si l'utilisateur appuie sur le micro | La voix, traitée par le service du système ; MinouFlix n'enregistre rien |
 
 ## Durée de conservation et suppression
