@@ -184,11 +184,21 @@ const err=r=>{const t=(r.msg||r.error_description||r.message||r.error||'').toLow
   return t||'Erreur, réessaie.';};
 
 const ua=navigator.userAgent, isAndroid=/android/i.test(ua);
+function confirmedBanner(){
+  const h=location.hash||'';
+  if(/type=signup|type=email/.test(h)||/access_token=/.test(h)){
+    $('e1').style.color='#7dffb0';$('e1').textContent='✓ E-mail confirmé : connecte-toi pour continuer.';history.replaceState(null,'',location.pathname+location.search);
+  }else if(/error_description=/.test(h)){
+    $('e1').textContent='Ce lien a expiré : recrée ton compte ou demande un nouvel e-mail.';history.replaceState(null,'',location.pathname+location.search);
+  }
+}
 function start(){
+  if(/type=signup|type=email|access_token=|error_description=/.test(location.hash))sessionStorage.setItem('web','1');
   if(isAndroid&&!sessionStorage.getItem('web')){
     show('android');
     $('open').href='minouflix://pair'+(S.code?'?c='+S.code:'');
   }else step1();
+  confirmedBanner();
 }
 function step1(){show('android',false);show('s1');$('open2').href='minouflix://pair'+(S.code?'?c='+S.code:'');}
 $('web1').onclick=()=>{sessionStorage.setItem('web','1');step1();};
@@ -200,7 +210,8 @@ $('go1').onclick=async()=>{
   try{
     const mail=$('mail').value.trim(),pw=$('pw').value;
     if(!mail||!pw)throw 'Renseigne ton e-mail et ton mot de passe.';
-    const url=S.mode=='up'?'/auth/v1/signup':'/auth/v1/token?grant_type=password';
+    const back=encodeURIComponent(location.origin+location.pathname+(S.code?'?c='+S.code:''));
+    const url=S.mode=='up'?'/auth/v1/signup?redirect_to='+back:'/auth/v1/token?grant_type=password';
     const r=await fetch(SB+url,{method:'POST',headers:hdr(),body:JSON.stringify({email:mail,password:pw})});
     const j=await r.json();
     if(!r.ok)throw err(j);

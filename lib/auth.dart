@@ -53,7 +53,7 @@ class Account {
   /// null = connecté ; 'confirm' = e-mail de confirmation envoyé ; sinon message d'erreur
   static Future<String?> signUp(String mail, String pw) async {
     try {
-      final r = await http.post(Uri.parse('$kSbUrl/auth/v1/signup'), headers: _h, body: jsonEncode({'email': mail.trim(), 'password': pw})).timeout(const Duration(seconds: 15));
+      final r = await http.post(Uri.parse('$kSbUrl/auth/v1/signup?redirect_to=${Uri.encodeComponent('https://fearleck54.github.io/minouflix/')}'), headers: _h, body: jsonEncode({'email': mail.trim(), 'password': pw})).timeout(const Duration(seconds: 15));
       if (r.statusCode >= 300) return _err(r);
       final m = jsonDecode(r.body) as Map<String, dynamic>;
       if (m['access_token'] == null) return 'confirm';
