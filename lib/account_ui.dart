@@ -196,7 +196,7 @@ class _AuthState extends State<AuthScreen> {
               const SizedBox(height: 4),
               Text('Scanne ce code : l\'appli s\'ouvre et connecte la télé.', textAlign: TextAlign.center, style: T(14, color: kMut, h: 1.3)),
               const SizedBox(height: 12),
-              Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: _ready ? QrImageView(data: 'minouflix://pair?c=$code', size: 150, padding: EdgeInsets.zero, backgroundColor: Colors.white) : const SizedBox(width: 150, height: 150, child: Center(child: SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFFFF2D45)))))),
+              Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)), child: _ready ? QrImageView(data: 'https://fearleck54.github.io/minouflix/?c=$code', size: 150, padding: EdgeInsets.zero, backgroundColor: Colors.white) : const SizedBox(width: 150, height: 150, child: Center(child: SizedBox(width: 36, height: 36, child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFFFF2D45)))))),
               const SizedBox(height: 10),
               Text(Pairing.show(code), style: T(24, w: 850, ls: 0.08)),
               Text('ou Réglages → Connecter une télé', style: T(13, color: kMut)),

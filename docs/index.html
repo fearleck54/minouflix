@@ -1,22 +1,180 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MinouFlix</title>
 <style>
-:root{color-scheme:dark}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0b0e;color:#f2f2f5;font:16px/1.5 -apple-system,system-ui,sans-serif}
-main{max-width:420px;padding:24px;text-align:center}
-h1{font-size:32px;margin:12px 0}
-p{color:#a0a0ab}
-a.b{display:block;margin-top:18px;padding:16px;border-radius:999px;background:#f4b3ae;color:#3a0d0a;font-weight:700;text-decoration:none}
+:root{color-scheme:dark;--bg:#0b0b0e;--card:#1b1b21;--mut:#a0a0ab;--acc:#f4b3ae;--on:#3a0d0a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 60% at 50% 0,#2a1214 0,var(--bg) 60%);color:#f2f2f5;font:16px/1.5 -apple-system,system-ui,sans-serif}
+main{max-width:440px;margin:0 auto;padding:32px 20px 48px}
+h1{font-size:34px;margin:8px 0 4px;text-align:center}
+h2{font-size:20px;margin:0 0 6px}
+.sub{color:var(--mut);text-align:center;margin:0 0 24px}
+.card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:16px}
+p{color:var(--mut);margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+input{width:100%;padding:14px;border-radius:14px;border:0;background:#2a2a32;color:#fff;font-size:16px}
+button,a.b{display:block;width:100%;margin-top:16px;padding:15px;border:0;border-radius:999px;background:var(--acc);color:var(--on);font-weight:700;font-size:16px;text-align:center;text-decoration:none;cursor:pointer}
+button.s,a.s{background:#2a2a32;color:#fff}
+button:disabled{opacity:.5}
+.tabs{display:flex;gap:8px;margin-bottom:4px}
+.tabs button{margin:0;padding:10px;font-size:14px;background:#2a2a32;color:#fff}
+.tabs button.on{background:var(--acc);color:var(--on)}
+.err{color:#ffb86b;margin-top:12px;min-height:1px}
+.ok{text-align:center;font-size:48px}
+.hide{display:none}
+small{color:var(--mut)}
 </style></head><body><main>
 <h1>MinouFlix</h1>
-<div id="c"><p>…</p></div>
+<p class="sub" id="sub">Connecte ta télé depuis ton téléphone</p>
+
+<div id="android" class="card hide">
+  <h2>Tu as un téléphone Android</h2>
+  <p>Le plus simple : installe l'appli, elle connecte ta télé en un geste.</p>
+  <a class="b" id="open" href="#">J'ai déjà l'appli : ouvrir</a>
+  <a class="b s" id="dl" href="https://github.com/fearleck54/minouflix/releases/latest/download/MinouFlix.apk">Télécharger l'appli</a>
+  <button class="s" id="web1" type="button">Continuer sans l'appli (ici, dans le navigateur)</button>
+</div>
+
+<div id="s1" class="card hide">
+  <h2>1. Ton compte</h2>
+  <div class="tabs"><button id="tIn" class="on" type="button">Se connecter</button><button id="tUp" type="button">Créer un compte</button></div>
+  <label>E-mail</label><input id="mail" type="email" autocomplete="email" autocapitalize="off">
+  <label>Mot de passe <small id="pwh"></small></label><input id="pw" type="password" autocomplete="current-password">
+  <button id="go1" type="button">Continuer</button>
+  <div class="err" id="e1"></div>
+  <a class="b s" id="open2" href="#">J'ai déjà l'appli MinouFlix : l'ouvrir</a>
+</div>
+
+<div id="s2" class="card hide">
+  <h2>2. Ton abonnement IPTV</h2>
+  <p id="known" class="hide">Un abonnement est déjà enregistré dans ton compte. Tu peux le garder ou le remplacer.</p>
+  <div class="tabs"><button id="tX" class="on" type="button">Identifiants</button><button id="tM" type="button">Playlist M3U</button></div>
+  <div id="fx">
+    <label>Adresse du serveur</label><input id="srv" placeholder="http://…" autocapitalize="off" autocorrect="off">
+    <label>Identifiant</label><input id="usr" autocapitalize="off" autocorrect="off">
+    <label>Mot de passe</label><input id="ps" type="password" autocapitalize="off">
+  </div>
+  <div id="fm" class="hide"><label>Lien de la playlist</label><input id="m3u" placeholder="http://…" autocapitalize="off" autocorrect="off"></div>
+  <small>Les identifiants sont chiffrés avec ton mot de passe avant d'être envoyés : personne d'autre ne peut les lire.</small>
+  <button id="go2" type="button">Enregistrer</button>
+  <button id="skip" class="s hide" type="button">Garder l'abonnement actuel</button>
+  <div class="err" id="e2"></div>
+</div>
+
+<div id="s3" class="card hide">
+  <h2>3. Ta télé</h2>
+  <p>Entre le code affiché sur la télé.</p>
+  <label>Code de la télé</label><input id="code" placeholder="XXXX-XXXX" autocapitalize="characters" autocorrect="off" maxlength="9">
+  <button id="go3" type="button">Connecter la télé</button>
+  <div class="err" id="e3"></div>
+</div>
+
+<div id="done" class="card hide">
+  <div class="ok">✓</div>
+  <h2 style="text-align:center" id="dt">C'est fait</h2>
+  <p style="text-align:center" id="dm"></p>
+</div>
 </main>
 <script>
-var ua=navigator.userAgent, c=document.getElementById('c');
-if(/android/i.test(ua)){
-  c.innerHTML='<p>Installe MinouFlix sur ton téléphone Android, puis connecte ta télé depuis l\'appli.</p><a class="b" href="https://ha.fearleck.org/local/appli/MinouFlix.apk">Télécharger l\'appli</a>';
-}else{
-  c.innerHTML='<p>Configuration depuis ton téléphone : bientôt ici.</p>';
+const SB='https://huvxeflutvbmjryvmyzg.supabase.co', KEY='sb_publishable_54QMEMeqIcD33p-akCzsdw_V_YJNDLm';
+const $=id=>document.getElementById(id), show=(id,v=true)=>$(id).classList.toggle('hide',!v);
+const enc=new TextEncoder();
+const b64=u=>btoa(String.fromCharCode(...u)), unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
+let S={mode:'in',iptv:'x',tok:'',uid:'',mail:'',pw:'',key:null,hasCreds:false,data:{},code:norm(new URLSearchParams(location.search).get('c')||'')};
+
+// même format que l'appli : PBKDF2-SHA256 50 000 tours, AES-256-GCM, base64(nonce + chiffré + étiquette)
+async function derive(secret,salt){
+  const k=await crypto.subtle.importKey('raw',enc.encode(secret),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:enc.encode(salt),iterations:50000},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
+async function seal(key,text){
+  const n=crypto.getRandomValues(new Uint8Array(12));
+  const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:n},key,enc.encode(text)));
+  const o=new Uint8Array(12+c.length);o.set(n);o.set(c,12);return b64(o);
+}
+const hdr=(extra={})=>({apikey:KEY,'Content-Type':'application/json',...extra});
+const err=r=>{const t=(r.msg||r.error_description||r.message||r.error||'').toLowerCase();
+  if(t.includes('invalid login'))return 'E-mail ou mot de passe incorrect.';
+  if(t.includes('already'))return 'Un compte existe déjà avec cet e-mail : connecte-toi.';
+  if(t.includes('password')&&t.includes('character'))return 'Mot de passe trop court (6 caractères minimum).';
+  if(t.includes('not confirmed'))return 'Confirme d\'abord ton e-mail (lien reçu), puis reviens ici.';
+  if(t.includes('rate'))return 'Trop de tentatives, réessaie dans quelques minutes.';
+  return t||'Erreur, réessaie.';};
+
+const ua=navigator.userAgent, isAndroid=/android/i.test(ua);
+function start(){
+  if(isAndroid&&!sessionStorage.getItem('web')){
+    show('android');
+    $('open').href='minouflix://pair'+(S.code?'?c='+S.code:'');
+  }else step1();
+}
+function step1(){show('android',false);show('s1');$('open2').href='minouflix://pair'+(S.code?'?c='+S.code:'');}
+$('web1').onclick=()=>{sessionStorage.setItem('web','1');step1();};
+$('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
+function setMode(m){S.mode=m;$('tIn').classList.toggle('on',m=='in');$('tUp').classList.toggle('on',m=='up');
+  $('pw').autocomplete=m=='up'?'new-password':'current-password';$('pwh').textContent=m=='up'?'(6 caractères minimum)':'';}
+$('go1').onclick=async()=>{
+  const b=$('go1');b.disabled=true;$('e1').textContent='';
+  try{
+    const mail=$('mail').value.trim(),pw=$('pw').value;
+    if(!mail||!pw)throw 'Renseigne ton e-mail et ton mot de passe.';
+    const url=S.mode=='up'?'/auth/v1/signup':'/auth/v1/token?grant_type=password';
+    const r=await fetch(SB+url,{method:'POST',headers:hdr(),body:JSON.stringify({email:mail,password:pw})});
+    const j=await r.json();
+    if(!r.ok)throw err(j);
+    if(!j.access_token)throw 'Un e-mail de confirmation vient de t\'être envoyé : clique sur le lien, puis reviens ici et connecte-toi.';
+    S.tok=j.access_token;S.uid=j.user.id;S.mail=j.user.email||mail;S.pw=pw;
+    S.key=await derive(pw,'minouflix:'+S.uid);
+    const g=await fetch(SB+'/rest/v1/user_data?select=data&user_id=eq.'+S.uid,{headers:hdr({Authorization:'Bearer '+S.tok})});
+    const rows=g.ok?await g.json():[];
+    S.data=(rows[0]&&rows[0].data)||{};
+    S.hasCreds=typeof S.data.creds==='string'&&S.data.creds.length>0&&!(S.data.creds_del_t>S.data.creds_t);
+    show('s1',false);show('s2');
+    show('known',S.hasCreds);show('skip',S.hasCreds);
+  }catch(e){$('e1').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
+  b.disabled=false;
+};
+$('tX').onclick=()=>iptv('x');$('tM').onclick=()=>iptv('m');
+function iptv(m){S.iptv=m;$('tX').classList.toggle('on',m=='x');$('tM').classList.toggle('on',m=='m');show('fx',m=='x');show('fm',m=='m');}
+$('go2').onclick=async()=>{
+  const b=$('go2');b.disabled=true;$('e2').textContent='';
+  try{
+    let c;
+    if(S.iptv=='x'){
+      c={server:$('srv').value.trim(),user:$('usr').value.trim(),pass:$('ps').value};
+      if(!c.server||!c.user)throw 'Renseigne l\'adresse, l\'identifiant et le mot de passe.';
+    }else{
+      const u=$('m3u').value.trim();if(!u)throw 'Renseigne le lien de la playlist.';
+      c={server:u,user:'@m3u',pass:''};
+    }
+    const d={...S.data,creds:await seal(S.key,JSON.stringify(c)),creds_t:Date.now()};
+    delete d.creds_del_t;
+    const r=await fetch(SB+'/rest/v1/user_data',{method:'POST',headers:hdr({Authorization:'Bearer '+S.tok,Prefer:'resolution=merge-duplicates'}),body:JSON.stringify({user_id:S.uid,data:d,updated_at:new Date().toISOString()})});
+    if(!r.ok)throw 'Enregistrement refusé par le serveur ('+r.status+').';
+    S.data=d;S.creds=c;next();
+  }catch(e){$('e2').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
+  b.disabled=false;
+};
+$('skip').onclick=()=>next();
+function next(){show('s2',false);if(S.code)sendTv();else{show('s3');}}
+$('go3').onclick=()=>{const c=norm($('code').value);if(c.length!=8){$('e3').textContent='Le code a 8 caractères (affiché sur la télé).';return;}S.code=c;sendTv();};
+async function sendTv(){
+  show('s3',false);
+  try{
+    const code=S.code, key=await derive(code,'minouflix-pair');
+    const body=JSON.stringify({e:S.mail,p:S.pw,c:S.creds||null,t:Date.now()});
+    const n=crypto.getRandomValues(new Uint8Array(12));
+    const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:n},key,enc.encode(body)));
+    const o=new Uint8Array(12+c.length);o.set(n);o.set(c,12);
+    const h=hdr({'x-pair':code});
+    await fetch(SB+'/rest/v1/pairing?code=eq.'+code,{method:'DELETE',headers:h});
+    const r=await fetch(SB+'/rest/v1/pairing',{method:'POST',headers:h,body:JSON.stringify({code,payload:b64(o)})});
+    if(!r.ok)throw r.status;
+    fin('Télé connectée','Regarde ta télé : elle se connecte toute seule. Tes réglages et tes catégories se synchronisent avec ton compte.');
+  }catch(e){show('s3');$('e3').textContent='Envoi impossible. Vérifie le code et réessaie.';}
+}
+function fin(t,m){['android','s1','s2','s3'].forEach(i=>show(i,false));$('dt').textContent=t;$('dm').textContent=m;show('done');}
+start();
 </script></body></html>
