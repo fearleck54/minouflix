@@ -41,7 +41,6 @@ void main() {
     await Store.init();
     Store.onDirty = () => unawaited(Sync.run());
     await Perf.detect();
-    if (Device.tv) Perf.maxW = await ExoEngine.displayW();
     Store.tightMem = Perf.tight;
     final iosGlass = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     if (iosGlass) {
@@ -55,6 +54,7 @@ void main() {
     unawaited(Rights.load());
     L.init();
     Device.tv = await Connect.isTv() || (kIsWeb && Uri.base.queryParameters['tv'] == '1');     // télé Android : mode léger (sans flou, sans défilement automatique) et mises en page de salon
+    if (Device.tv) Perf.maxW = await ExoEngine.displayW();
     if (Perf.lite) {
       PaintingBinding.instance.imageCache
         ..maximumSizeBytes = (Perf.tight ? 20 : 36) << 20     // 36 Mo d'images décodées au lieu de 100 (20 Mo si moins de 1,3 Go de mémoire)
