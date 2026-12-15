@@ -1062,7 +1062,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
 
-    await Future.wait([worker(), worker()]);     // la passerelle limite déjà à 2 requêtes simultanées
+    await Future.wait([worker(), worker(), worker()]);     // la passerelle limite à 3 requêtes simultanées (écart de 250 ms entre deux départs)
     _running = false;
     if (!mounted) return;
     for (final k in Kind.values) {
