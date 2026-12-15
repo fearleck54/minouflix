@@ -1547,6 +1547,23 @@ class _KeepAliveState extends State<_KeepAlive> with AutomaticKeepAliveClientMix
   }
 }
 
+class _Memo<T> {
+  final String sig;
+  final T value;
+  const _Memo(this.sig, this.value);
+}
+
+final _memoCache = <String, _Memo<dynamic>>{};
+
+/// résultat mémorisé tant que la signature ne change pas
+T _memo<T>(String key, String sig, T Function() f) {
+  final c = _memoCache[key];
+  if (c != null && c.sig == sig) return c.value as T;
+  final v = f();
+  _memoCache[key] = _Memo<dynamic>(sig, v);
+  return v;
+}
+
 class HomeTab extends StatelessWidget {
   final Map<Kind, Lib> libs;
   final List<Chan> chans;
@@ -1591,7 +1608,9 @@ class HomeTab extends StatelessWidget {
       final l = lib.rows.where((i) => i.icon.isNotEmpty && i.rating > 5 && i.rating < 9.5 && !ids.contains(i.id) && (cats.isEmpty || cats.contains(i.catId))).toList()..sort((x, y) => y.rating.compareTo(x.rating));
       return uniqueTitles(l).skip(cats.isEmpty ? 10 : 0).take(20).toList();
     }
-    final recoV = reco(vl, 'vod'), recoS = reco(sl, 'series');
+    // calculs sur tout le catalogue : refaits seulement si la bibliothèque ou les favoris changent (pas à chaque reconstruction de l'accueil)
+    String sig(Lib? l) => '${l == null ? 0 : identityHashCode(l)}|${l?.rows.length ?? 0}|${Store.favTick.value}';
+    final recoV = _memo('recoV', sig(vl), () => reco(vl, 'vod')), recoS = _memo('recoS', sig(sl), () => reco(sl, 'series'));
     Widget rail(String t, List<Item> l, {int? tab}) => Rail(title: t, height: ph, count: l.length.clamp(0, 24), onMore: tab == null ? null : () => onTab(tab), builder: (_, i) => Poster(item: l[i], width: pw, onTap: () => onOpen(l[i])));
     final favCh = Store.favs;
     final mine = [for (final c in chans) if (c.v.any((v) => favCh.contains('live:${v.item.id}'))) c];     // seulement les chaînes marquées d'une étoile
@@ -1599,7 +1618,7 @@ class HomeTab extends StatelessWidget {
     final kid = Store.kid;
     final cont = kid ? <Prog>[] : dedupCont(Store.progress());     // mode enfant : pas de reprise ni de téléchargements des adultes
     final favs = Store.favs;
-    final mylist = [...?vl?.rows.where((i) => favs.contains('vod:${i.id}')), ...?sl?.rows.where((i) => favs.contains('series:${i.id}'))];
+    final mylist = _memo('mylist', '${sig(vl)}#${sig(sl)}', () => [...?vl?.rows.where((i) => favs.contains('vod:${i.id}')), ...?sl?.rows.where((i) => favs.contains('series:${i.id}'))]);
     final secs = <String, Widget>{
       'hero': feat.isNotEmpty ? HeroBanner(items: feat.take(7).toList(), detailFor: detailFor, onPlay: onPlay, onInfo: onInfo) : SizedBox(height: pad.top + 70),
       'continue': Builder(builder: (ctx) => Rail(title: 'Continuer à regarder', height: 150, count: cont.length, moreLabel: '', builder: (_, i) => ContinueCard(focusNode: _contNode(i), p: cont[i], onTap: () => onResume(cont[i]), onRemove: () async {

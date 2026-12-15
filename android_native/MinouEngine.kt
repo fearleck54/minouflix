@@ -128,7 +128,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             .setBufferDurationsMs(minOf(maxOf(30000, bufS * 500), bufS * 1000), bufS * 1000, 750, 10000)      // le minimum ne dépasse jamais le maximum (Media3 refuse sinon)
             .setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build()
         val src = DefaultMediaSourceFactory(ctx).setDataSourceFactory(
-            DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(20000).setAllowCrossProtocolRedirects(true)).setLoadErrorHandlingPolicy(androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(8))
+            DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(10000).setAllowCrossProtocolRedirects(true)).setLoadErrorHandlingPolicy(androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(8))
         val rf = object : DefaultRenderersFactory(ctx) {
             /** certains décodeurs (Amlogic de la Chromecast) mélangent l'image quand la surface est changée en cours de route : avec « surfwa » le décodeur est recréé proprement sur la vraie surface */
             override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean, eventHandler: AndroidHandler, eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<Renderer>) {
