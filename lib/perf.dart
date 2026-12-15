@@ -13,6 +13,8 @@ class Device {
 class Perf {
   /// mémoire totale de l'appareil en Mo (0 = inconnue) : lue au démarrage ; sous 1,6 Go, mode léger même sur un téléphone ; sous 1,3 Go, caches réduits
   static int ramMb = 0;
+  /// largeur maximale que l'écran de la télé sait afficher (0 = inconnue) : un projecteur 1080p ne doit pas recevoir de la 4K
+  static int maxW = 0;
   static bool get tight => ramMb > 0 && ramMb < 1300;
   static bool get lite => Device.tv || (ramMb > 0 && ramMb < 1600);
 

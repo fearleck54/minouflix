@@ -7,6 +7,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'perf.dart';
 import 'pin_guard.dart';
 import 'xtream.dart';
 
@@ -751,7 +752,10 @@ class Store {
   /// qualité par défaut : '4k' (quand elle existe) ou 'hd' (moins de données) ; reprend l'ancien réglage « Préférer la 4K »
   static String get quality {
     final q = str('pref_q');
-    return q.isNotEmpty ? q : (flag('uhd') ? '4k' : 'hd');
+    final w = q.isNotEmpty ? q : (flag('uhd') ? '4k' : 'hd');
+    // écran 1080p (projecteur, petite télé) : la 4K ne sert à rien et fait couper le tampon, on prend la version HD
+    if (w == '4k' && Perf.maxW > 0 && Perf.maxW <= 1920) return 'hd';
+    return w;
   }
 
   /// dernière mise à jour complète du catalogue (ms)

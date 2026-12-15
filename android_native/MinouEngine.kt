@@ -277,6 +277,26 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
 
     private fun onCall(call: MethodCall, r: MethodChannel.Result) {
         when (call.method) {
+            "display" -> {
+                // plus grande définition que l'écran sait afficher (un projecteur 1080p n'a aucun intérêt à recevoir de la 4K)
+                try {
+                    val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+                    val m = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY).supportedModes.maxByOrNull { it.physicalWidth }
+                    r.success(mapOf("w" to (m?.physicalWidth ?: 0), "h" to (m?.physicalHeight ?: 0)))
+                } catch (e: Exception) { r.success(mapOf("w" to 0, "h" to 0)) }
+            }
+            "stats" -> {
+                val pl = p
+                val dc = pl?.videoDecoderCounters
+                try { dc?.ensureUpdated() } catch (e: Exception) {}
+                r.success(mapOf(
+                    "vbr" to (pl?.videoFormat?.bitrate ?: -1),
+                    "abr" to (pl?.audioFormat?.bitrate ?: -1),
+                    "net" to androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(ctx).bitrateEstimate,
+                    "dec" to (dc?.skippedOutputBufferCount ?: 0),
+                    "drop" to (dc?.droppedBufferCount ?: 0),
+                    "mime" to (pl?.videoFormat?.sampleMimeType ?: "")))
+            }
             "prewarm" -> {
                 if (dbg.contains("nowarm")) { r.success(null); return }
                 // fiche du film affichée : on prépare déjà le flux (connexion, en-tête, début du tampon) pendant que tu regardes la fiche

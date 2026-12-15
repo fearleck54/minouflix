@@ -81,6 +81,19 @@ class ExoPlatform {
         return 'stereo';
       case 'af':
         return _e._af;
+      case 'video-bitrate':
+        return '${(await ExoEngine._stats())['vbr'] ?? -1}'.replaceFirst('-1', '');
+      case 'audio-bitrate':
+        return '${(await ExoEngine._stats())['abr'] ?? -1}'.replaceFirst('-1', '');
+      case 'cache-speed':
+        return '${((await ExoEngine._stats())['net'] as num? ?? 0) ~/ 8}';      // débit reçu estimé (octets / s)
+      case 'decoder-frame-drop-count':
+        return '${(await ExoEngine._stats())['dec'] ?? 0}';
+      case 'frame-drop-count':
+        return '${(await ExoEngine._stats())['drop'] ?? 0}';
+      case 'hwdec-current':
+        final m = '${(await ExoEngine._stats())['mime'] ?? ''}';
+        return m.isEmpty ? '' : '${m.replaceFirst('video/', '')} (matériel)';
       default:
         return '';
     }
@@ -91,6 +104,31 @@ class ExoPlatform {
 
 class ExoEngine {
   static const _ch = MethodChannel('minou/exo2');
+  static Map<String, dynamic> _st = {};
+  static int _stT = 0;
+  /// statistiques de lecture (débits, images perdues, codec), relues au plus toutes les 0,7 s
+  static Future<Map<String, dynamic>> _stats() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _stT < 700) return _st;
+    try {
+      _st = Map<String, dynamic>.from(await _ch.invokeMethod('stats') as Map);
+    } catch (_) {
+      _st = {};
+    }
+    _stT = now;
+    return _st;
+  }
+
+  /// largeur maximale que l'écran sait afficher (0 = inconnue)
+  static Future<int> displayW() async {
+    if (!usable) return 0;
+    try {
+      final m = await _ch.invokeMethod('display') as Map;
+      return (m['w'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   /// vrai après un échec complet : le lecteur mpv reprend la main jusqu'au prochain lancement de l'appli
   static bool broken = false;
