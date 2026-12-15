@@ -80,7 +80,7 @@ input[type=search]{margin-bottom:12px}
 </style></head><body><main>
 <div class="brand"><img src="logo.svg" alt=""><h1>MinouFlix</h1></div>
 <p class="sub" id="sub">Connecte ta télé depuis ton téléphone</p>
-<div class="steps" id="steps"><span class="pill" id="p1">1. Compte</span><i>›</i><span class="pill" id="p2">2. Source</span><i>›</i><span class="pill" id="p3">3. Catégories</span></div>
+<div class="steps" id="steps"><span class="pill" id="p1">1. Compte</span><i>›</i><span class="pill" id="p2">2. Source</span><i>›</i><span class="pill" id="p3">3. Télé</span></div>
 
 <div id="android" class="card hide">
   <h2>Tu as un téléphone Android</h2>
@@ -156,13 +156,13 @@ input[type=search]{margin-bottom:12px}
 <script>
 const SB='https://huvxeflutvbmjryvmyzg.supabase.co', KEY='sb_publishable_54QMEMeqIcD33p-akCzsdw_V_YJNDLm';
 const $=id=>document.getElementById(id);
-const STEP={s1:1,s2:2,s2b:3,s3:3};
+const STEP={s1:1,s2:2,s3:3};
 function setStep(n){window.MAXS=Math.max(window.MAXS||0,Math.min(n,3));[1,2,3].forEach(i=>{const e=$('p'+i);e.className='pill'+(i===n?' on':(i<n?' done':(i<=MAXS?' done':'')));});}
 function goStep(n){
   ['android','s1','s2','s2b','s3','done'].forEach(i=>$(i).classList.add('hide'));
   if(n===1)show('s1');
   else if(n===2){show('s2');if(S.hasCreds&&!S.otherForm){show('have');show('newForm',false);}else{show('have',false);show('newForm');show('back2',!!S.hasCreds);}}
-  else if(n===3)show(S.cats?'s2b':'s2');
+  else if(n===3)show(S.code?'s2':'s3');
 }
 const show=(id,v=true)=>{$(id).classList.toggle('hide',!v);if(v&&STEP[id]){setStep(STEP[id]);document.body.classList.toggle('compact',id!=='s1');}if(v&&id==='done')setStep(4);if(v&&id==='android'||(v&&id==='done'))$('steps').classList.toggle('hide',id==='android');};
 const enc=new TextEncoder();
@@ -249,6 +249,7 @@ function iptv(m){S.iptv=m;$('tX').classList.toggle('on',m=='x');$('tM').classLis
 async function saveCreds(c){
   const d={...S.data,creds:await seal(S.key,JSON.stringify(c)),creds_t:Date.now()};
   delete d.creds_del_t;
+  if(!(d.settings&&d.settings.onb_done))d.web_setup=true;      // compte neuf : langue, catégories et goûts se règlent sur la télé
   const r=await fetch(SB+'/rest/v1/user_data',{method:'POST',headers:hdr({Authorization:'Bearer '+S.tok,Prefer:'resolution=merge-duplicates'}),body:JSON.stringify({user_id:S.uid,data:d,updated_at:new Date().toISOString()})});
   if(!r.ok)throw 'Enregistrement refusé par le serveur ('+r.status+').';
   S.data=d;
@@ -264,11 +265,11 @@ $('go2').onclick=async()=>{
       const u=$('m3u').value.trim();if(!u)throw 'Renseigne le lien de la playlist.';
       c={server:u,user:'@m3u',pass:''};
     }
-    await saveCreds(c);S.creds=c;loadCats();
+    await saveCreds(c);S.creds=c;next();
   }catch(e){$('e2').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
   b.disabled=false;
 };
-$('keep').onclick=()=>{if(S.data.sel&&S.data.sel['_'])next();else loadCats();};
+$('keep').onclick=()=>next();
 $('other').onclick=()=>{S.otherForm=true;show('have',false);show('newForm');show('back2');};
 $('back2').onclick=()=>{S.otherForm=false;show('newForm',false);show('have');};
 const RELAY='https://minouflix-relais.romainpardieu.workers.dev';
@@ -389,7 +390,7 @@ async function sendTv(){
     await fetch(SB+'/rest/v1/pairing?code=eq.'+code,{method:'DELETE',headers:h});
     const r=await fetch(SB+'/rest/v1/pairing',{method:'POST',headers:h,body:JSON.stringify({code,payload:b64(o)})});
     if(!r.ok)throw r.status;
-    fin('Télé connectée','Regarde ta télé : elle se connecte toute seule. Tes réglages et tes catégories se synchronisent avec ton compte.');
+    fin('Télé connectée','Regarde ta télé : elle se connecte toute seule. Tu y choisis ta langue, tes catégories et tes sports.');
   }catch(e){show('s3');$('e3').textContent='Envoi impossible. Vérifie le code et réessaie.';}
 }
 function fin(t,m){['android','s1','s2','s2b','s3'].forEach(i=>show(i,false));$('dt').textContent=t;$('dm').textContent=m;show('done');}

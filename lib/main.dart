@@ -294,7 +294,7 @@ class _BootState extends State<Boot> {
         final first = !Store.flag('acct_known', false);
         await Sync.run(fresh: first).timeout(const Duration(seconds: 40), onTimeout: () => false);
         // compte déjà configuré sur un autre appareil : jamais de configuration d'office, on garde exactement ses réglages
-        if (Store.flag('acct_known', false) && !Store.flag('onb_done', false)) await Store.setFlag('onb_done', true);
+        if (Store.flag('acct_known', false) && !Store.flag('onb_done', false) && !Store.flag('web_pending', false)) await Store.setFlag('onb_done', true);
       } catch (_) {}
       if (mounted) setState(() => restoring = false);
     }
@@ -310,7 +310,7 @@ class _BootState extends State<Boot> {
     // nouveau compte : parcours de configuration (langue, version, goûts) avant le choix des catégories ; reprise si interrompu
     // compte déjà connu du serveur : jamais de configuration d'office (elle reste dans Réglages)
     // connecté : configuration seulement si le serveur a répondu et que le compte est vide (réseau lent ou absent : jamais)
-    final fresh = Account.signedIn ? (Sync.pulled && !Store.flag('acct_known', false)) : Store.settingsT == 0;
+    final fresh = Account.signedIn ? ((Sync.pulled && !Store.flag('acct_known', false)) || (Store.flag('web_pending', false) && !Store.flag('onb_done', false))) : Store.settingsT == 0;
     if (!Store.hasSelection && !pick && !Store.flag('onb_done', false) && (fresh || Store.str('onb_state').isNotEmpty)) {
       return OnboardingFlow(onDone: () => setState(() {}));
     }

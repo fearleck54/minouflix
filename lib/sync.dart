@@ -87,6 +87,8 @@ class Sync {
       }
       pulled = true;
       if (d0.isNotEmpty && !Store.flag('acct_known', false)) await Store.setFlag('acct_known', true);
+      // compte créé depuis la page web : la langue, les catégories et le reste se règlent au premier lancement sur la télé
+      if (d0['web_setup'] == true && !Store.flag('onb_done', false)) await Store.setFlag('web_pending', true);
       final d = <String, dynamic>{...d0};
       var changed = false;
       // liste, reprise et playlists : profil d'origine à la racine, chaque autre profil / source dans « ctx » (sans quoi leur liste et leur reprise ne suivaient pas)
