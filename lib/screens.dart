@@ -5651,6 +5651,47 @@ class _PlayerScreenState extends State<PlayerScreen> {
         },
       );
 
+  /// pause du film pour recharger le tampon : une petite pastille discrète en bas, avec l'avancement du rechargement
+  Widget _bufPill() => Positioned(
+        left: 0,
+        right: 0,
+        bottom: Device.tv ? 56 : 44,
+        child: IgnorePointer(
+          child: StreamBuilder<bool>(
+            stream: player.stream.buffering,
+            initialData: player.state.buffering,
+            builder: (_, sn) {
+              final on = (sn.data ?? false) && player.state.position > const Duration(seconds: 2);
+              return AnimatedOpacity(
+                opacity: on ? 1 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: Center(
+                  child: !on
+                      ? const SizedBox.shrink()
+                      : StreamBuilder<Duration>(
+                          stream: player.stream.buffer,
+                          initialData: player.state.buffer,
+                          builder: (_, bs) {
+                            final int need = _useExo ? 10 : (_resumeWait < 3 ? 3 : _resumeWait);
+                            final int ahead = (((bs.data ?? Duration.zero) - player.state.position).inSeconds).clamp(0, need);
+                            return Container(
+                              padding: const EdgeInsets.fromLTRB(14, 9, 18, 9),
+                              decoration: BoxDecoration(color: const Color(0xB30A0D14), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x26FFFFFF), width: 0.8)),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white, value: need > 0 && ahead > 0 ? ahead / need : null)),
+                                const SizedBox(width: 11),
+                                Text('Chargement · $ahead / $need s', style: T(14, w: 650)),
+                              ]),
+                            );
+                          },
+                        ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
   Widget _scaffold(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         body: Stack(children: [
@@ -5658,6 +5699,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           if (_touch) Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _tvUi ? _tvHide() : _tvShow())),
           if ((Device.tv || _touch) && _tvUi) Positioned(left: 0, right: 0, bottom: 0, height: 34, child: _bufBar()),      // jamais par-dessus le film : seulement avec la barre de commandes
           if (_statsOn) _statsPanel(),
+          _bufPill(),
           // double tape à gauche / à droite : -10 s / +10 s (films et épisodes)
           if (_alts.isEmpty)
             Positioned.fill(
