@@ -1614,7 +1614,7 @@ class HomeTab extends StatelessWidget {
     Widget rail(String t, List<Item> l, {int? tab}) => Rail(title: t, height: ph, count: l.length.clamp(0, 24), onMore: tab == null ? null : () => onTab(tab), builder: (_, i) => Poster(item: l[i], width: pw, onTap: () => onOpen(l[i])));
     final favCh = Store.favs;
     final mine = [for (final c in chans) if (c.v.any((v) => favCh.contains('live:${v.item.id}'))) c];     // seulement les chaînes marquées d'une étoile
-    final sw = Device.tv ? 390.0 : (wide ? 330.0 : 256.0);
+    final sw = Device.tv ? 320.0 : (wide ? 330.0 : 256.0);
     final kid = Store.kid;
     final cont = kid ? <Prog>[] : dedupCont(Store.progress());     // mode enfant : pas de reprise ni de téléchargements des adultes
     final favs = Store.favs;
@@ -1776,7 +1776,7 @@ class HomeTab extends StatelessWidget {
           var evs = (s.data ?? []).where((e) => e.live || (e.ts > now - 7200 && e.ts < now + 3 * 86400 && !e.post));
           if (Store.str('home_sport') == 'mine') evs = evs.where(followed);      // Réglages › Sport : seulement mes équipes
           evs = evs.take(int.tryParse(Store.str('home_sport_n')) ?? 10).toList();
-          return Rail(title: 'Sport', height: Device.tv ? 104 : (wide ? 92 : 78), count: evs.length, onMore: Device.tv ? null : () => onTab(4), moreLabel: 'Calendrier', builder: (_, i) => SportCard(e: evs.toList()[i], width: sw, onTap: () => onEv(evs.toList()[i])));
+          return Rail(title: 'Sport', height: Device.tv ? 132 : (wide ? 92 : 78), count: evs.length, onMore: Device.tv ? null : () => onTab(4), moreLabel: 'Calendrier', builder: (_, i) => SportCard(e: evs.toList()[i], width: sw, onTap: () => onEv(evs.toList()[i])));
         },
       ),
       'chains': Rail(title: 'Mes chaînes', height: 138, count: mine.length, onMore: () => onTab(1), builder: (_, i) => ChannelTile(item: mine[i], onTap: () => onChan(mine[i]))),
@@ -2016,6 +2016,20 @@ class GridScreen extends StatefulWidget {
 class _GridScreenState extends State<GridScreen> {
   String sort = 'new';
   final filter = ItemFilter();
+  final _first = FocusNode(debugLabel: 'premiere-affiche');
+
+  @override
+  void initState() {
+    super.initState();
+    // télé : le sélecteur arrive directement sur la 1re affiche en haut à gauche
+    if (Device.tv) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && _first.context != null) _first.requestFocus(); });
+  }
+
+  @override
+  void dispose() {
+    _first.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2033,7 +2047,7 @@ class _GridScreenState extends State<GridScreen> {
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
           sliver: SliverGrid(
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: w + 14, mainAxisExtent: _posterH(w) + 10, mainAxisSpacing: 12, crossAxisSpacing: 12),
-            delegate: SliverChildBuilderDelegate((_, i) => Poster(item: l[i], width: w, onTap: () => widget.onOpen(l[i])), childCount: l.length),
+            delegate: SliverChildBuilderDelegate((_, i) => Poster(item: l[i], width: w, focusNode: i == 0 ? _first : null, onTap: () => widget.onOpen(l[i])), childCount: l.length),
           ),
         ),
       ]),
@@ -2051,6 +2065,19 @@ class BrowseScreen extends StatefulWidget {
 }
 
 class _BrowseScreenState extends State<BrowseScreen> {
+  final _first = FocusNode(debugLabel: 'premiere-affiche');
+
+  @override
+  void initState() {
+    super.initState();
+    if (Device.tv) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && _first.context != null) _first.requestFocus(); });
+  }
+
+  @override
+  void dispose() {
+    _first.dispose();
+    super.dispose();
+  }
   int seg = 0, cat = 0;
   String sort = 'new';
   final filter = ItemFilter();
@@ -2080,7 +2107,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
           sliver: SliverGrid(
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: w + 14, mainAxisExtent: _posterH(w) + 10, mainAxisSpacing: 12, crossAxisSpacing: 12),
-            delegate: SliverChildBuilderDelegate((_, i) => Poster(item: l[i], width: w, onTap: () => widget.onOpen(l[i])), childCount: l.length),
+            delegate: SliverChildBuilderDelegate((_, i) => Poster(item: l[i], width: w, focusNode: i == 0 ? _first : null, onTap: () => widget.onOpen(l[i])), childCount: l.length),
           ),
         ),
       ]),
@@ -3776,7 +3803,9 @@ class _DetailScreenState extends State<DetailScreen> {
                 height: 170,
                 count: fi.cast.length,
                 moreLabel: '',
-                builder: (_, i) => SizedBox(
+                builder: (_, i) => Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
                   width: 92,
                   child: FocusCard(
                     radius: 16,
@@ -3790,6 +3819,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         Text(fi.cast[i].role, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(11.5, color: kMut)),
                       ]),
                     ),
+                  ),
                   ),
                 ),
               ),
