@@ -3807,6 +3807,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   alignment: Alignment.topCenter,
                   child: SizedBox(
                   width: 92,
+                  height: 142,      // hauteur fixe : le cadre de sélection entoure photo, nom et rôle, sans déborder vers le bas
                   child: FocusCard(
                     radius: 16,
                     onTap: () => Navigator.push(context, softRoute((_) => PersonScreen(name: fi.cast[i].name, role: fi.cast[i].role, photo: fi.cast[i].photo, id: fi.cast[i].id, onOpen: widget.onOpen))),
