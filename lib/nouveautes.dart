@@ -178,3 +178,30 @@ const kNews = <(String, List<String>)>[
     'Choix de la version (4K, HD, langue, source) pour les films et les séries ; « Wonka » et « Wonka 4K » ne font plus qu\'un.',
   ]),
 ];
+
+/// Android : une seule version affichée, « 1.0 », avec les fonctions et les points forts de l'appli
+const kAndroidV1 = <(String, List<String>)>[
+  ('Version 1.0 · Fonctionnalités', [
+    'Films, séries et direct réunis, avec affiches, résumés, casting et bandes-annonces.',
+    'Ta propre source IPTV : Xtream ou playlist M3U. MinouFlix ne fournit aucune chaîne ni aucun contenu.',
+    'Guide des programmes (EPG), retour en arrière sur le direct et rattrapage quand ton fournisseur le propose.',
+    'Onglet Sport : matchs, scores en direct, classements et statistiques, avec les chaînes qui diffusent chaque match.',
+    'Reprise de lecture, « Continuer à regarder », épisode suivant automatique, passer l\'intro.',
+    'Plusieurs versions d\'un film (4K, HD, langue) : changement de version directement dans le lecteur.',
+    'Chaînes en favori, listes perso (« Ma liste », playlists), « Déjà vu ».',
+    'Plusieurs profils, mode enfant protégé par un code.',
+    'Compte facultatif : liste, reprise et réglages synchronisés sur tous tes appareils ; identifiants IPTV chiffrés.',
+    'Connexion de la télé en scannant un QR code depuis ton téléphone.',
+    'Son : synchronisation audio, mode nuit, dialogues renforcés ; sous-titres en ligne.',
+    'Recherche par titre, acteur ou à la voix.',
+    'Pensé pour la télécommande sur Android TV, et pour le téléphone et la tablette.',
+  ]),
+  ('Points forts', [
+    'Rapide et fluide, même sur un petit boîtier : fond d\'écran allégé, rangées à la demande, démarrage sans attente.',
+    'Reprise automatique après une coupure réseau, tampon qui s\'adapte, message clair quand le fournisseur est lent.',
+    'Aucune publicité, aucun pistage, aucune donnée vendue.',
+    'Interface soignée : sombre, lisible à trois mètres, animations douces.',
+    'Respect de ta vie privée : tes identifiants restent chiffrés avec ton mot de passe, illisibles par le serveur.',
+    'Tu gardes la main : tout se règle dans l\'appli, et tu peux supprimer ton compte et tes données à tout moment.',
+  ]),
+];

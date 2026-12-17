@@ -2844,7 +2844,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ('Aide', '', CupertinoIcons.question_circle, [
         _row(CupertinoIcons.wifi, const Color(0xFF30D158), 'Tester ma source', chevron: true, onTap: () => testSource(context)),
         _row(CupertinoIcons.chat_bubble_text_fill, const Color(0xFF5B8CFF), 'Envoyer un retour', chevron: true, onTap: _feedbackPage),
-        _row(CupertinoIcons.info_circle_fill, const Color(0xFF8E8E93), 'Nouveautés', value: 'Version $kBuild', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => TextPage(title: 'Nouveautés', sections: [for (final n in kNews) (n.$1, [for (final l in n.$2) '• $l'].join('\n'))])))),
+        _row(CupertinoIcons.info_circle_fill, const Color(0xFF8E8E93), 'Nouveautés', value: 'Version $kVersionLabel', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => TextPage(title: 'Nouveautés', sections: [for (final n in (!kIsWeb && Platform.isAndroid ? kAndroidV1 : kNews)) (n.$1, [for (final l in n.$2) '• $l'].join('\n'))])))),
         if (!kStore && !kIsWeb && Platform.isAndroid) _row(CupertinoIcons.arrow_down_circle_fill, const Color(0xFF30D158), 'Rechercher une mise à jour', chevron: true, onTap: _update),
         _row(CupertinoIcons.lock_shield_fill, const Color(0xFF32ADE6), 'Confidentialité', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TextPage(title: 'Confidentialité', sections: kPrivacy)))),
       ]),
@@ -3293,7 +3293,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _aboutPage() => _page('À propos', () => [
         _box([
-          _row(CupertinoIcons.info_circle_fill, const Color(0xFF8E8E93), 'Version', value: '$kBuild', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => TextPage(title: 'Nouveautés', sections: [for (final n in kNews) (n.$1, [for (final l in n.$2) '• $l'].join('\n'))])))),
+          _row(CupertinoIcons.info_circle_fill, const Color(0xFF8E8E93), 'Version', value: kVersionLabel, chevron: true, onTap: () => Navigator.push(context, softRoute((_) => TextPage(title: 'Nouveautés', sections: [for (final n in (!kIsWeb && Platform.isAndroid ? kAndroidV1 : kNews)) (n.$1, [for (final l in n.$2) '• $l'].join('\n'))])))),
           if (!kStore && !kIsWeb && Platform.isAndroid) _row(CupertinoIcons.arrow_down_circle_fill, const Color(0xFF30D158), 'Rechercher une mise à jour', chevron: true, onTap: _update),
           _row(CupertinoIcons.lock_shield_fill, const Color(0xFF32ADE6), 'Confidentialité', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TextPage(title: 'Confidentialité', sections: kPrivacy)))),
         ]),
