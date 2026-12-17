@@ -2776,6 +2776,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (mounted) setState(() {});
         });
     // (nom dans la liste, titre de section, icône, lignes) : même arbre sur téléphone, tablette et télé
+    // réglages techniques de lecture : repliés dans « Avancé › Dépannage de la lecture » ; deux d'entre eux ne sont pas proposés dans la version du store
+    List<Widget> troubleItems() => [
+          _row(CupertinoIcons.film, const Color(0xFFFF9F0A), 'Image du direct', value: q('dec_live', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')]), chevron: true, onTap: () => _pickPage('Image du direct', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')], () => Store.str('dec_live'), (v) => Store.setStr('dec_live', v), foot: 'Si l\'image des chaînes TNT est hachée ou déchirée : essaie « Désentrelacée », puis « Logiciel ».')),
+          if (!kStore) sw('Direct : lecteur Android (essai, sans guide ni qualités)', CupertinoIcons.tv, const Color(0xFF64D2FF), 'exo_live', false),
+          if (!kStore) sw('Lecteur Android (ExoPlayer) pour les films', CupertinoIcons.play_rectangle_fill, const Color(0xFF30D158), 'exo_tv', true),
+          sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', true),
+          _foot('À ne toucher que si l\'image ou le son pose problème. Les réglages par défaut conviennent à presque tout le monde.'),
+        ];
     final groups = <(String, String, IconData, List<Widget>)>[
       ('Compte et profils', '', CupertinoIcons.person_crop_circle, [
         if (Device.tv) _row(CupertinoIcons.person_crop_circle_fill, const Color(0xFFAF52DE), 'Profil et compte', value: profName, chevron: true, onTap: () => Navigator.push(context, softRoute((_) => ProfilsScreen(onSwitch: widget.onSwitch ?? () {})))),
@@ -2797,10 +2805,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         sw('Épisode suivant', CupertinoIcons.forward_end_fill, const Color(0xFF64D2FF), 'autonext', true),
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
         if (Device.tv) const _SubHead('Sur cette télé'),
-        if (Device.tv) _row(CupertinoIcons.film, const Color(0xFFFF9F0A), 'Image du direct', value: q('dec_live', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')]), chevron: true, onTap: () => _pickPage('Image du direct', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')], () => Store.str('dec_live'), (v) => Store.setStr('dec_live', v), foot: 'Si l\'image des chaînes TNT est hachée ou déchirée : essaie « Désentrelacée », puis « Logiciel ».')),
-        if (Device.tv) sw('Direct : lecteur Android (essai, sans guide ni qualités)', CupertinoIcons.tv, const Color(0xFF64D2FF), 'exo_live', false),
-        if (Device.tv) sw('Lecteur Android (ExoPlayer) pour les films', CupertinoIcons.play_rectangle_fill, const Color(0xFF30D158), 'exo_tv', true),
-        if (Device.tv) sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', true),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
       ]),
       ('Apparence', '', CupertinoIcons.paintbrush, [
@@ -2845,6 +2849,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _row(CupertinoIcons.lock_shield_fill, const Color(0xFF32ADE6), 'Confidentialité', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TextPage(title: 'Confidentialité', sections: kPrivacy)))),
       ]),
       ('Avancé', '', CupertinoIcons.wrench, [
+        if (Device.tv) _row(CupertinoIcons.wrench_fill, const Color(0xFF8E8E93), 'Dépannage de la lecture', chevron: true, onTap: () => _page('Dépannage de la lecture', troubleItems)),
         _row(CupertinoIcons.doc_text_fill, const Color(0xFF8E8E93), 'Voir le journal', chevron: true, onTap: _journal),
         if (!Device.tv) _row(CupertinoIcons.doc_on_doc_fill, const Color(0xFF8E8E93), 'Copier le journal', onTap: _copyJournal),
         _row(CupertinoIcons.folder_fill, grey, 'Vider le cache', value: _imgBytes < 0 || _catBytes < 0 ? '' : sizeLabel(_imgBytes + _catBytes), chevron: true, onTap: _stockPage),

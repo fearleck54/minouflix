@@ -485,7 +485,7 @@ Widget fadeBackdrop(String url, String poster, {int w = 1280}) {
         alignment: Alignment.topCenter,
         memCacheWidth: Perf.img(w),
         useOldImageOnUrlChange: true,
-        fadeInDuration: Duration(milliseconds: Perf.lite ? 0 : fade),
+        fadeInDuration: Duration(milliseconds: fade),
         fadeOutDuration: Duration.zero,
         placeholder: (_, __) => const SizedBox.shrink(),
         errorWidget: (_, __, ___) => const SizedBox.shrink(),
@@ -493,8 +493,9 @@ Widget fadeBackdrop(String url, String poster, {int w = 1280}) {
   return ClipRect(
       child: Stack(fit: StackFit.expand, children: [
     const ColoredBox(color: Color(0xFF0A0A0C)),
-    if (poster.isNotEmpty) Perf.lite ? Opacity(opacity: 0.6, child: img(poster, fade: 0)) : ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp), child: img(poster, fade: 200)),
-    if (url.isNotEmpty) img(url),
+    // télé : pas d'affiche étirée en attendant l'image de fond (elle faisait « deux images » qui se remplaçaient d'un coup) : fond sombre uni, puis l'image de fond apparaît en fondu
+    if (poster.isNotEmpty && !Perf.lite) ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp), child: img(poster, fade: 200)),
+    if (url.isNotEmpty) img(url, fade: Perf.lite ? 380 : 500),
   ]));
 }
 
