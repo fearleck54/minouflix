@@ -2847,6 +2847,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _row(CupertinoIcons.info_circle_fill, const Color(0xFF8E8E93), 'Nouveautés', value: 'Version $kVersionLabel', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => TextPage(title: 'Nouveautés', sections: [for (final n in (!kIsWeb && Platform.isAndroid ? kAndroidV1 : kNews)) (n.$1, [for (final l in n.$2) '• $l'].join('\n'))])))),
         if (!kStore && !kIsWeb && Platform.isAndroid) _row(CupertinoIcons.arrow_down_circle_fill, const Color(0xFF30D158), 'Rechercher une mise à jour', chevron: true, onTap: _update),
         _row(CupertinoIcons.lock_shield_fill, const Color(0xFF32ADE6), 'Confidentialité', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TextPage(title: 'Confidentialité', sections: kPrivacy)))),
+          if (!Device.tv) _row(CupertinoIcons.globe, const Color(0xFF32ADE6), 'Politique de confidentialité (en ligne)', chevron: true, onTap: () => launchUrl(Uri.parse('https://fearleck54.github.io/minouflix/PRIVACY'), mode: LaunchMode.externalApplication).catchError((_) => false)),
       ]),
       ('Avancé', '', CupertinoIcons.wrench, [
         if (Device.tv) _row(CupertinoIcons.wrench_fill, const Color(0xFF8E8E93), 'Dépannage de la lecture', chevron: true, onTap: () => _page('Dépannage de la lecture', troubleItems)),
