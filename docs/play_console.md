@@ -20,7 +20,7 @@ Pas de publicité, pas de pistage, aucune donnée vendue. Les données du compte
 
 ## Contenu et public
 - Classification : tous publics sauf indication du fournisseur ; l'appli ne fournit aucun contenu (lecteur). Mode enfant avec code.
-- Public cible : 13 ans et plus (pas « enfants uniquement »).
+- Public cible : 18 ans et plus (classification IARC obtenue : PEGI 18).
 - Aucune publicité. Aucun achat dans l'appli.
 
 ## Autorisations
