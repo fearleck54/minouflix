@@ -135,20 +135,22 @@ class ChanV {
 
 /// regroupe les variantes d'une même chaîne
 List<Chan> groupChannels(List<Item> items, Map<String, String> catNames) {
+  // une chaîne = un seul regroupement, même si ses versions (SD, HD, 4K, secours) sont rangées dans des catégories différentes du fournisseur
   final groups = <String, Chan>{}, order = <Chan>[];
   final themes = <String, String>{};
+  final gth = <String, List<String>>{};
   for (final it in items) {
     if (_rx8.hasMatch(it.name)) continue;
     final th = themes.putIfAbsent(it.catId, () => liveThemeOf(catNames[it.catId] ?? ''));
     final (disp, key, rank, lab) = splitChannel(it.name);
     if (key.isEmpty) continue;
-    final k = '$th|$key';
-    var g = groups[k];
+    var g = groups[key];
     if (g == null) {
       g = Chan(disp, key, it.icon, th, it.catId, []);
-      groups[k] = g;
+      groups[key] = g;
       order.add(g);
     }
+    (gth[key] ??= []).add(th);
     g.v.add(ChanV(it, lab, rank));
   }
   final out = <Chan>[];
@@ -158,7 +160,9 @@ List<Chan> groupChannels(List<Item> items, Map<String, String> catNames) {
       return s != 0 ? s : b.rank - a.rank;
     });
     final icon = g.icon.isNotEmpty ? g.icon : g.v.map((x) => x.item.icon).firstWhere((i) => i.isNotEmpty, orElse: () => '');
-    out.add(Chan(g.name, g.key, icon, g.theme, g.catId, g.v, g.v.map((x) => x.item.epg).firstWhere((e) => e.isNotEmpty, orElse: () => '')));
+    final ths = gth[g.key] ?? [g.theme];
+    final theme = ths.contains('tnt') ? 'tnt' : ths.first;      // une chaîne présente dans la catégorie TNT reste classée en TNT
+    out.add(Chan(g.name, g.key, icon, theme, g.catId, g.v, g.v.map((x) => x.item.epg).firstWhere((e) => e.isNotEmpty, orElse: () => '')));
   }
   return out;
 }

@@ -238,7 +238,7 @@ jobs:
       - name: Bundle Play Store (.aab), seulement si le message de commit contient [aab]
         if: contains(github.event.head_commit.message, '[aab]')
         # version « store » : STORE=true (pas de mise à jour par l'appli, pas de pré-cochage de chaînes payantes) ; pas d'adresse de mise à jour
-        run: flutter build appbundle --release --dart-define=STORE=true --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
+        run: flutter build appbundle --release --build-number=$(grep -o 'kBuild = [0-9]*' lib/version.dart | grep -o '[0-9]*') --dart-define=STORE=true --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
       - name: Signature du bundle avec la clé de dépôt Play (secrets PLAY_UPLOAD_KEYSTORE_B64, PLAY_UPLOAD_STORE_PASSWORD, PLAY_UPLOAD_KEY_ALIAS)
         if: contains(github.event.head_commit.message, '[aab]')
         env:

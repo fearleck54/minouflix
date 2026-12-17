@@ -1816,14 +1816,20 @@ class _LiveTabState extends State<LiveTab> {
   String? ql;
   String lastTheme = '';
 
+  bool _isFav(Chan c) => c.v.any((v) => Store.favs.contains('live:${v.item.id}'));
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(valueListenable: Store.favTick, builder: (c, _, __) => _body(c));      // une chaîne mise en favori apparaît tout de suite dans « Favoris »
+
+  Widget _body(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top + 64;
     if (widget.busy && widget.chans.isEmpty) return const SkeletonPage(rows: true);
-    final themes = [for (final t in liveThemes) if (widget.chans.any((c) => c.theme == t.$1)) t];
+    final favCh = widget.chans.where(_isFav).toList();
+    // « Favoris » en premier, avant TNT, Sport, etc.
+    final themes = [if (favCh.isNotEmpty) ('fav', 'Favoris', ''), for (final t in liveThemes) if (widget.chans.any((c) => c.theme == t.$1)) t];
     if (themes.isEmpty) return const EmptyState(icon: Icons.live_tv_rounded, title: 'Aucune chaîne', sub: 'Coche des catégories « Direct » dans Réglages › Catégories à charger.');
-    final theme = themes.any((t) => t.$1 == widget.theme) ? widget.theme : themes.first.$1;
-    var chs = widget.chans.where((c) => c.theme == theme).toList();
+    final theme = themes.any((t) => t.$1 == widget.theme) ? widget.theme : themes.firstWhere((t) => t.$1 != 'fav', orElse: () => themes.first).$1;
+    var chs = theme == 'fav' ? favCh : widget.chans.where((c) => c.theme == theme).toList();
     if (theme == 'tnt') chs = tntSort(chs);
     if (lastTheme != theme) {
       lastTheme = theme;
@@ -1837,7 +1843,7 @@ class _LiveTabState extends State<LiveTab> {
     if (Device.tv) {
       final side = ListView(padding: const EdgeInsets.fromLTRB(0, 8, 0, 40), children: [
         if (widget.onGuide != null) TvMenuItem(label: 'Guide TV', icon: Icons.calendar_view_day_rounded, on: false, onTap: widget.onGuide!),
-        for (final t in themes) TvMenuItem(label: t.$2, icon: Icons.live_tv_rounded, on: t.$1 == theme, onTap: () => widget.onTheme(t.$1)),
+        for (final t in themes) TvMenuItem(label: t.$2, icon: t.$1 == 'fav' ? Icons.star_rounded : Icons.live_tv_rounded, on: t.$1 == theme, onTap: () => widget.onTheme(t.$1)),
         if (qs.length > 1) ...[
           Padding(padding: const EdgeInsets.fromLTRB(16, 14, 0, 8), child: Text('Qualité', style: T(14, w: 650, color: kMut))),
           TvMenuItem(label: 'Toutes', icon: Icons.high_quality_rounded, on: q.isEmpty, onTap: () => setState(() => ql = '')),
@@ -3423,9 +3429,13 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Future<void> _play(String url, String title, {Prog? prog, List<(String, String, Prog)> next = const []}) async {
+    // film : les autres versions du titre (qualité, langue) pour en changer depuis le lecteur
+    final vs = widget.item.kind == Kind.vod ? versions : <Item>[];
+    final vers = [for (final v in vs) (_verLabel(v), widget.x.vodUrl(v.id, v.ext))];
+    final verAt = vers.indexWhere((v) => v.$2 == url);
     if (!await exoPlay(url, title, prog: prog, next: next)) {
       if (!mounted) return;
-      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: title, prog: prog, next: next, tmdb: Tmdb.fiche(widget.item))));
+      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: title, prog: prog, next: next, tmdb: Tmdb.fiche(widget.item), vers: vers.length > 1 ? vers : const [], verAt: verAt < 0 ? 0 : verAt)));
     }
     if (mounted) setState(() {});
   }
@@ -3960,9 +3970,11 @@ class PlayerScreen extends StatefulWidget {
   final int zapAt;
   final Xtream? x;                            // pour le rattrapage (adresse des programmes passés)
   final Future<Fiche?>? tmdb;                 // identifiant TMDB : sert à retrouver intro / récap / générique
+  final List<(String, String)> vers;          // film : autres versions du même titre (libellé, adresse), pour changer de qualité sans quitter le lecteur
+  final int verAt;                            // version en cours de lecture
   final String? audioUrl;                     // bande-annonce : son à part de l'image
   final bool debug;
-  const PlayerScreen({super.key, this.audioUrl, this.debug = false, required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb});
+  const PlayerScreen({super.key, this.audioUrl, this.debug = false, required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0});
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
@@ -4016,6 +4028,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int _alt = 0;
   int _hint = 0;
   late List<(String, String)> _alts = widget.alts;
+  late int _ver = widget.verAt;
   late int _zi = widget.zapAt;
   String _epgLine = '';
   Timer? _banner;
@@ -4501,21 +4514,40 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// choix de la qualité du flux (télé : liste avec la qualité actuelle cochée)
   Future<void> _qualityMenu() async {
+    final live = _live;
+    final labels = live ? [for (final a in _alts) a.$1] : [for (final v in widget.vers) v.$1];
+    final cur = live ? _alt : _ver;
+    if (labels.length < 2) return;
     final i = await appSheet<int>(
       context: context,
       builder: (_) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(28, 22, 28, 6), child: Align(alignment: Alignment.centerLeft, child: Text('Qualité du flux', style: T(22, w: 750)))),
-          for (var k = 0; k < _alts.length; k++) ListTile(autofocus: k == _alt, leading: Icon(k == _alt ? Icons.check_circle_rounded : Icons.circle_outlined), title: Text(_alts[k].$1), onTap: () => Navigator.pop(context, k)),
+          Padding(padding: const EdgeInsets.fromLTRB(28, 22, 28, 6), child: Align(alignment: Alignment.centerLeft, child: Text(live ? 'Qualité du flux' : 'Version du film', style: T(22, w: 750)))),
+          for (var k = 0; k < labels.length; k++) ListTile(autofocus: k == cur, leading: Icon(k == cur ? Icons.check_circle_rounded : Icons.circle_outlined), title: Text(labels[k]), onTap: () => Navigator.pop(context, k)),
           const SizedBox(height: 10),
         ]),
       ),
     );
-    if (i == null || i == _alt || !mounted) return;
-    setState(() => _alt = i);
-    _manualAlt();
+    if (i == null || i == cur || !mounted) return;
+    if (live) {
+      setState(() => _alt = i);
+      _manualAlt();
+      _silent = 0;
+      _open(_alts[i].$2);
+    } else {
+      await _switchVersion(i);
+    }
+  }
+
+  /// film : on passe à une autre version (4K, HD…) en reprenant exactement au même endroit
+  Future<void> _switchVersion(int i) async {
+    final pos = player.state.position;
+    setState(() => _ver = i);
+    try {
+      await (player.platform as dynamic).setProperty('start', '${pos.inMilliseconds / 1000}');
+    } catch (_) {}
     _silent = 0;
-    _open(_alts[i].$2);
+    _open(widget.vers[i].$2);
   }
 
   void _otherQuality() {
@@ -5590,7 +5622,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         if (!_live) _tvBtn(CupertinoIcons.goforward_10, '+10 s', () => _tvSeek(1)),
                         if (_live && widget.zap.length > 1) _tvBtn(CupertinoIcons.chevron_up, 'Chaîne +', () => _zapBy(1)),
                         if (_live && widget.zap.length > 1) _tvBtn(CupertinoIcons.chevron_down, 'Chaîne -', () => _zapBy(-1)),
-                        if (_alts.length > 1) _tvBtn(CupertinoIcons.square_stack_3d_up, 'Qualité ${_alts[_alt].$1}', _qualityMenu),
+                        if (_alts.length > 1) _tvBtn(CupertinoIcons.square_stack_3d_up, 'Qualité ${_alts[_alt].$1}', _qualityMenu)
+                        else if (!_live && widget.vers.length > 1) _tvBtn(CupertinoIcons.square_stack_3d_up, 'Qualité ${widget.vers[_ver].$1.split(' · ').first}', _qualityMenu),
                         _tvBtn(CupertinoIcons.speaker_2_fill, 'Son', _tracks),
                         _tvBtn(CupertinoIcons.ellipsis, 'Plus', _moreMenu),
                       ])),
@@ -5863,6 +5896,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
               scrollDirection: Axis.horizontal,
               reverse: true,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!_live && widget.vers.length > 1)
+                PopupMenuButton<int>(
+                  tooltip: 'Version',
+                  color: const Color(0xFF1A1D26),
+                  onSelected: (i) => _switchVersion(i),
+                  itemBuilder: (_) => [for (var i = 0; i < widget.vers.length; i++) PopupMenuItem(value: i, child: Text(widget.vers[i].$1 + (i == _ver ? '  ✓' : ''), style: T(15, w: 600)))],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(99)),
+                    child: Text(widget.vers[_ver].$1.split(' · ').first, style: T(13, w: 650)),
+                  ),
+                ),
               if (_alts.length > 1)
                 PopupMenuButton<int>(
                   tooltip: 'Qualité',
