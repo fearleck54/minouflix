@@ -125,7 +125,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
         p?.release()
         val bytes = 96 * 1024 * 1024
         val lc = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(minOf(maxOf(30000, bufS * 500), bufS * 1000), bufS * 1000, 750, 10000)      // le minimum ne dépasse jamais le maximum (Media3 refuse sinon)
+            .setBufferDurationsMs(minOf(maxOf(30000, bufS * 500), bufS * 1000), bufS * 1000, 3000, 10000)      // le minimum ne dépasse jamais le maximum (Media3 refuse sinon)
             .setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build()
         val src = DefaultMediaSourceFactory(ctx).setDataSourceFactory(
             DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(10000).setAllowCrossProtocolRedirects(true)).setLoadErrorHandlingPolicy(androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(8))

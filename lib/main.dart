@@ -294,7 +294,11 @@ class _BootState extends State<Boot> {
           creds = c;
         }
         final first = !Store.flag('acct_known', false);
-        await Sync.run(fresh: first).timeout(const Duration(seconds: 40), onTimeout: () => false);
+        if (!first && Store.hasSelection && creds != null) {
+          unawaited(Sync.run().catchError((_) => false));      // appareil déjà configuré : on affiche tout de suite, la synchro se fait derrière
+        } else {
+          await Sync.run(fresh: first).timeout(const Duration(seconds: 40), onTimeout: () => false);
+        }
         // compte déjà configuré sur un autre appareil : jamais de configuration d'office, on garde exactement ses réglages
         if (Store.flag('acct_known', false) && !Store.flag('onb_done', false) && !Store.flag('web_pending', false)) await Store.setFlag('onb_done', true);
       } catch (_) {}

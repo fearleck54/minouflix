@@ -952,7 +952,11 @@ class Store {
     try {
       final d = await _catDir();
       await d.create(recursive: true);
-      await File('${d.path}/${k.name}_${catFile(cid)}.json').writeAsString(json, flush: true);
+      // écriture sûre : fichier temporaire puis renommage (un arrêt en cours d'écriture ne laisse plus un JSON tronqué)
+      final f = File('${d.path}/${k.name}_${catFile(cid)}.json');
+      final t = File('${f.path}.part');
+      await t.writeAsString(json, flush: true);
+      await t.rename(f.path);
     } catch (_) {}
   }
 

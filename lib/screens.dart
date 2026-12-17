@@ -5741,10 +5741,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             return Container(
                               padding: const EdgeInsets.fromLTRB(14, 9, 18, 9),
                               decoration: BoxDecoration(color: const Color(0xB30A0D14), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x26FFFFFF), width: 0.8)),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white, value: need > 0 && ahead > 0 ? ahead / need : null)),
-                                const SizedBox(width: 11),
-                                Text('Chargement · $ahead / $need s', style: T(14, w: 650)),
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white, value: need > 0 && ahead > 0 ? ahead / need : null)),
+                                  const SizedBox(width: 11),
+                                  Text('Chargement · $ahead / $need s', style: T(14, w: 650)),
+                                ]),
+                                // plusieurs coupures de suite : le débit reçu est limité par le fournisseur, pas par l'appli
+                                if (_stalls >= 2 && !_live) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Ton fournisseur envoie le film trop lentement', style: T(12, color: kMut))),
                               ]),
                             );
                           },
