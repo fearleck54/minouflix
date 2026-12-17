@@ -1591,9 +1591,13 @@ class StudioTile extends StatelessWidget {
 /// transition douce entre écrans (fondu + léger glissement)
 Route<T> softRoute<T>(WidgetBuilder builder) => !Device.tv ? CupertinoPageRoute<T>(builder: builder) : PageRouteBuilder<T>(
       pageBuilder: (c, _, __) => builder(c),
-      transitionDuration: const Duration(milliseconds: 120),
-      reverseTransitionDuration: const Duration(milliseconds: 100),
-      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+      transitionDuration: const Duration(milliseconds: 260),
+      reverseTransitionDuration: const Duration(milliseconds: 160),
+      // l'écran s'ouvre en grossissant légèrement (97 % → 100 %) avec un fondu doux : on sent l'ouverture depuis l'affiche, sans saut
+      transitionsBuilder: (_, a, __, child) {
+        final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn);
+        return FadeTransition(opacity: c, child: ScaleTransition(scale: Tween<double>(begin: 0.97, end: 1.0).animate(c), child: RepaintBoundary(child: child)));
+      },
     );
 
 /// écran de chargement : cases grises qui respirent à la place des affiches
