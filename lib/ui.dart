@@ -1174,8 +1174,10 @@ class TitleLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final txt = Text(title.toUpperCase(), maxLines: 3, overflow: TextOverflow.ellipsis, style: T(big ? (wide ? 54 : 44) : 28, w: 900, ls: -0.03, h: 0.98).copyWith(shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 14, offset: Offset(0, 2))]));
     if (!ready) return SizedBox(height: big ? 96 : 64);
-    if (url.isEmpty) return AnimatedSwitcher(duration: const Duration(milliseconds: 350), child: KeyedSubtree(key: const ValueKey('txt'), child: txt));
-    return AnimatedSwitcher(duration: const Duration(milliseconds: 350), child: KeyedSubtree(key: ValueKey(url), child: _logo(context, txt)));
+    // le fondu garde les deux versions du titre alignées à gauche (par défaut elles étaient centrées, d'où le titre qui glissait vers la gauche à la fin du fondu)
+    Widget left(Widget? cur, List<Widget> prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, if (cur != null) cur]);
+    if (url.isEmpty) return AnimatedSwitcher(duration: const Duration(milliseconds: 350), layoutBuilder: left, child: KeyedSubtree(key: const ValueKey('txt'), child: txt));
+    return AnimatedSwitcher(duration: const Duration(milliseconds: 350), layoutBuilder: left, child: KeyedSubtree(key: ValueKey(url), child: _logo(context, txt)));
   }
 
   Widget _logo(BuildContext context, Widget txt) {
