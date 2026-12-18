@@ -1,11 +1,29 @@
 #EXTM3U
-#EXTINF:-1 tvg-id="demo.bipbop" group-title="Direct démo",Chaîne de test A (flux d'essai Apple)
+#EXTINF:-1 tvg-id="france24.fr" group-title="Info en direct",FRANCE 24 (français)
+https://static.france24.com/live/F24_FR_HI_HLS/live_web.m3u8
+#EXTINF:-1 tvg-id="france24.en" group-title="Info en direct",FRANCE 24 (English)
+https://static.france24.com/live/F24_EN_HI_HLS/live_web.m3u8
+#EXTINF:-1 tvg-id="france24.es" group-title="Info en direct",FRANCE 24 (Español)
+https://static.france24.com/live/F24_ES_HI_HLS/live_web.m3u8
+#EXTINF:-1 tvg-id="france24.ar" group-title="Info en direct",FRANCE 24 (Arabic)
+https://static.france24.com/live/F24_AR_HI_HLS/live_web.m3u8
+#EXTINF:-1 tvg-id="dw.en" group-title="Info en direct",DW (Deutsche Welle)
+https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8
+#EXTINF:-1 tvg-id="nasa.media" group-title="Espace en direct",NASA TV Media
+https://ntv2.akamaized.net/hls/live/2013923/NASA-NTV2-HLS/master.m3u8
+#EXTINF:-1 tvg-id="demo.bipbop" group-title="Flux d'essai",Flux d'essai A (Apple)
 https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8
-#EXTINF:-1 tvg-id="demo.tos" group-title="Direct démo",Chaîne de test B (Tears of Steel, HLS)
+#EXTINF:-1 tvg-id="demo.tos" group-title="Flux d'essai",Flux d'essai B (Tears of Steel, HLS)
 https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8
-#EXTINF:-1 group-title="Films libres de droits",Tears of Steel (2012, Blender Foundation, CC-BY)
-https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov
-#EXTINF:-1 group-title="Films libres de droits",Sintel (bande-annonce, Blender Foundation, CC-BY)
-https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
 #EXTINF:-1 group-title="Films libres de droits",Big Buck Bunny (2008, Blender Foundation, CC-BY)
 https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4
+#EXTINF:-1 group-title="Films libres de droits",Sintel (2010, Blender Foundation, CC-BY)
+https://archive.org/download/Sintel/sintel-2048-stereo.mp4
+#EXTINF:-1 group-title="Films libres de droits",Tears of Steel (2012, Blender Foundation, CC-BY)
+https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov
+#EXTINF:-1 group-title="Films libres de droits",Elephants Dream (2006, Blender Foundation, CC-BY)
+https://archive.org/download/ElephantsDream/ed_1024.mp4
+#EXTINF:-1 group-title="Films libres de droits",Sintel (bande-annonce, CC-BY)
+https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
+#EXTINF:-1 group-title="Films du domaine public",The General (1926, Buster Keaton, domaine public)
+https://archive.org/download/TheGeneral1926/The_General_1926_720p_512kb.mp4
