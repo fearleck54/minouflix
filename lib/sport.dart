@@ -858,24 +858,24 @@ class _SportHeroState extends State<SportHero> {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
-                      Text(sc(e.h), style: T(Device.tv ? 56 : 96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
+                      Text(sc(e.h), style: T(Device.tv ? 48 : 96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Container(width: 26, height: 5, decoration: BoxDecoration(color: const Color(0x66FFFFFF), borderRadius: BorderRadius.circular(3)))),
-                      Text(sc(e.a), style: T(Device.tv ? 56 : 96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
+                      Text(sc(e.a), style: T(Device.tv ? 48 : 96, w: 900, ls: -0.04).copyWith(fontFeatures: _tab)),
                     ]),
                   ),
                   if (e.det.isNotEmpty && !e.live) Text(e.det, style: T(14, w: 650, color: kMut)),
                   const SizedBox(height: 8),
                   Row(children: [
-                    Expanded(child: Row(children: [crestOf(e.h, Device.tv ? 38 : 46), const SizedBox(width: 10), Flexible(child: Text(e.h.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(18, w: 800)))])),
+                    Expanded(child: Row(children: [crestOf(e.h, Device.tv ? 30 : 46), const SizedBox(width: 10), Flexible(child: Text(e.h.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(18, w: 800)))])),
                     const SizedBox(width: 10),
-                    Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [Flexible(child: Text(e.a.short, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: T(18, w: 800))), const SizedBox(width: 10), crestOf(e.a, Device.tv ? 38 : 46)])),
+                    Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [Flexible(child: Text(e.a.short, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: T(18, w: 800))), const SizedBox(width: 10), crestOf(e.a, Device.tv ? 30 : 46)])),
                   ]),
                 ])
               else
                 EvScoreboard(e: e, crest: Device.tv ? 56 : 88, scoreSize: Device.tv ? 42 : 62),
               SizedBox(height: Device.tv ? 5 : 14),
               if (Device.tv)
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [LgIcon(e.lg, size: 30), const SizedBox(width: 9), Text(l.n, style: T(16, w: 750, color: Color.lerp(l.color, Colors.white, 0.75)!))])
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [LgIcon(e.lg, size: 24), const SizedBox(width: 9), Text(l.n, style: T(15, w: 750, color: Color.lerp(l.color, Colors.white, 0.75)!))])
               else
                 Column(mainAxisSize: MainAxisSize.min, children: [
                   LgIcon(e.lg, size: 40),
@@ -1210,11 +1210,12 @@ class _SportTabState extends State<SportTab> {
                 final w = ((c.maxWidth - 24) / 3).floorToDouble();
                 return Wrap(spacing: 12, runSpacing: 12, children: [for (final e in evs) SportCard(e: e, width: w, onLong: () => _follow(e), onTap: () => widget.onOpen(e))]);
               });
-          final main = ListView(padding: const EdgeInsets.fromLTRB(0, 8, 0, 60), children: [
+          // télé : en-têtes et marges resserrés pour que la grande tuile ET la première rangée de matchs tiennent entièrement à l'écran
+          final main = ListView(padding: EdgeInsets.fromLTRB(0, Device.tv ? 0 : 8, 0, 60), children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              padding: EdgeInsets.fromLTRB(20, Device.tv ? 0 : 4, 20, Device.tv ? 2 : 8),
               child: Row(children: [
-                Expanded(child: Text(mine ? 'Mes équipes' : (sp.isEmpty ? 'Tout le sport' : sp), style: T(34, w: 800, ls: -0.02))),
+                Expanded(child: Text(mine ? 'Mes équipes' : (sp.isEmpty ? 'Tout le sport' : sp), style: T(Device.tv ? 30 : 34, w: 800, ls: -0.02))),
                 if (liveCount > 0) Text('● En direct · $liveCount', style: T(18, w: 700, color: const Color(0xFFE5484D))),
               ]),
             ),
@@ -1228,12 +1229,12 @@ class _SportTabState extends State<SportTab> {
             if (lg.isNotEmpty) LeagueBanner(l: lgOf(lg), matches: next.length),
             if (hero != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: SportHero(e: hero, onTap: () => widget.onOpen(hero))),
             if (live.length > 1) ...[
-              Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 10), child: Text('🔴 En direct', style: T(24, w: 750))),
+              Padding(padding: EdgeInsets.fromLTRB(20, Device.tv ? 6 : 14, 20, Device.tv ? 6 : 10), child: Text('🔴 En direct', style: T(24, w: 750))),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: grid(live)),
             ],
             for (final g in groups.entries) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
+                padding: EdgeInsets.fromLTRB(20, Device.tv ? 10 : 26, 20, Device.tv ? 8 : 12),
                 child: Row(children: [Expanded(child: Text(g.key, style: T(24, w: 750, ls: -0.02))), Text('${g.value.length} match${g.value.length > 1 ? 's' : ''}', style: T(16, w: 500, color: kMut))]),
               ),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: grid(g.value)),

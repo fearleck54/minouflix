@@ -129,12 +129,12 @@ class _TvKeyboardState extends State<TvKeyboard> {
   static const _qwerty = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
   static const _sym = ".,@-_/:?=&'!";
 
-  void _add(String c) {
+  void _add(String c, {bool raw = false}) {
     if (widget.max != null && t.length >= widget.max!) return;
     setState(() {
       final ch = t.characters;
       final at = cur.clamp(0, ch.length);
-      t = ch.take(at).toString() + (shift ? c.toUpperCase() : c) + ch.skip(at).toString();
+      t = ch.take(at).toString() + (shift && !raw ? c.toUpperCase() : c) + ch.skip(at).toString();
       cur = at + 1;
       if (shift) shift = false;
     });
@@ -233,8 +233,35 @@ class _TvKeyboardState extends State<TvKeyboard> {
     );
   }
 
+  /// clavier physique (USB / Bluetooth, ou saisie par adb) : les touches tapées s'ajoutent au texte, Retour arrière efface, Entrée valide
+  Widget _physical(Widget child) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, e) {
+          if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+          final k = e.logicalKey;
+          if (k == LogicalKeyboardKey.backspace) {
+            _del();
+            return KeyEventResult.handled;
+          }
+          if (k == LogicalKeyboardKey.enter && e is KeyDownEvent) {
+            if (mounted) Navigator.pop(context, t);
+            return KeyEventResult.handled;
+          }
+          final ch = e.character;
+          if (ch != null && ch.length == 1 && ch.codeUnitAt(0) >= 32 && ch.codeUnitAt(0) != 127 && !(widget.numeric && !'0123456789'.contains(ch))) {
+            _add(ch, raw: true);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: child,
+      );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _physical(_build(context));
+
+  Widget _build(BuildContext context) {
     if (widget.numeric) return _pad();
     final rows = L.azerty ? _azerty : _qwerty;
     final raw = widget.obscure ? '•' * t.characters.length : t;

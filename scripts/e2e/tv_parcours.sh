@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pilote l'appli sur l'émulateur Android TV avec les touches de la télécommande et prend des captures.
 # Usage : tv_parcours.sh "wait:12 shot:accueil down ok wait:2 shot:suite back text:abc"
-# Jetons : wait:N (secondes) · shot:nom · up down left right ok back home menu · text:xxx (clavier) · ret (OK = DPAD_CENTER)
+# Jetons : enter (Entrée du clavier) · wait:N (secondes) · shot:nom · up down left right ok back home menu · text:xxx (clavier) · ret (OK = DPAD_CENTER)
 set -u
 OUT=${OUT:-shots}; mkdir -p "$OUT"
 n=0
@@ -16,6 +16,7 @@ for t in $1; do
     left) adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.6;;
     right) adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.6;;
     ok) adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 1;;
+    enter) adb shell input keyevent KEYCODE_ENTER; sleep 1;;
     back) adb shell input keyevent KEYCODE_BACK; sleep 1;;
     home) adb shell input keyevent KEYCODE_HOME; sleep 1;;
     menu) adb shell input keyevent KEYCODE_MENU; sleep 1;;
