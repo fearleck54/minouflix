@@ -1,5 +1,6 @@
 // traductions françaises → anglaises des textes de l'appli (généré ; les {} sont des valeurs variables)
 const Map<String, String> kEn = {
+  'Un compte existe déjà avec cet e-mail : connecte-toi, ou touche « Mot de passe oublié ? ».': 'Account already exists with this email: sign in, or tap “Forgot password?”.',
   'Renvoyer l\'e-mail': 'Resend the email',
   'Renvoyer l\'e-mail dans {} s': 'Resend the email in {} s',
   'Compte créé. E-mail renvoyé : regarde aussi les courriers indésirables.': 'Account created. Email sent again: check your spam folder too.',

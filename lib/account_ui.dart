@@ -207,8 +207,8 @@ class _AuthState extends State<AuthScreen> {
     }
     setState(() {
       busy = false;
-      msg = e == 'confirm' ? 'Compte créé. Confirme ton e-mail (lien reçu), puis connecte-toi.' : e;
-      if (e == 'confirm') create = false;
+      msg = e == 'confirm' ? 'Compte créé. Confirme ton e-mail (lien reçu), puis connecte-toi.' : (e == 'exists' ? 'Un compte existe déjà avec cet e-mail : connecte-toi, ou touche « Mot de passe oublié ? ».' : e);
+      if (e == 'confirm' || e == 'exists') create = false;
       if (e == 'confirm') _pending = true;
     });
     if (e == 'confirm') _startCool();

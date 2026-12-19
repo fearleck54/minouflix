@@ -56,7 +56,11 @@ class Account {
       final r = await http.post(Uri.parse('$kSbUrl/auth/v1/signup?redirect_to=${Uri.encodeComponent('https://fearleck54.github.io/minouflix/')}'), headers: _h, body: jsonEncode({'email': mail.trim(), 'password': pw})).timeout(const Duration(seconds: 15));
       if (r.statusCode >= 300) return _err(r);
       final m = jsonDecode(r.body) as Map<String, dynamic>;
-      if (m['access_token'] == null) return 'confirm';
+      if (m['access_token'] == null) {
+        final ids = m['identities'];
+        if (ids is List && ids.isEmpty) return 'exists';      // adresse déjà utilisée par un compte confirmé : le serveur ne le dit pas, mais renvoie une liste d'identités vide
+        return 'confirm';
+      }
       await _adopt(m, pw);
       return null;
     } catch (_) {

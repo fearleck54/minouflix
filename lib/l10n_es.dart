@@ -1,5 +1,6 @@
 // traducciones françaises → espagnol (généré)
 const Map<String, String> kEs = {
+  'Un compte existe déjà avec cet e-mail : connecte-toi, ou touche « Mot de passe oublié ? ».': 'Ya existe una cuenta con este correo: inicia sesión o toca «¿Olvidaste tu contraseña?».',
   'Renvoyer l\'e-mail': 'Reenviar el correo',
   'Renvoyer l\'e-mail dans {} s': 'Reenviar el correo en {} s',
   'Compte créé. E-mail renvoyé : regarde aussi les courriers indésirables.': 'Cuenta creada. Correo reenviado: mira también el spam.',

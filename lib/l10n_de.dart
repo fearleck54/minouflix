@@ -1,5 +1,6 @@
 // Übersetzungen Französisch → Deutsch (generiert)
 const Map<String, String> kDe = {
+  'Un compte existe déjà avec cet e-mail : connecte-toi, ou touche « Mot de passe oublié ? ».': 'Mit dieser E-Mail gibt es schon ein Konto: melde dich an oder tippe auf „Passwort vergessen?“.',
   'Renvoyer l\'e-mail': 'E-Mail erneut senden',
   'Renvoyer l\'e-mail dans {} s': 'E-Mail erneut senden in {} s',
   'Compte créé. E-mail renvoyé : regarde aussi les courriers indésirables.': 'Konto erstellt. E-Mail erneut gesendet: schau auch im Spam-Ordner nach.',

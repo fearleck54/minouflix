@@ -236,6 +236,7 @@ $('go1').onclick=async()=>{
     const r=await fetch(SB+url,{method:'POST',headers:hdr(),body:JSON.stringify({email:mail,password:pw})});
     const j=await r.json();
     if(!r.ok)throw err(j);
+    if(!j.access_token&&Array.isArray(j.identities)&&j.identities.length==0){setMode('in');throw 'Un compte existe déjà avec cet e-mail : connecte-toi, ou touche « Mot de passe oublié ? ».';}
     if(!j.access_token){$('resend').classList.remove('hide');throw 'Un e-mail de confirmation vient de t\'être envoyé : clique sur le lien, puis reviens ici et connecte-toi. Regarde aussi dans les courriers indésirables (spam).';}
     S.tok=j.access_token;S.uid=j.user.id;S.mail=j.user.email||mail;S.pw=pw;
     S.key=await derive(pw,'minouflix:'+S.uid);
