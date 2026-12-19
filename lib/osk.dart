@@ -11,6 +11,7 @@ class AppField extends StatefulWidget {
   final TextEditingController controller;
   final InputDecoration decoration;
   final bool obscureText, autocorrect, autofocus;
+  final bool focusFirst;      // télé : le curseur arrive sur ce champ à l'ouverture de l'écran, sans ouvrir le clavier
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
   final ValueChanged<String>? onSubmitted, onChanged;
@@ -26,6 +27,7 @@ class AppField extends StatefulWidget {
     this.obscureText = false,
     this.autocorrect = true,
     this.autofocus = false,
+    this.focusFirst = false,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
     this.onSubmitted,
@@ -91,6 +93,7 @@ class _AppFieldState extends State<AppField> {
         );
         return FocusCard(
           radius: 12,
+          autofocus: widget.focusFirst,
           onTap: _open,
           child: d.isCollapsed == true
               ? Container(

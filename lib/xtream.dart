@@ -653,7 +653,7 @@ Map<String, (List<Item>, String)> encodeBulk(Map<String, List<Item>> by) => {for
     if (line.startsWith('#')) continue;
     if (cur == null) continue;
     final low = line.toLowerCase();
-    final isVod = low.contains('/movie/') || low.contains('/series/') || low.endsWith('.mp4') || low.endsWith('.mkv') || low.endsWith('.avi');
+    final isVod = low.contains('/movie/') || low.contains('/series/') || low.endsWith('.mp4') || low.endsWith('.mkv') || low.endsWith('.avi') || low.endsWith('.mov') || low.endsWith('.m4v') || low.endsWith('.webm') || low.endsWith('.wmv') || low.endsWith('.mpg') || low.endsWith('.mpeg');
     final k = isVod ? Kind.vod : Kind.live;
     var h = 0x811c9dc5;
     for (final u in line.codeUnits) {

@@ -34,4 +34,15 @@ void main() {
     final u = x.timeshiftUrl(7, DateTime.utc(2026, 11, 14, 20, 5).millisecondsSinceEpoch ~/ 1000, DateTime.utc(2026, 11, 14, 21, 5).millisecondsSinceEpoch ~/ 1000);
     expect(u, 'http://srv/timeshift/u/p/90/2026-11-14:20-05/7.ts');
   });
+
+  test('playlist M3U : .mov, .m4v et .webm sont des films, pas des chaînes', () {
+    const txt = '#EXTM3U\n'
+        '#EXTINF:-1 group-title="Films",Film A\nhttp://srv/a.mov\n'
+        '#EXTINF:-1 group-title="Films",Film B\nhttp://srv/b.m4v\n'
+        '#EXTINF:-1 group-title="Films",Film C\nhttp://srv/c.webm\n'
+        '#EXTINF:-1 group-title="Chaînes",Direct\nhttp://srv/d.m3u8\n';
+    final r = parseM3u(Uint8List.fromList(utf8.encode(txt)))!;
+    expect(r.$1[Kind.vod.index]!['Films']!.length, 3);
+    expect(r.$1[Kind.live.index]!['Chaînes']!.length, 1);
+  });
 }

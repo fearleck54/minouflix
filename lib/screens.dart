@@ -122,16 +122,19 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final form = <Widget>[
       if (!widget.adding) ...[
-        AppField(controller: prenom, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Nom du profil (pour « Bonjour … »)', border: const OutlineInputBorder(), isDense: Device.tv, contentPadding: Device.tv ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null)),
+        AppField(controller: prenom, focusFirst: true, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Nom du profil (pour « Bonjour … »)', border: const OutlineInputBorder(), isDense: Device.tv, contentPadding: Device.tv ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null)),
         SizedBox(height: Device.tv ? 8 : 14),
       ],
-      SegmentedButton<bool>(
-        segments: const [ButtonSegment(value: false, label: Text('Identifiants')), ButtonSegment(value: true, label: Text('Playlist M3U'))],
-        selected: {m3u},
-        onSelectionChanged: (v) => setState(() => m3u = v.first),
-      ),
+      if (Device.tv)
+        TvSegmented(labels: [L.tr('Identifiants'), L.tr('Playlist M3U')], selected: m3u ? 1 : 0, onChanged: (i) => setState(() => m3u = i == 1))
+      else
+        SegmentedButton<bool>(
+          segments: const [ButtonSegment(value: false, label: Text('Identifiants')), ButtonSegment(value: true, label: Text('Playlist M3U'))],
+          selected: {m3u},
+          onSelectionChanged: (v) => setState(() => m3u = v.first),
+        ),
       SizedBox(height: Device.tv ? 8 : 14),
-      AppField(controller: server, keyboardType: TextInputType.url, autocorrect: false, onSubmitted: (_) => m3u ? go() : null, decoration: InputDecoration(labelText: m3u ? 'Adresse de la playlist (http://….m3u)' : 'Adresse du serveur (http://…)', border: const OutlineInputBorder(), isDense: Device.tv, contentPadding: Device.tv ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null)),
+      AppField(controller: server, focusFirst: widget.adding, keyboardType: TextInputType.url, autocorrect: false, onSubmitted: (_) => m3u ? go() : null, decoration: InputDecoration(labelText: m3u ? 'Adresse de la playlist (http://….m3u)' : 'Adresse du serveur (http://…)', border: const OutlineInputBorder(), isDense: Device.tv, contentPadding: Device.tv ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null)),
       if (!m3u) ...[
         SizedBox(height: Device.tv ? 8 : 14),
         AppField(controller: user, autocorrect: false, decoration: InputDecoration(labelText: 'Identifiant', border: const OutlineInputBorder(), isDense: Device.tv, contentPadding: Device.tv ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : null)),

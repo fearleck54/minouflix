@@ -2240,6 +2240,36 @@ class _LargeTitleState extends State<LargeTitle> {
 }
 
 
+/// choix à deux ou trois segments, utilisable à la télécommande (le segment sous le curseur est entouré, comme les autres éléments)
+class TvSegmented extends StatelessWidget {
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onChanged;
+  const TvSegmented({super.key, required this.labels, required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 10, runSpacing: 8, children: [
+        for (final (i, l) in labels.indexed)
+          FocusCard(
+            radius: 99,
+            focusScale: 1.0,
+            onTap: () => onChanged(i),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(99),
+                color: i == selected ? kAccent : const Color(0x1AFFFFFF),
+                border: Border.all(color: i == selected ? Colors.transparent : const Color(0x33FFFFFF)),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (i == selected) const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.check_rounded, size: 20, color: Colors.white)),
+                Text(l, style: T(17, w: 700, color: i == selected ? Colors.white : kText)),
+              ]),
+            ),
+          ),
+      ]);
+}
+
 /// ligne de menu à la télécommande (colonne de gauche : filtres, thèmes…) : grande, lisible, sélection nette
 class TvMenuItem extends StatelessWidget {
   final String label;
