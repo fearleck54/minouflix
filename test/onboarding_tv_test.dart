@@ -82,4 +82,36 @@ void main() {
     expect(done, isTrue, reason: 'le parcours se termine');
     await t.pump(const Duration(seconds: 4));      // laisse partir l'enregistrement différé des réglages
   });
+
+  testWidgets('configuration télé : Retour revient en arrière à chaque étape, puis à l\'écran d\'avant', (t) async {
+    t.view.physicalSize = const Size(1920, 1080);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    var back = false;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: OnboardingFlow(onDone: () {}, onBack: () => back = true))));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Quelle langue préfères-tu ?'), findsOneWidget);
+    // langue → version → goûts
+    await _press(t, LogicalKeyboardKey.arrowLeft);
+    await _press(t, LogicalKeyboardKey.select);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Quelle version préfères-tu ?'), findsOneWidget);
+    await _press(t, LogicalKeyboardKey.select);      // coche le choix sous le curseur
+    await _press(t, LogicalKeyboardKey.arrowLeft);
+    await _press(t, LogicalKeyboardKey.select);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Que regardez-vous ?'), findsOneWidget);
+    // Retour (touche de la télécommande) : goûts → version → langue → écran d'avant
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Quelle version préfères-tu ?'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Quelle langue préfères-tu ?'), findsOneWidget);
+    expect(back, isFalse);
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(seconds: 1));
+    expect(back, isTrue, reason: 'Retour depuis la 1re question rend la main à l\'écran d\'avant');
+    await t.pump(const Duration(seconds: 4));
+  });
 }

@@ -24,8 +24,9 @@ class OnboardingFlow extends StatefulWidget {
   final VoidCallback onDone;
   final bool redo;
   final bool sportOnly;      // Réglages › Sport : seulement sports, compétitions, équipes
+  final VoidCallback? onBack;      // Retour depuis la première question (revenir à l'écran d'avant)
   final int sportPart;      // 0 = sports puis compétitions puis équipes ; 1 = « Championnats et sports » (sports puis compétitions) ; 2 = « Mes équipes » seulement
-  const OnboardingFlow({super.key, required this.onDone, this.redo = false, this.sportOnly = false, this.sportPart = 0});
+  const OnboardingFlow({super.key, required this.onDone, this.redo = false, this.sportOnly = false, this.sportPart = 0, this.onBack});
   @override
   State<OnboardingFlow> createState() => _OnboardingFlowState();
 }
@@ -243,6 +244,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           if (didPop) return;
           if (step > _first) {
             go(_prev(step));
+          } else if (widget.onBack != null) {
+            widget.onBack!();
           } else if (_editing) {
             widget.onDone();
           }
@@ -301,7 +304,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     Widget? extra,
   }) {
     final pos = _seq.indexOf(step);
-    final head = _OnbHead(step: pos, total: _steps, onBack: step > _first ? () => go(_prev(step)) : (_editing ? () => Navigator.maybePop(context) : null), onSkip: skip ? () => step != _seq.last ? go(_next(step)) : widget.sportOnly ? widget.onDone() : _finish() : null);
+    final head = _OnbHead(step: pos, total: _steps, onBack: step > _first ? () => go(_prev(step)) : (widget.onBack != null ? widget.onBack : (_editing ? () => Navigator.maybePop(context) : null)), onSkip: skip ? () => step != _seq.last ? go(_next(step)) : widget.sportOnly ? widget.onDone() : _finish() : null);
     final titleW = [
       _In(i: 0, child: mat(_t('ÉTAPE ${pos + 1} SUR $_steps', 'STEP ${pos + 1} OF $_steps'), T(12, w: 700, color: kAccent, ls: 0.12))),
       const SizedBox(height: 10),

@@ -174,7 +174,8 @@ class CategoriesScreen extends StatefulWidget {
   final VoidCallback onDone;
   final VoidCallback? onCancel;     // changement depuis les réglages : Retour garde l'ancienne sélection
   final VoidCallback? onEditSource;     // première connexion : revenir corriger l'adresse ou les identifiants
-  const CategoriesScreen({super.key, required this.creds, required this.onDone, this.onCancel, this.onEditSource});
+  final VoidCallback? onBack;     // première connexion : Retour revient aux questions de configuration
+  const CategoriesScreen({super.key, required this.creds, required this.onDone, this.onCancel, this.onEditSource, this.onBack});
   @override
   State<CategoriesScreen> createState() => _CategoriesScreenState();
 }
@@ -311,9 +312,14 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final tv = Device.tv;
     final searching = filter.isNotEmpty;
     return PopScope(
-      canPop: widget.onCancel == null,
+      canPop: widget.onCancel == null && widget.onBack == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) widget.onCancel?.call();
+        if (didPop) return;
+        if (widget.onCancel != null) {
+          widget.onCancel!();
+        } else {
+          widget.onBack?.call();
+        }
       },
       child: Scaffold(
         body: error != null

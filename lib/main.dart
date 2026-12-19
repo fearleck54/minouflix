@@ -253,6 +253,7 @@ class _BootState extends State<Boot> {
   bool pick = false;      // « Changer les catégories » depuis les réglages
   bool restoring = false;
   bool _warmed = false;
+  bool _redoOnb = false;      // Retour depuis le choix des catégories : on revoit les questions de configuration
   bool authed = _authed();   // sinon : écran de connexion
   static bool _authed() => Account.signedIn || _demo.isNotEmpty || Store.flag('noacct', false);
 
@@ -312,7 +313,20 @@ class _BootState extends State<Boot> {
     if (!loaded) return BrandIntro(gate: _gate);
     if (restoring) return BrandIntro(gate: _gate, status: 'Connexion à ton compte…');
     if (!authed) return AuthScreen(onDone: _afterAuth);
-    if (creds == null) return LoginScreen(onDone: (c) => setState(() => creds = c));
+    if (creds == null) {
+      final login = LoginScreen(onDone: (c) => setState(() => creds = c));
+      if (Account.signedIn || !Store.flag('noacct', false)) return login;
+      // sans compte : Retour revient au choix « créer un compte / se connecter / continuer sans compte »
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          await Store.setFlag('noacct', false);
+          if (mounted) setState(() => authed = _authed());
+        },
+        child: login,
+      );
+    }
     if (!Store.hasSelection && !_warmed) {
       // configuration en cours : on prépare déjà le catalogue (connexion, catégories, playlist) pendant que les questions sont posées
       _warmed = true;
@@ -324,11 +338,12 @@ class _BootState extends State<Boot> {
     // connecté : configuration seulement si le serveur a répondu et que le compte est vide (réseau lent ou absent : jamais)
     final fresh = Account.signedIn ? ((Sync.pulled && !Store.flag('acct_known', false)) || (Store.flag('web_pending', false) && !Store.flag('onb_done', false))) : Store.settingsT == 0;
     if (!Store.hasSelection && !pick && !Store.flag('onb_done', false) && (fresh || Store.str('onb_state').isNotEmpty)) {
-      return OnboardingFlow(onDone: () => setState(() {}));
+      return OnboardingFlow(onDone: () => setState(() {}), onBack: () => setState(() => creds = null));      // Retour depuis la 1re question : on revient corriger la source
     }
+    if (_redoOnb) return OnboardingFlow(redo: true, onDone: () => setState(() => _redoOnb = false), onBack: () => setState(() => _redoOnb = false));
     if (!Store.hasSelection || pick) {
       // la sélection actuelle reste en place tant que la nouvelle n'est pas validée (Retour = annuler)
-      return CategoriesScreen(creds: creds!, onDone: () => setState(() => pick = false), onCancel: Store.hasSelection ? () => setState(() => pick = false) : null, onEditSource: Store.hasSelection ? null : () => setState(() => creds = null));
+      return CategoriesScreen(creds: creds!, onDone: () => setState(() => pick = false), onCancel: Store.hasSelection ? () => setState(() => pick = false) : null, onEditSource: Store.hasSelection ? null : () => setState(() => creds = null), onBack: Store.hasSelection ? null : () => setState(() => _redoOnb = true));
     }
     final home = HomeScreen(
       key: ValueKey('h${Store.activeId}_${Store.profId}'),
