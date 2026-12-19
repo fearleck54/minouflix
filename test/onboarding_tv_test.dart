@@ -80,5 +80,6 @@ void main() {
     await _press(t, LogicalKeyboardKey.select);
     await t.pump(const Duration(seconds: 1));
     expect(done, isTrue, reason: 'le parcours se termine');
+    await t.pump(const Duration(seconds: 4));      // laisse partir l'enregistrement différé des réglages
   });
 }
