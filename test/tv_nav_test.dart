@@ -120,4 +120,38 @@ void main() {
     await _press(t, LogicalKeyboardKey.arrowDown);
     expect(_focused(nodes)?.startsWith('r0-'), isTrue, reason: _focused(nodes));
   });
+
+  testWidgets('colonne fixe à gauche + liste à droite : → mène au contenu, ← revient à la colonne, jamais à la barre du haut', (t) async {
+    t.view.physicalSize = const Size(1920, 1080);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final n = <String, FocusNode>{};
+    Widget card(String k, {bool af = false}) => SizedBox(width: 200, height: 100, child: FocusCard(focusNode: n[k] = FocusNode(), autofocus: af, onTap: () {}, child: const SizedBox(width: 190, height: 90)));
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Column(children: [
+          SizedBox(height: 90, child: Row(children: [card('top0'), card('top1')])),      // barre du haut
+          Expanded(
+            child: Row(children: [
+              SizedBox(width: 260, child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [card('a', af: true), card('b'), card('c')])),      // colonne fixe, pas dans une liste
+              Expanded(
+                child: ListView(children: [
+                  Row(children: [card('r0c0'), card('r0c1')]),
+                  Row(children: [card('r1c0'), card('r1c1')]),
+                  Row(children: [card('r2c0'), card('r2c1')]),
+                ]),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(_focused(n), 'a');
+    await _press(t, LogicalKeyboardKey.arrowRight);
+    expect(_focused(n), isNotNull);
+    expect(_focused(n)!.startsWith('r'), isTrue, reason: '→ depuis la colonne fixe mène au contenu');
+    await _press(t, LogicalKeyboardKey.arrowLeft);
+    expect(_focused(n), anyOf('a', 'b', 'c'), reason: '← depuis le contenu revient à la colonne, pas à la barre du haut');
+  });
 }

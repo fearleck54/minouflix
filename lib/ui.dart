@@ -277,6 +277,20 @@ class _FocusCardState extends State<FocusCard> {
           best = others.first;
         }
       }
+      // colonne fixe (hors liste défilante : « Continuer », colonne de gauche…) de l'autre côté : on y passe, ou on en revient, au plus près en hauteur
+      // (la barre du haut, au-dessus de 140 px, est exclue : on n'y saute jamais depuis une liste)
+      if (best == null && me.center.dy > 140) {
+        final side = [
+          for (final n in cand)
+            if ((right ? rc(n).center.dx > me.center.dx : rc(n).center.dx < me.center.dx) && rc(n).center.dy > 140 && (mine == null ? vs(n) != null : vs(n) == null)) n
+        ];
+        if (side.isNotEmpty) {
+          final pf = side.where(_isPref).toList();
+          final pool = pf.isNotEmpty ? pf : side;
+          pool.sort((x, y) => (rc(x).center.dy - me.center.dy).abs().compareTo((rc(y).center.dy - me.center.dy).abs()));
+          best = pool.first;
+        }
+      }
       if (best == null && mine == null) return true;      // bout de la barre du haut (réglages, recherche…) : on ne descend pas à la ligne du dessous
       if (best == null && sc != null && (sc.axisDirection == AxisDirection.left || sc.axisDirection == AxisDirection.right)) return true;      // bout de rangée : on ne bouge pas
       if (best == null) return false;      // pas de rangée défilante : navigation habituelle (colonne de gauche → grille…)
