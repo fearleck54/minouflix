@@ -5843,7 +5843,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   const SizedBox(height: 6),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 460),
-                    child: Text(_oneScreen ? 'Attention : un autre appareil est peut-être en cours de lecture (ta source n\'autorise qu\'un écran à la fois). Je lui demande de s\'arrêter, puis je relance (quelques secondes). Si ça ne marche pas, ferme MinouFlix sur l\'autre appareil.' : '${_fail!} Vérifie ta connexion ; le serveur peut aussi être saturé.', textAlign: TextAlign.center, style: T(15, color: kMut, h: 1.4)),
+                    child: Text(_oneScreen ? 'Attention : un autre appareil est peut-être en cours de lecture (ta source n\'autorise qu\'un écran à la fois). Je lui demande de s\'arrêter, puis je relance (quelques secondes). Si ça ne marche pas, ferme MinouFlix sur l\'autre appareil.' : '${L.tr(_fail!)} ${L.tr('Vérifie ta connexion ; le serveur peut aussi être saturé.')}', textAlign: TextAlign.center, style: T(15, color: kMut, h: 1.4)),
                   ),
                   const SizedBox(height: 20),
                   Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [

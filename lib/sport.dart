@@ -431,7 +431,7 @@ String whenLabel(Ev e, {bool day = true}) {
   final n = DateTime.now();
   final d0 = DateTime(n.year, n.month, n.day), d1 = DateTime(t.year, t.month, t.day);
   final diff = d1.difference(d0).inDays;
-  final dn = diff == 0 ? 'Aujourd\'hui' : diff == 1 ? 'Demain' : diff == -1 ? 'Hier' : '${_jours[t.weekday - 1]} ${t.day}';
+  final dn = diff == 0 ? L.tr('Aujourd\'hui') : diff == 1 ? L.tr('Demain') : diff == -1 ? L.tr('Hier') : '${L.tr(_jours[t.weekday - 1])} ${t.day}';
   return '$dn · $hm';
 }
 
@@ -688,9 +688,9 @@ String dayTitle(Ev e) {
   final t = DateTime.fromMillisecondsSinceEpoch(e.ts * 1000);
   final n = DateTime.now();
   final diff = DateTime(t.year, t.month, t.day).difference(DateTime(n.year, n.month, n.day)).inDays;
-  if (diff == 0) return 'Aujourd\'hui';
-  if (diff == 1) return 'Demain';
-  return '${_jfull[t.weekday - 1]} ${t.day} ${_mois[t.month - 1]}';
+  if (diff == 0) return L.tr('Aujourd\'hui');
+  if (diff == 1) return L.tr('Demain');
+  return '${L.tr(_jfull[t.weekday - 1])} ${t.day} ${L.tr(_mois[t.month - 1])}';
 }
 
 /// décor de la grande carte : projecteurs en haut, terrain (ou piste) en bas ; dessin simple, sans image ni flou (léger pour les boîtiers)
@@ -1215,7 +1215,7 @@ class _SportTabState extends State<SportTab> {
             Padding(
               padding: EdgeInsets.fromLTRB(20, Device.tv ? 0 : 4, 20, Device.tv ? 2 : 8),
               child: Row(children: [
-                Expanded(child: Text(mine ? 'Mes équipes' : (sp.isEmpty ? 'Tout le sport' : sp), style: T(Device.tv ? 30 : 34, w: 800, ls: -0.02))),
+                Expanded(child: Text(mine ? L.tr('Mes équipes') : (sp.isEmpty ? L.tr('Tout le sport') : sp), style: T(Device.tv ? 30 : 34, w: 800, ls: -0.02))),
                 if (liveCount > 0) Text('● En direct · $liveCount', style: T(18, w: 700, color: const Color(0xFFE5484D))),
               ]),
             ),
@@ -1235,7 +1235,7 @@ class _SportTabState extends State<SportTab> {
             for (final g in groups.entries) ...[
               Padding(
                 padding: EdgeInsets.fromLTRB(20, Device.tv ? 10 : 26, 20, Device.tv ? 8 : 12),
-                child: Row(children: [Expanded(child: Text(g.key, style: T(24, w: 750, ls: -0.02))), Text('${g.value.length} match${g.value.length > 1 ? 's' : ''}', style: T(16, w: 500, color: kMut))]),
+                child: Row(children: [Expanded(child: Text(g.key, style: T(24, w: 750, ls: -0.02))), Text(g.value.length > 1 ? L.tr('{} matchs').replaceFirst('{}', '${g.value.length}') : L.tr('1 match'), style: T(16, w: 500, color: kMut))]),
               ),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: grid(g.value)),
             ],
@@ -1290,7 +1290,7 @@ class _SportTabState extends State<SportTab> {
           for (final g in groups.entries) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
-              child: Row(children: [Expanded(child: Text(g.key, style: T(19, w: 700, ls: -0.02))), Text('${g.value.length} match${g.value.length > 1 ? 's' : ''}', style: T(14, w: 500, color: kMut))]),
+              child: Row(children: [Expanded(child: Text(g.key, style: T(19, w: 700, ls: -0.02))), Text(g.value.length > 1 ? L.tr('{} matchs').replaceFirst('{}', '${g.value.length}') : L.tr('1 match'), style: T(14, w: 500, color: kMut))]),
             ),
             SizedBox(height: wide ? 92 : 78, child: HRail(itemCount: g.value.length, itemBuilder: (_, i) => SportCard(e: g.value[i], width: cw, noDay: true, onLong: () => _follow(g.value[i]), onTap: () => widget.onOpen(g.value[i])))),
           ],
