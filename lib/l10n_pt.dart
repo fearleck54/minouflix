@@ -1,5 +1,14 @@
 // traduções francês → português (gerado)
 const Map<String, String> kPt = {
+  'Apparence': 'Aparência',
+  'Bibliothèque': 'Biblioteca',
+  'Avancé': 'Avançado',
+  'Actualisation automatique': 'Atualização automática',
+  '1 jour': '1 dia',
+  '1 semaine': '1 semana',
+  'À la main': 'Manual',
+  '{} jours': '{} dias',
+  '{} h': '{} h',
   'janvier': 'janeiro',
   'mars': 'março',
   'avril': 'abril',

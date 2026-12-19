@@ -1,5 +1,14 @@
 // Übersetzungen Französisch → Deutsch (generiert)
 const Map<String, String> kDe = {
+  'Apparence': 'Darstellung',
+  'Bibliothèque': 'Mediathek',
+  'Avancé': 'Erweitert',
+  'Actualisation automatique': 'Automatisch aktualisieren',
+  '1 jour': '1 Tag',
+  '1 semaine': '1 Woche',
+  'À la main': 'Manuell',
+  '{} jours': '{} Tage',
+  '{} h': '{} Std.',
   'janvier': 'Januar',
   'mars': 'März',
   'avril': 'April',

@@ -1,5 +1,14 @@
 // traducciones françaises → espagnol (généré)
 const Map<String, String> kEs = {
+  'Apparence': 'Apariencia',
+  'Bibliothèque': 'Biblioteca',
+  'Avancé': 'Avanzado',
+  'Actualisation automatique': 'Actualización automática',
+  '1 jour': '1 día',
+  '1 semaine': '1 semana',
+  'À la main': 'Manual',
+  '{} jours': '{} días',
+  '{} h': '{} h',
   'janvier': 'enero',
   'mars': 'marzo',
   'avril': 'abril',

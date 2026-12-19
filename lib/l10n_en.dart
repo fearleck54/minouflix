@@ -1,5 +1,14 @@
 // traductions françaises → anglaises des textes de l'appli (généré ; les {} sont des valeurs variables)
 const Map<String, String> kEn = {
+  'Apparence': 'Appearance',
+  'Bibliothèque': 'Library',
+  'Avancé': 'Advanced',
+  'Actualisation automatique': 'Auto refresh',
+  '1 jour': '1 day',
+  '1 semaine': '1 week',
+  'À la main': 'Manual',
+  '{} jours': '{} days',
+  '{} h': '{} h',
   'janvier': 'january',
   'mars': 'march',
   'avril': 'april',
