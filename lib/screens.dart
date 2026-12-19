@@ -670,6 +670,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final Xtream x = Xtream(widget.creds);
   final libs = <Kind, Lib>{};
   List<Chan> chans = [];
+  bool? _cold;
   final busy = <Kind>{for (final k in Kind.values) if ((Store.selection(k) ?? []).isNotEmpty) k};     // jusqu'à la lecture du cache
   final _details = <String, Future<Detail?>>{};
   late Future<List<Ev>> sport = fetchSport(Store.sportKeys);
@@ -1329,7 +1330,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final pad = MediaQuery.paddingOf(context);
     final kid = Store.kid;
     final empty = libs.values.every((l) => l.rows.isEmpty) && chans.isEmpty;
-    if (empty && busy.isNotEmpty) {
+    // premier chargement (rien en cache) : on n'ouvre l'appli que lorsque tout est prêt (direct, films, séries), pas dès la première rangée reçue
+    _cold ??= empty && busy.isNotEmpty;
+    if (busy.isEmpty) _cold = false;
+    if ((empty || _cold == true) && busy.isNotEmpty) {
       return Scaffold(
         body: ValueListenableBuilder<(int, int)>(
           valueListenable: progress,
@@ -1337,7 +1341,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             // durée restante mesurée (pas devinée) : après quelques catégories reçues
             final el = DateTime.now().difference(_t0).inSeconds;
             final left = p.$1 >= 3 && p.$2 > p.$1 ? el * (p.$2 - p.$1) ~/ p.$1 : -1;
-            return LoadingScreen(status: p.$2 > 0 ? 'Chargement du catalogue… ${p.$1}/${p.$2} catégories${left >= 0 ? ' · encore ${etaLabel(left)}' : ''}' : 'Chargement du catalogue…');
+            final steps = [for (final k in Kind.values) if ((Store.selection(k) ?? []).isNotEmpty) '${k.label} ${busy.contains(k) ? '…' : '✓'}'].join('  ·  ');
+            return LoadingScreen(status: '${p.$2 > 0 ? 'Chargement du catalogue… ${p.$1}/${p.$2} catégories${left >= 0 ? ' · encore ${etaLabel(left)}' : ''}' : 'Chargement du catalogue…'}${steps.isEmpty ? '' : '\n$steps'}');
           },
         ),
       );
@@ -4337,13 +4342,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _soundCheck();
     _openedAt = DateTime.now();
     final t0 = _openedAt;
-    player.stream.position.firstWhere((Duration p) => p > Duration.zero).timeout(const Duration(seconds: 60)).then((_) => Journal.add('Lecture : démarrée en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''})')).catchError((_) {});
+    player.stream.position.firstWhere((Duration p) => p > Duration.zero).timeout(const Duration(seconds: 60)).then((_) {
+      _slowT?.cancel();
+      _vTried = 0;
+      if (mounted && _tryNote != null) setState(() => _tryNote = null);
+      Journal.add('Lecture : démarrée en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''})');
+    }).catchError((_) {});
     if (_fail != null) {
       setState(() => _fail = null);
       _main.requestFocus();
     }
     _watch?.cancel();
-    _watch = Timer(const Duration(seconds: 15), () {
+    _slowT?.cancel();
+    _slowT = Timer(const Duration(seconds: 6), () {
+      if (mounted && _fail == null && player.state.position == Duration.zero) setState(() => _tryNote = 'Démarrage lent…');
+    });
+    _watch = Timer(Duration(seconds: _live ? 10 : 12), () {
       if (!mounted || _fail != null) return;
       if (player.state.position == Duration.zero && player.state.duration == Duration.zero) _failed('Le flux ne démarre pas.');
     });
@@ -4365,8 +4379,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   List<StreamSubscription>? _dbg;
 
   // direct : si une chaîne ne repart pas, on passe seul à une autre version (HD → SD, doublon…), puis on revient à la meilleure plus tard
-  int _altTried = 0, _backMin = 3;
+  int _altTried = 0, _backMin = 3, _vTried = 0;
   bool _adjNote = false;
+  String? _tryNote;      // message pendant qu'on cherche une source qui démarre (démarrage lent, essai d'une autre source…)
+  Timer? _slowT;
   Timer? _backT, _stableT, _noteT;
 
   void _adjNoteShow() {
@@ -4432,7 +4448,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final from = _alt;
       _alt = (_alt + 1) % _alts.length;
       Journal.add('Direct : bascule automatique vers une autre version ($why)');
-      setState(() {});
+      setState(() => _tryNote = 'Cette source ne répond pas · version ${_altTried + 1} sur ${_alts.length}');
       _adjNoteShow();
       _open(_alts[_alt].$2);
       _backSchedule();
@@ -4440,6 +4456,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (from == _alt) _altTried = _alts.length;
       return;
     }
+    // film : toutes les autres versions (qualité / source) avant d'abandonner
+    if (!_live && widget.vers.length > 1 && _vTried < widget.vers.length - 1) {
+      _vTried++;
+      final nx = (_ver + 1) % widget.vers.length;
+      Journal.add('Film : essai d\'une autre version ($why), ${_vTried + 1}/${widget.vers.length}');
+      setState(() => _tryNote = 'Cette source ne répond pas · version ${_vTried + 1} sur ${widget.vers.length}');
+      unawaited(_switchVersion(nx));
+      return;
+    }
+    final tried = _live ? _alts.length : widget.vers.length;
+    if (tried > 1) why = '$why Les $tried versions disponibles ont toutes été essayées.';
     Journal.add('Lecture impossible : $why');
     if (_mpvLog.isNotEmpty) Journal.add('Détail du lecteur', _mpvLog.join(' | '));
     setState(() => _fail = why);
@@ -5344,6 +5371,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _logSub?.cancel();
     _endSub?.cancel();
     _watch?.cancel();
+    _slowT?.cancel();
     _retryNode.dispose();
     _main.dispose();
     _tvT?.cancel();
@@ -5824,6 +5852,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     _OvBtn(node: _failNodes[1], label: 'Retour', onTap: () => Navigator.pop(context)),
                   ]),
                 ]),
+              ),
+            ),
+          if (_tryNote != null && _fail == null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: Device.tv ? 56 : 44,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(14, 9, 18, 9),
+                    decoration: BoxDecoration(color: const Color(0xB30A0D14), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x26FFFFFF), width: 0.8)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)),
+                      const SizedBox(width: 11),
+                      Text(_tryNote!, style: T(14, w: 650)),
+                    ]),
+                  ),
+                ),
               ),
             ),
           if (_adjNote)

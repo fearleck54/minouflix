@@ -123,6 +123,27 @@ class Side {
   const Side(this.name, this.short, this.logo, this.score, [this.color]);
 }
 
+/// écusson d'une équipe ; sans logo (ou logo pas encore arrivé) : pastille aux couleurs du club avec ses initiales, jamais un vide
+Widget crestOf(Side x, double s) {
+  if (x.logo.isEmpty) return _initialsBadge(x, s);
+  if (x.logo.startsWith('asset:')) return _logo(x.logo, s: s);
+  return netLogo(x.logo, s, fallback: _initialsBadge(x, s));
+}
+
+Widget _initialsBadge(Side x, double s) {
+  final words = x.short.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  final ini = (words.length >= 2 ? '${words[0][0]}${words[1][0]}' : (words.isEmpty ? '?' : x.short.trim().substring(0, x.short.trim().length >= 2 ? 2 : 1))).toUpperCase();
+  final c = Color(x.color ?? 0xFF3A4668);
+  final dark = c.computeLuminance() < 0.5;
+  return Container(
+    width: s,
+    height: s,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c, Color.lerp(c, Colors.black, 0.35)!]), border: Border.all(color: Colors.white24, width: s > 40 ? 2 : 1)),
+    child: Text(ini, style: T(s * 0.38, w: 800, color: dark ? Colors.white : const Color(0xFF111111))),
+  );
+}
+
 class Ev {
   final String id, lg, st, det, lieu;
   final int ts;
@@ -497,7 +518,7 @@ class SportCard extends StatelessWidget {
           Widget row(Side s, bool lost) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2.5),
                 child: Row(children: [
-                  _logo(s.logo, s: 20 * z),
+                  crestOf(s, 20 * z),
                   const SizedBox(width: 9),
                   Expanded(child: Text(s.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(14 * z, w: star.contains(s.name.toLowerCase()) ? 800 : 600, color: lost ? kMut : kText))),
                   if (star.contains(s.name.toLowerCase())) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.star_rounded, size: 13, color: Color(0xFFFFC857))),
@@ -734,7 +755,7 @@ class EvScoreboard extends StatelessWidget {
       ]);
     }
     Widget side(Side x) => Column(mainAxisSize: MainAxisSize.min, children: [
-          _logo(x.logo, s: crest),
+          crestOf(x, crest),
           const SizedBox(height: 8),
           Text(x.short, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(15, w: 750)),
         ]);

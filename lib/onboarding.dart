@@ -112,16 +112,30 @@ const _verTxt = <String, List<String>>{
 };
 
 class _OnboardingFlowState extends State<OnboardingFlow> {
-  int step = 0, dir = 1;
+  int step = 1, dir = 1;
+  FocusNode? _zoneNow;      // zone des choix de la page affichée (télé)
   final order = <String>[];      // goûts dans l'ordre où ils sont cochés
   final ver = <String>{};
-  List<int> get _seq => widget.sportOnly ? (widget.sportPart == 1 ? const [4, 5] : (widget.sportPart == 2 ? const [6] : const [4, 5, 6])) : [0, 1, 2, 3, if (order.contains('sport')) ...[4, 5, 6], 7];
+  List<int> get _seq => widget.sportOnly ? (widget.sportPart == 1 ? const [4, 5] : (widget.sportPart == 2 ? const [6] : const [4, 5, 6])) : [1, 2, 3, if (order.contains('sport')) ...[4, 5, 6]];      // plus d'écran d'accueil ni de récapitulatif : on va droit aux questions et on termine sur la dernière
   final sports = <String>{};      // sports choisis (étape 4)
   int get _steps => _seq.length;
   int _next(int s) => _seq[(_seq.indexOf(s) + 1).clamp(0, _seq.length - 1)];
   int _prev(int s) => _seq[(_seq.indexOf(s) - 1).clamp(0, _seq.length - 1)];
   bool _busy = false;
-  int get _first => widget.sportOnly ? _seq.first : (widget.redo ? 1 : 0);
+  int get _first => _seq.first;
+
+  /// étape suivante, ou fin du parcours après la dernière
+  void _advance() {
+    if (step == _seq.last) {
+      if (widget.sportOnly) {
+        widget.onDone();
+      } else {
+        _finish();
+      }
+    } else {
+      go(_next(step));
+    }
+  }
   bool get _editing => widget.redo || widget.sportOnly;
 
   bool get reduce => MediaQuery.of(context).disableAnimations;
@@ -129,6 +143,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   void initState() {
     super.initState();
+    _focusSoon();
     if (widget.sportOnly) {
       sports.addAll([for (final k in Store.sportKeys) sportName(lgOf(k))]);
       step = _seq.first;
@@ -138,9 +153,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       ver.addAll(OnbPrefs.ver);
       step = 1;
     } else {
+      step = 1;
       try {
         final j = jsonDecode(Store.str('onb_state')) as Map;
-        step = (j['step'] as num?)?.toInt().clamp(0, 7) ?? 0;
+        final sv = (j['step'] as num?)?.toInt() ?? 1;
+        step = _seq.contains(sv) ? sv : 1;
         sports.addAll([for (final x in (j['sports'] as List? ?? const [])) '$x']);
         order.addAll([for (final x in (j['order'] as List? ?? const [])) '$x']);
         ver.addAll([for (final x in (j['ver'] as List? ?? const [])) '$x']);
@@ -158,6 +175,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       if (step == 6) _loadTeams();
     });
     _save();
+    _focusSoon();
+  }
+
+  /// télé : à chaque étape le curseur doit être sur le premier choix (et non sur « Continuer »), sinon → ne mène nulle part
+  void _focusSoon() {
+    if (!Device.tv) return;
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+      final z = _zoneNow, pf = FocusManager.instance.primaryFocus;
+      if (z == null || (pf != null && z.descendants.contains(pf))) return;
+      _toContent(z);
+    });
   }
 
   Future<void> _finish({bool defaults = false}) async {
@@ -300,6 +329,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           const SizedBox(width: 40),
           Expanded(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: Focus(canRequestFocus: false, skipTraversal: true, child: Builder(builder: (c) {
             zone = Focus.of(c);
+            _zoneNow = zone;
             return content;
           }))))),
         ]),
@@ -451,11 +481,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       title: _t('Que regardez-vous ?', 'What do you watch?'),
       sub: _t('Choisis tout ce qui te plaît, tu pourras changer plus tard.', 'Pick whatever you like, you can change it later.'),
       tv: tv,
-      primary: _t('Continuer', 'Continue'),
+      primary: order.contains('sport') ? _t('Continuer', 'Continue') : _t('Terminer', 'Done'),
       enabled: order.isNotEmpty,
       onPrimary: () {
         if (order.contains('sport') && sports.isEmpty) sports.addAll({for (final k in Store.sportKeys) sportName(lgOf(k))});
-        go(order.contains('sport') ? 4 : 7);
+        order.contains('sport') ? go(4) : _finish();
       },
       content: LayoutBuilder(builder: (context, c) {
         final w = math.min(c.maxWidth, 148.0 * cols + 24);
@@ -708,7 +738,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       sub: _t('Coche tes équipes préférées : leurs matchs sont mis en avant.', 'Tick your favourite teams: their matches are highlighted.'),
       tv: tv,
       primary: widget.sportOnly ? _t('Terminer', 'Done') : _t('Continuer', 'Continue'),
-      onPrimary: () => widget.sportOnly ? widget.onDone() : go(7),
+      onPrimary: () => widget.sportOnly ? widget.onDone() : _finish(),
       content: body(),
     );
   }

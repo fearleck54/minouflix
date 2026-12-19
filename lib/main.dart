@@ -252,6 +252,7 @@ class _BootState extends State<Boot> {
   bool _splashDone = false;      // l'écran de chargement a déjà quitté l'accueil une fois (pas de retour de l'écran à chaque changement de source)
   bool pick = false;      // « Changer les catégories » depuis les réglages
   bool restoring = false;
+  bool _warmed = false;
   bool authed = _authed();   // sinon : écran de connexion
   static bool _authed() => Account.signedIn || _demo.isNotEmpty || Store.flag('noacct', false);
 
@@ -312,6 +313,11 @@ class _BootState extends State<Boot> {
     if (restoring) return BrandIntro(gate: _gate, status: 'Connexion à ton compte…');
     if (!authed) return AuthScreen(onDone: _afterAuth);
     if (creds == null) return LoginScreen(onDone: (c) => setState(() => creds = c));
+    if (!Store.hasSelection && !_warmed) {
+      // configuration en cours : on prépare déjà le catalogue (connexion, catégories, playlist) pendant que les questions sont posées
+      _warmed = true;
+      unawaited(Xtream.prefetch(creds!));
+    }
     if (Account.signedIn && !Store.syncAsked) return SyncChoiceScreen(onDone: () => setState(() {}));
     // nouveau compte : parcours de configuration (langue, version, goûts) avant le choix des catégories ; reprise si interrompu
     // compte déjà connu du serveur : jamais de configuration d'office (elle reste dans Réglages)

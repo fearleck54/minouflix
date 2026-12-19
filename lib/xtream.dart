@@ -197,15 +197,48 @@ class Xtream {
   Map<int, Map<String, List<Item>>>? _pl;
   String _plEpg = '';
 
+  /// dernière playlist analysée, partagée entre les écrans (configuration, choix des catégories, accueil) : elle n'est téléchargée qu'une fois
+  static String? _sharedKey;
+  static DateTime _sharedAt = DateTime(2000);
+  static Future<(Map<int, Map<String, List<Item>>>, String)>? _shared;
+
   Future<void> _loadPl() async {
     if (_pl != null) return;
     final u = Uri.tryParse(c.server.trim());
     if (u == null || !u.hasScheme) throw XtreamError('Adresse de la playlist invalide.');
-    final b = await _bytes(u);
-    final r = await compute(parseM3u, b);
-    if (r == null) throw XtreamError('Ce n\'est pas une playlist M3U lisible.');
-    _pl = r.$1;
-    _plEpg = r.$2;
+    final key = c.server.trim();
+    if (_sharedKey != key || _shared == null || DateTime.now().difference(_sharedAt) > const Duration(minutes: 10)) {
+      _sharedKey = key;
+      _sharedAt = DateTime.now();
+      _shared = () async {
+        final b = await _bytes(u);
+        final r = await compute(parseM3u, b);
+        if (r == null) throw XtreamError('Ce n\'est pas une playlist M3U lisible.');
+        return r;
+      }();
+    }
+    final f = _shared!;
+    try {
+      final r = await f;
+      _pl = r.$1;
+      _plEpg = r.$2;
+    } catch (_) {
+      if (identical(_shared, f)) _shared = null;      // échec : le prochain essai repart de zéro
+      rethrow;
+    }
+  }
+
+  /// listes de catégories déjà demandées pendant la configuration (valables 5 min) : l'écran de choix s'ouvre sans attente
+  static final Map<String, (DateTime, Future<List<Cat>>)> _catMemo = {};
+
+  /// démarre en arrière-plan ce qui ne dépend pas des choix de l'utilisateur : connexion, listes de catégories (ou playlist M3U entière)
+  static Future<void> prefetch(Creds c) async {
+    try {
+      final x = Xtream(c);
+      await x.authenticate();
+      if (c.isM3u) return;
+      await Future.wait([for (final k in Kind.values) x.categories(k)]);
+    } catch (_) {}
   }
 
   Future<dynamic> _get(Uri u, {bool rapide = false}) async {
@@ -319,9 +352,20 @@ class Xtream {
       await _loadPl();
       return [for (final g in (_pl![k.index] ?? const <String, List<Item>>{}).keys) Cat(g, g)];
     }
-    final d = await _get(_api(k.catAction), rapide: true);
-    if (d is! List) return [];
-    return [for (final x in d) if (x is Map) Cat('${x['category_id']}', '${x['category_name']}'.trim())];
+    final mk = '${c.server}|${c.user}|${k.index}';
+    final hit = _catMemo[mk];
+    if (hit != null && DateTime.now().difference(hit.$1) < const Duration(minutes: 5)) return hit.$2;
+    final f = () async {
+      final d = await _get(_api(k.catAction), rapide: true);
+      if (d is! List) return <Cat>[];
+      return [for (final x in d) if (x is Map) Cat('${x['category_id']}', '${x['category_name']}'.trim())];
+    }();
+    _catMemo[mk] = (DateTime.now(), f);
+    f.catchError((_) {
+      _catMemo.remove(mk);
+      return <Cat>[];
+    });
+    return f;
   }
 
   /// une seule catégorie (le reste du catalogue n'est jamais téléchargé) : éléments + copie compacte pour le cache disque.
