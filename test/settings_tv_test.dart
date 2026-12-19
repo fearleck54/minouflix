@@ -78,4 +78,47 @@ void main() {
     expect(picked.length, 2);
     await t.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('Réglages : ouvrir « Langue » depuis la liste (changement de page) puis choisir, puis Retour', (t) async {
+    t.view.physicalSize = const Size(1920, 1080);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final picked = <String>[];
+    await t.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (ctx) => Scaffold(
+          body: ListView(children: [
+            FocusCard(autofocus: true, onTap: () {}, child: const SizedBox(height: 60, child: Text('Version'))),
+            FocusCard(
+              onTap: () => Navigator.push(
+                ctx,
+                softRoute((c) => Scaffold(
+                      body: FocusTraversalGroup(
+                        policy: ReadingOrderTraversalPolicy(),
+                        child: LargeTitle(
+                          title: 'Langue de l\'appli',
+                          onBack: () => Navigator.pop(c),
+                          children: [ChoiceGrid(flags: true, options: [for (final k in L.supported) (k, L.names[k]!)], selected: 'fr', onPick: (v) async => picked.add(v))],
+                        ),
+                      ),
+                    )),
+              ),
+              child: const SizedBox(height: 60, child: Text('Langue de l\'appli')),
+            ),
+          ]),
+        ),
+      ),
+    ));
+    await t.pump(const Duration(seconds: 1));
+    await _press(t, LogicalKeyboardKey.arrowDown);
+    await _press(t, LogicalKeyboardKey.select);
+    await t.pump(const Duration(seconds: 1));
+    expect(_focusOn(t, 'Français'), isTrue, reason: 'à l\'ouverture de la page, le curseur est sur la langue en cours');
+    await _press(t, LogicalKeyboardKey.arrowRight);
+    await _press(t, LogicalKeyboardKey.select);
+    expect(picked, ['en']);
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Version'), findsOneWidget, reason: 'Retour revient à la liste des réglages');
+  });
 }
