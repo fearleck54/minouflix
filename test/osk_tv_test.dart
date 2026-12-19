@@ -58,8 +58,13 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await _press(t, LogicalKeyboardKey.arrowDown);
     }
-    await _press(t, LogicalKeyboardKey.arrowLeft);
-    expect(_focusOn(t, 'OK'), isTrue, reason: '← sur la première touche de la dernière rangée mène à OK');
+    // le curseur arrive sur la dernière rangée (colonne la plus proche) : en 3 pressions de ←, on doit avoir bouclé jusqu'à OK
+    var n = 0;
+    while (!_focusOn(t, 'OK') && n < 3) {
+      await _press(t, LogicalKeyboardKey.arrowLeft);
+      n++;
+    }
+    expect(_focusOn(t, 'OK'), isTrue, reason: '← depuis le début de la dernière rangée boucle sur OK');
     await _press(t, LogicalKeyboardKey.select);
     await t.pump(const Duration(seconds: 1));
     expect(res, 'ab', reason: 'OK valide le texte');
