@@ -6,6 +6,7 @@ set -u
 ADB=$(command -v adb)
 adb() { timeout 30 "$ADB" "$@"; }      # aucune commande adb ne doit bloquer le parcours
 OUT=${OUT:-shots}; mkdir -p "$OUT"
+exec 2>"$OUT/debug.txt"; set -x      # trace de diagnostic jointe aux captures
 n=0
 adb shell am force-stop fr.app.minouflix >/dev/null 2>&1
 adb shell monkey -p fr.app.minouflix -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1
