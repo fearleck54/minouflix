@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Text;
 import 'package:qr_flutter/qr_flutter.dart';
+import 'l10n.dart';
 import 'ui.dart';
 
 /// saisie depuis le téléphone : petit formulaire servi sur le réseau local, protégé par un code ; l'écran affiche un QR code à scanner
@@ -99,7 +100,7 @@ small{display:block;color:#95a0b4;font-size:13px;margin-top:16px;text-align:cent
       child: Row(children: [
         Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: QrImageView(data: '$u/?p=$pin', size: qr, padding: EdgeInsets.zero, backgroundColor: Colors.white)),
         const SizedBox(width: 14),
-        Expanded(child: Text('Plus simple : scanne ce code avec ton téléphone (même Wi-Fi)\nou ouvre $u\net saisis $pin', style: T(14, w: 600))),
+        Expanded(child: Text('${L.tr('Plus simple : scanne ce code avec ton téléphone (même Wi-Fi)')}\n${L.tr('ou ouvre')} $u\n${L.tr('et saisis')} $pin', style: T(14, w: 600))),
       ]),
     );
   }

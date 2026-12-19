@@ -1,5 +1,11 @@
 // traduções francês → português (gerado)
 const Map<String, String> kPt = {
+  'Plus simple : scanne avec ton téléphone': 'Mais fácil: digitaliza com o telemóvel',
+  'Crée ton compte et saisis ton abonnement sur ton téléphone : la télé se connecte toute seule.': 'Cria a conta e introduz a subscrição no telemóvel: a TV liga-se sozinha.',
+  'Pas d\'appareil photo ? Va sur fearleck54.github.io/minouflix et saisis ce code': 'Sem câmara? Vai a fearleck54.github.io/minouflix e introduz este código',
+  'Plus simple : scanne ce code avec ton téléphone (même Wi-Fi)': 'Mais fácil: digitaliza este código com o telemóvel (mesma Wi-Fi)',
+  'ou ouvre': 'ou abre',
+  'et saisis': 'e introduz',
   'Scores masqués': 'Resultados ocultos',
   'Scores affichés': 'Resultados visíveis',
   'Synchronisation': 'Sincronização',

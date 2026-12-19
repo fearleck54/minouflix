@@ -1724,7 +1724,7 @@ class Steps extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: i == current ? kAccent : (i < current ? const Color(0x2E5B8CFF) : const Color(0x14FFFFFF)), borderRadius: BorderRadius.circular(99)),
-                child: Text('${i + 1}. ${_names[i]}', style: T(12.5, w: 700, color: i == current ? Colors.white : (i < current ? const Color(0xFFB9CCFF) : kMut))),
+                child: Text('${i + 1}. ${L.tr(_names[i])}', style: T(12.5, w: 700, color: i == current ? Colors.white : (i < current ? const Color(0xFFB9CCFF) : kMut))),
               ),
               if (i < _names.length - 1) const Icon(Icons.chevron_right_rounded, size: 16, color: kMut),
             ],

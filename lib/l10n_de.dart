@@ -1,5 +1,11 @@
 // Übersetzungen Französisch → Deutsch (generiert)
 const Map<String, String> kDe = {
+  'Plus simple : scanne avec ton téléphone': 'Einfacher: mit dem Handy scannen',
+  'Crée ton compte et saisis ton abonnement sur ton téléphone : la télé se connecte toute seule.': 'Konto erstellen und Abo am Handy eingeben: der Fernseher verbindet sich von selbst.',
+  'Pas d\'appareil photo ? Va sur fearleck54.github.io/minouflix et saisis ce code': 'Keine Kamera? Öffne fearleck54.github.io/minouflix und gib diesen Code ein',
+  'Plus simple : scanne ce code avec ton téléphone (même Wi-Fi)': 'Einfacher: diesen Code mit dem Handy scannen (gleiches WLAN)',
+  'ou ouvre': 'oder öffne',
+  'et saisis': 'und gib ein',
   'Scores masqués': 'Ergebnisse verborgen',
   'Scores affichés': 'Ergebnisse sichtbar',
   'Synchronisation': 'Synchronisierung',

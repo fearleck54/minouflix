@@ -1,5 +1,11 @@
 // traducciones françaises → espagnol (généré)
 const Map<String, String> kEs = {
+  'Plus simple : scanne avec ton téléphone': 'Más fácil: escanea con tu móvil',
+  'Crée ton compte et saisis ton abonnement sur ton téléphone : la télé se connecte toute seule.': 'Crea tu cuenta e introduce tu suscripción en el móvil: la tele se conecta sola.',
+  'Pas d\'appareil photo ? Va sur fearleck54.github.io/minouflix et saisis ce code': '¿Sin cámara? Ve a fearleck54.github.io/minouflix e introduce este código',
+  'Plus simple : scanne ce code avec ton téléphone (même Wi-Fi)': 'Más fácil: escanea este código con tu móvil (misma Wi-Fi)',
+  'ou ouvre': 'o abre',
+  'et saisis': 'e introduce',
   'Scores masqués': 'Marcadores ocultos',
   'Scores affichés': 'Marcadores visibles',
   'Synchronisation': 'Sincronización',
