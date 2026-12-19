@@ -1,5 +1,10 @@
 // Übersetzungen Französisch → Deutsch (generiert)
 const Map<String, String> kDe = {
+  'Charger': 'Laden',
+  'TOUTES LES CATÉGORIES · {}': 'ALLE KATEGORIEN · {}',
+  'AUTRES · {}': 'ANDERE · {}',
+  'COCHÉES · {}': 'AUSGEWÄHLT · {}',
+  'POUR TOI · {}': 'FÜR DICH · {}',
   'Un compte existe déjà avec cet e-mail : connecte-toi, ou touche « Mot de passe oublié ? ».': 'Mit dieser E-Mail gibt es schon ein Konto: melde dich an oder tippe auf „Passwort vergessen?“.',
   'Renvoyer l\'e-mail': 'E-Mail erneut senden',
   'Renvoyer l\'e-mail dans {} s': 'E-Mail erneut senden in {} s',

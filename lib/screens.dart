@@ -363,7 +363,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                   if (widget.onCancel != null) ...[RoundButton(size: 44, label: 'Retour', onTap: widget.onCancel, child: const Ic('back', size: 20)), const SizedBox(width: 12)],
                                   Expanded(child: Text('Catégories', style: T(34, w: 800, ls: -0.04))),
                                   // télé : « Charger » tout en haut, sans avoir à descendre toute la liste à la télécommande
-                                  PillButton(label: total == 0 ? 'Charger' : 'Charger ($total)', icon: 'play', primary: true, height: 48, onTap: total == 0 ? () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Coche au moins une catégorie.'))) : save),
+                                  PillButton(label: total == 0 ? L.tr('Charger') : L.tr('Charger ({})').replaceFirst('{}', '$total'), icon: 'play', primary: true, height: 48, onTap: total == 0 ? () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Coche au moins une catégorie.'))) : save),
                                 ]),
                                 const SizedBox(height: 4),
                                 Text(OnbPrefs.tastes.isNotEmpty ? 'On a coché ce qui correspond à tes choix. Touche une carte pour la cocher ou la décocher.' : 'Seules les catégories cochées sont téléchargées. Tu pourras les changer dans Réglages.', style: T(14, color: kMut, h: 1.35)),
@@ -372,7 +372,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                 if (tv)
                                   Wrap(spacing: 10, runSpacing: 10, children: [
                                     for (var i = 0; i < Kind.values.length; i++)
-                                      _CatChip(label: '${Kind.values[i].label} · ${picked[Kind.values[i]]!.length}', on: i == ki, onTap: () => setState(() => ki = i)),
+                                      _CatChip(label: '${L.tr(Kind.values[i].label)} · ${picked[Kind.values[i]]!.length}', on: i == ki, onTap: () => setState(() => ki = i)),
                                   ])
                                 else
                                   SizedBox(
@@ -383,7 +383,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                       thumbColor: const Color(0xFF5B6475),
                                       children: {
                                         for (var i = 0; i < Kind.values.length; i++)
-                                          i: Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Text('${Kind.values[i].label} ${picked[Kind.values[i]]!.length}')),
+                                          i: Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Text('${L.tr(Kind.values[i].label)} ${picked[Kind.values[i]]!.length}')),
                                       },
                                       onValueChanged: (v) => setState(() => ki = v ?? ki),
                                     ),
@@ -471,8 +471,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         SliverPadding(
           padding: EdgeInsets.fromLTRB(16 + pad.left, 0, 16 + pad.right, 0),
           sliver: SliverMainAxisGroup(slivers: [
-            if (on.isNotEmpty) ...[head(searching ? 'COCHÉES · ${on.length}' : 'POUR TOI · ${on.length}'), grid(on, first: true)],
-            if (off.isNotEmpty) ...[head(on.isEmpty && !searching ? 'TOUTES LES CATÉGORIES · ${off.length}' : 'AUTRES · ${off.length}'), grid(off, first: on.isEmpty)],
+            if (on.isNotEmpty) ...[head(searching ? L.tr('COCHÉES · {}').replaceFirst('{}', '${on.length}') : L.tr('POUR TOI · {}').replaceFirst('{}', '${on.length}')), grid(on, first: true)],
+            if (off.isNotEmpty) ...[head(on.isEmpty && !searching ? L.tr('TOUTES LES CATÉGORIES · {}').replaceFirst('{}', '${off.length}') : L.tr('AUTRES · {}').replaceFirst('{}', '${off.length}')), grid(off, first: on.isEmpty)],
           ]),
         ),
         SliverToBoxAdapter(child: SizedBox(height: 30 + pad.bottom)),

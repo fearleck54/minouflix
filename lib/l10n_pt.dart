@@ -1,5 +1,10 @@
 // traduções francês → português (gerado)
 const Map<String, String> kPt = {
+  'Charger': 'Carregar',
+  'TOUTES LES CATÉGORIES · {}': 'TODAS AS CATEGORIAS · {}',
+  'AUTRES · {}': 'OUTRAS · {}',
+  'COCHÉES · {}': 'SELECIONADAS · {}',
+  'POUR TOI · {}': 'PARA TI · {}',
   'Un compte existe déjà avec cet e-mail : connecte-toi, ou touche « Mot de passe oublié ? ».': 'Já existe uma conta com este e-mail: inicia sessão ou toca em «Esqueceste-te da palavra-passe?».',
   'Renvoyer l\'e-mail': 'Reenviar o e-mail',
   'Renvoyer l\'e-mail dans {} s': 'Reenviar o e-mail em {} s',

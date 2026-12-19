@@ -1,5 +1,10 @@
 // traducciones françaises → espagnol (généré)
 const Map<String, String> kEs = {
+  'Charger': 'Cargar',
+  'TOUTES LES CATÉGORIES · {}': 'TODAS LAS CATEGORÍAS · {}',
+  'AUTRES · {}': 'OTRAS · {}',
+  'COCHÉES · {}': 'MARCADAS · {}',
+  'POUR TOI · {}': 'PARA TI · {}',
   'Un compte existe déjà avec cet e-mail : connecte-toi, ou touche « Mot de passe oublié ? ».': 'Ya existe una cuenta con este correo: inicia sesión o toca «¿Olvidaste tu contraseña?».',
   'Renvoyer l\'e-mail': 'Reenviar el correo',
   'Renvoyer l\'e-mail dans {} s': 'Reenviar el correo en {} s',
