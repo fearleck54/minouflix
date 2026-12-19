@@ -250,6 +250,16 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 
   // ---------------------------------------------------------------- gabarit commun
+  /// télé : → depuis le bouton « Continuer » (colonne de gauche) mène au contenu de la page (le calcul « même rangée » ne le trouvait pas)
+  void _toContent(FocusNode? zone) {
+    for (final n in zone?.traversalDescendants ?? const <FocusNode>[]) {
+      if (n.canRequestFocus && !n.skipTraversal) {
+        n.requestFocus();
+        return;
+      }
+    }
+  }
+
   Widget _shell({
     required String title,
     required String sub,
@@ -270,6 +280,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       const SizedBox(height: 10),
       _In(i: 2, child: Text(sub, style: T(tv ? 20 : 16, w: 450, color: kMut, h: 1.35))),
     ];
+    FocusNode? zone;
     if (tv) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(48, 27, 48, 27),
@@ -281,13 +292,16 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
               const Spacer(),
               ...titleW,
               const SizedBox(height: 28),
-              _In(i: 5, child: _PrimaryButton(label: primary, onTap: onPrimary, enabled: enabled, autofocus: step == 0)),
+              _In(i: 5, child: _PrimaryButton(label: primary, onTap: onPrimary, enabled: enabled, autofocus: step == 0, onRight: () => _toContent(zone))),
               if (extra != null) Padding(padding: const EdgeInsets.only(top: 8), child: extra),
               const SizedBox(height: 24),
             ]),
           ),
           const SizedBox(width: 40),
-          Expanded(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: content))),
+          Expanded(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: Focus(canRequestFocus: false, skipTraversal: true, child: Builder(builder: (c) {
+            zone = Focus.of(c);
+            return content;
+          }))))),
         ]),
       );
     }
@@ -787,7 +801,8 @@ class _PrimaryButton extends StatefulWidget {
   final String label;
   final VoidCallback onTap;
   final bool enabled, wide, autofocus;
-  const _PrimaryButton({required this.label, required this.onTap, this.enabled = true, this.wide = false, this.autofocus = false});
+  final VoidCallback? onRight;
+  const _PrimaryButton({required this.label, required this.onTap, this.enabled = true, this.wide = false, this.autofocus = false, this.onRight});
   @override
   State<_PrimaryButton> createState() => _PrimaryButtonState();
 }
@@ -807,6 +822,7 @@ class _PrimaryButtonState extends State<_PrimaryButton> {
       child: FocusCard(
         radius: h / 2,
         autofocus: widget.autofocus && Device.tv,
+        onRightEdge: widget.onRight,
         focusScale: 1.04,
         onTap: () {
           if (widget.enabled) widget.onTap();
