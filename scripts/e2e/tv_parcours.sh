@@ -3,6 +3,7 @@
 # Usage : tv_parcours.sh "wait:12 shot:accueil down ok wait:2 shot:suite back text:abc"
 # Jetons : enter (Entrée du clavier) · wait:N (secondes) · shot:nom · up down left right ok back home menu · text:xxx (clavier) · ret (OK = DPAD_CENTER)
 set -u
+adb() { timeout 30 command adb "$@"; }      # aucune commande adb ne doit bloquer le parcours
 OUT=${OUT:-shots}; mkdir -p "$OUT"
 n=0
 adb shell am force-stop fr.app.minouflix >/dev/null 2>&1
