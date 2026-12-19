@@ -293,7 +293,7 @@ class Studios {
         } catch (_) {}
       }
     }
-    await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+    await Future.wait([for (var i = 0; i < 8; i++) worker()]);
     final out = [for (final r in res) if (r != null) r];
     if (f != null && out.isNotEmpty) {
       await f.writeAsString(jsonEncode([for (final s in out) {'n': s.name, 'l': s.logo, 'ids': [for (final i in s.items) i.id]}]));

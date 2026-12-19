@@ -46,6 +46,14 @@ Future<List<List<Object>>> _progs(Chan c) async {
 /// choix immédiat, sans réseau : chaînes habituelles de la compétition (ou chaînes de sport)
 List<RegExp> _habitual(Ev e) => Rights.patterns(e.lg) ?? (Rights.country == 'FR' ? [for (final x in lgOf(e.lg).ch) RegExp(x)] : const <RegExp>[]);
 
+/// toujours de quoi changer de chaîne (↑ ↓) : si la liste est courte, on complète avec les autres chaînes de sport du fournisseur
+List<WatchPick> withSportFallback(List<WatchPick> picks, List<Chan> chans, {int n = 8}) {
+  if (picks.length >= n) return picks;
+  final have = {for (final p in picks) p.c};
+  final extra = [for (final c in chans) if (c.theme == 'sport' && !have.contains(c)) WatchPick(c, 'Autre chaîne de sport', 0)];
+  return [...picks, ...extra.take(n - picks.length)];
+}
+
 List<WatchPick> quickPicks(Ev e, List<Chan> chans) {
   final l = lgOf(e.lg);
   final base = <Chan>[];

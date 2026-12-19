@@ -288,7 +288,17 @@ Future<List<Ev>> fetchLeague(League l) async {
                 final logo = '${tm['logo'] ?? (lg0 is List && lg0.isNotEmpty ? lg0[0]['href'] : '')}';
                 t['${x['homeAway'] ?? (t.containsKey('home') ? 'away' : 'home')}'] = Side(nm, '${tm['shortDisplayName'] ?? nm}', _clubLogo(nm, logo), x['score'] == null ? null : '${x['score']}', _hex(tm['color']));
               }
-              out.add(Ev('${l.k}:${e['id']}', l.k, DateTime.parse('${e['date']}').millisecondsSinceEpoch ~/ 1000, '${st['state'] ?? 'pre'}', '${st['shortDetail'] ?? ''}',
+              final ts0 = DateTime.parse('${e['date']}').millisecondsSinceEpoch ~/ 1000;
+              var det0 = '${st['shortDetail'] ?? ''}';
+              final stat = (c['status'] ?? e['status']) as Map?;
+              // rugby : le fournisseur de scores renvoie une horloge figée (« 1' ») ; on estime la minute d'après le coup d'envoi (2 × 40 min, mi-temps ~15 min)
+              if ('${st['state']}' == 'in' && l.espn.startsWith('rugby/') && ((stat?['clock'] as num?) ?? 0) == 0) {
+                final el = (DateTime.now().millisecondsSinceEpoch ~/ 1000 - ts0) / 60;
+                final per = (stat?['period'] as num?)?.toInt() ?? (el > 50 ? 2 : 1);
+                final m = per <= 1 ? el.clamp(1, 40) : (40 + (el - 55)).clamp(41, 80);
+                det0 = "${m.round()}'";
+              }
+              out.add(Ev('${l.k}:${e['id']}', l.k, ts0, '${st['state'] ?? 'pre'}', det0,
                   t['home'] ?? const Side('?', '?', '', null), t['away'] ?? const Side('?', '?', '', null), '${c['venue']?['fullName'] ?? ''}', false));
             } catch (_) {}
           }
@@ -856,9 +866,9 @@ class _SportHeroState extends State<SportHero> {
                   if (e.det.isNotEmpty && !e.live) Text(e.det, style: T(14, w: 650, color: kMut)),
                   const SizedBox(height: 8),
                   Row(children: [
-                    Expanded(child: Text(e.h.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(18, w: 800))),
+                    Expanded(child: Row(children: [crestOf(e.h, Device.tv ? 38 : 46), const SizedBox(width: 10), Flexible(child: Text(e.h.short, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(18, w: 800)))])),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(e.a.short, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: T(18, w: 800))),
+                    Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [Flexible(child: Text(e.a.short, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: T(18, w: 800))), const SizedBox(width: 10), crestOf(e.a, Device.tv ? 38 : 46)])),
                   ]),
                 ])
               else

@@ -1029,6 +1029,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (left[k]! <= 0 && busy.contains(k)) busy.remove(k);
         Studios.forget(k);
         _derive(k);
+        if (k != Kind.live && left[k]! <= 0 && libs[k] != null) unawaited(Studios.of(libs[k]!));
         if (mounted) setState(() {});
       }
     }
@@ -1062,6 +1063,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           busy.remove(k);
           Studios.forget(k);
           _derive(k);
+          if (k != Kind.live && libs[k] != null) unawaited(Studios.of(libs[k]!));      // les studios se calculent déjà, avant l'ouverture de l'onglet
           setState(() {});
         } else {
           _soon(k);
@@ -1207,16 +1209,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final r = await whereToWatch(e, chans).timeout(const Duration(milliseconds: 1500));      // le guide du fournisseur précise la liste s'il répond vite
         if (r.isNotEmpty) picks = r;
       } catch (_) {}
+      picks = withSportFallback(picks, chans);
       if (picks.isNotEmpty && mounted) {
         await playChan(picks.first.c, near0: [for (final k in picks.take(8)) k.c]);
         return;
       }
     }
     // la liste s'affiche tout de suite (chaînes habituelles), le guide la précise au fur et à mesure
-    final live = ValueNotifier<List<WatchPick>>(quickPicks(e, chans));
+    final live = ValueNotifier<List<WatchPick>>(withSportFallback(quickPicks(e, chans), chans));
     final busy = ValueNotifier<bool>(true);
-    unawaited(whereToWatch(e, chans, progress: (l) => live.value = l).then((l) {
-      if (l.isNotEmpty) live.value = l;
+    unawaited(whereToWatch(e, chans, progress: (l) => live.value = withSportFallback(l, chans)).then((l) {
+      if (l.isNotEmpty) live.value = withSportFallback(l, chans);
     }).whenComplete(() => busy.value = false));
     final c = await showWatchSheet(context, e, live, busy);
     if (c != null && mounted) playChan(c);
