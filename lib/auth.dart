@@ -42,7 +42,7 @@ class Account {
       final t = '${m['msg'] ?? m['error_description'] ?? m['message'] ?? m['error'] ?? ''}'.toLowerCase();
       if (t.contains('invalid login')) return 'E-mail ou mot de passe incorrect.';
       if (t.contains('already')) return 'Un compte existe déjà avec cet e-mail : connecte-toi.';
-      if (t.contains('password') && t.contains('character')) return 'Mot de passe trop court (6 caractères minimum).';
+      if (t.contains('password') && t.contains('character')) return 'Mot de passe trop court (8 caractères minimum).';
       if (t.contains('rate') || r.statusCode == 429) return 'Trop de tentatives, réessaie dans quelques minutes.';
       if (t.contains('not confirmed')) return 'Confirme d\'abord ton e-mail (lien reçu), puis connecte-toi.';
       if (t.isNotEmpty) return t;

@@ -93,7 +93,7 @@ input[type=search]{margin-bottom:12px}
 <div id="sNew" class="card hide">
   <h2>Nouveau mot de passe</h2>
   <p>Choisis un nouveau mot de passe pour ton compte MinouFlix.</p>
-  <label>Nouveau mot de passe <span>(6 caractères minimum)</span></label><input id="pwNew" type="password" autocomplete="new-password" placeholder="••••••••">
+  <label>Nouveau mot de passe <span>(8 caractères minimum)</span></label><input id="pwNew" type="password" autocomplete="new-password" placeholder="••••••••">
   <button id="goNew" type="button">Enregistrer</button>
   <div class="err" id="eNew"></div>
 </div>
@@ -196,7 +196,7 @@ const hdr=(extra={})=>({apikey:KEY,'Content-Type':'application/json',...extra});
 const err=r=>{const t=(r.msg||r.error_description||r.message||r.error||'').toLowerCase();
   if(t.includes('invalid login'))return 'E-mail ou mot de passe incorrect.';
   if(t.includes('already'))return 'Un compte existe déjà avec cet e-mail : connecte-toi.';
-  if(t.includes('password')&&t.includes('character'))return 'Mot de passe trop court (6 caractères minimum).';
+  if(t.includes('password')&&t.includes('character'))return 'Mot de passe trop court (8 caractères minimum).';
   if(t.includes('not confirmed'))return 'Confirme d\'abord ton e-mail (lien reçu), puis reviens ici.';
   if(t.includes('rate'))return 'Trop de tentatives, réessaie dans quelques minutes.';
   return t||'Erreur, réessaie.';};
@@ -225,7 +225,7 @@ function step1(){show('android',false);show('s1');$('open2').href='minouflix://p
 $('web1').onclick=()=>{sessionStorage.setItem('web','1');step1();};
 $('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
 function setMode(m){S.mode=m;$('tIn').classList.toggle('on',m=='in');$('tUp').classList.toggle('on',m=='up');
-  $('pw').autocomplete=m=='up'?'new-password':'current-password';$('pwh').textContent=m=='up'?'(6 caractères minimum)':'';}
+  $('pw').autocomplete=m=='up'?'new-password':'current-password';$('pwh').textContent=m=='up'?'(8 caractères minimum)':'';}
 $('go1').onclick=async()=>{
   const b=$('go1');b.disabled=true;$('e1').textContent='';
   try{
@@ -286,7 +286,7 @@ function checkRecovery(){
 }
 $('goNew').onclick=async()=>{
   const pw=$('pwNew').value;$('eNew').style.color='';
-  if(pw.length<6){$('eNew').textContent='6 caractères minimum.';return;}
+  if(pw.length<8){$('eNew').textContent='8 caractères minimum.';return;}
   try{const r=await fetch(SB+'/auth/v1/user',{method:'PUT',headers:hdr({Authorization:'Bearer '+recTok}),body:JSON.stringify({password:pw})});
     if(!r.ok)throw err(await r.json());
     show('sNew',false);show('s1');setMode('in');$('e1').style.color='#7dffb0';$('e1').textContent='✓ Mot de passe changé : connecte-toi. Si tu avais enregistré ton abonnement, il faudra peut-être le ressaisir une fois.';

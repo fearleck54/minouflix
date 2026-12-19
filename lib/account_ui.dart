@@ -191,8 +191,8 @@ class _AuthState extends State<AuthScreen> {
 
   Future<void> go() async {
     if (busy) return;
-    if (mail.text.trim().isEmpty || pw.text.length < 6) {
-      setState(() => msg = 'E-mail et mot de passe (6 caractères minimum).');
+    if (mail.text.trim().isEmpty || pw.text.isEmpty || (create && pw.text.length < 8)) {
+      setState(() => msg = 'E-mail et mot de passe (8 caractères minimum).');
       return;
     }
     setState(() {
@@ -549,8 +549,8 @@ class _NewPwState extends State<NewPasswordScreen> {
 
   Future<void> _save() async {
     if (busy) return;
-    if (a.text.length < 6) {
-      setState(() => msg = '6 caractères minimum.');
+    if (a.text.length < 8) {
+      setState(() => msg = '8 caractères minimum.');
       return;
     }
     if (a.text != b.text) {
@@ -580,7 +580,7 @@ class _NewPwState extends State<NewPasswordScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(24), children: [
-                  Text(done ? 'Mot de passe changé. Connecte-toi avec ton nouveau mot de passe.' : 'Choisis ton nouveau mot de passe (6 caractères minimum).', style: T(15, color: done ? const Color(0xFF30D158) : kMut, h: 1.4)),
+                  Text(done ? 'Mot de passe changé. Connecte-toi avec ton nouveau mot de passe.' : 'Choisis ton nouveau mot de passe (8 caractères minimum).', style: T(15, color: done ? const Color(0xFF30D158) : kMut, h: 1.4)),
                   const SizedBox(height: 16),
                   if (!done) ...[
                     AppField(controller: a, obscureText: true, decoration: _dec('Nouveau mot de passe')),
