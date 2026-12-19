@@ -90,6 +90,14 @@ input[type=search]{margin-bottom:12px}
   <button class="s" id="web1" type="button">Continuer dans le navigateur</button>
 </div>
 
+<div id="sNew" class="card hide">
+  <h2>Nouveau mot de passe</h2>
+  <p>Choisis un nouveau mot de passe pour ton compte MinouFlix.</p>
+  <label>Nouveau mot de passe <span>(6 caractères minimum)</span></label><input id="pwNew" type="password" autocomplete="new-password" placeholder="••••••••">
+  <button id="goNew" type="button">Enregistrer</button>
+  <div class="err" id="eNew"></div>
+</div>
+
 <div id="s1" class="card hide">
   <h2>Ton compte</h2>
   <div class="tabs"><button id="tIn" class="on" type="button">Se connecter</button><button id="tUp" type="button">Créer un compte</button></div>
@@ -97,6 +105,8 @@ input[type=search]{margin-bottom:12px}
   <label>Mot de passe <span id="pwh"></span></label><input id="pw" type="password" autocomplete="current-password" placeholder="••••••••">
   <button id="go1" type="button">Continuer</button>
   <div class="err" id="e1"></div>
+  <button class="s hide" id="resend" type="button">Renvoyer l'e-mail de confirmation</button>
+  <button class="s" id="forgot" type="button">Mot de passe oublié ?</button>
   <a class="b s" id="open2" href="#">J'ai l'appli mobile</a>
 </div>
 
@@ -203,6 +213,7 @@ function confirmedBanner(){
 [1,2,3].forEach(i=>{$('p'+i).onclick=()=>{if($('p'+i).classList.contains('done'))goStep(i);};});
 $('backSrc').onclick=()=>goStep(2);
 function start(){
+  if(checkRecovery())return;
   if(/type=signup|type=email|access_token=|error_description=/.test(location.hash))sessionStorage.setItem('web','1');
   if(isAndroid&&!sessionStorage.getItem('web')){
     show('android');
@@ -225,7 +236,7 @@ $('go1').onclick=async()=>{
     const r=await fetch(SB+url,{method:'POST',headers:hdr(),body:JSON.stringify({email:mail,password:pw})});
     const j=await r.json();
     if(!r.ok)throw err(j);
-    if(!j.access_token)throw 'Un e-mail de confirmation vient de t\'être envoyé : clique sur le lien, puis reviens ici et connecte-toi.';
+    if(!j.access_token){$('resend').classList.remove('hide');throw 'Un e-mail de confirmation vient de t\'être envoyé : clique sur le lien, puis reviens ici et connecte-toi. Regarde aussi dans les courriers indésirables (spam).';}
     S.tok=j.access_token;S.uid=j.user.id;S.mail=j.user.email||mail;S.pw=pw;
     S.key=await derive(pw,'minouflix:'+S.uid);
     const g=await fetch(SB+'/rest/v1/user_data?select=data&user_id=eq.'+S.uid,{headers:hdr({Authorization:'Bearer '+S.tok})});
@@ -241,8 +252,44 @@ $('go1').onclick=async()=>{
       }catch(e){$('haveInfo').textContent='Enregistré dans ton compte';}
       show('have');show('newForm',false);
     }else{show('have',false);show('newForm');}
-  }catch(e){$('e1').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
+  }catch(e){$('e1').style.color='';$('e1').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';if(typeof e=='string'&&/Confirme d/.test(e))$('resend').classList.remove('hide');}
   b.disabled=false;
+};
+// renvoi de l'e-mail de confirmation (60 s entre deux envois) et mot de passe oublié
+let cool=0,coolT=null;
+function startCool(){cool=60;$('resend').disabled=true;clearInterval(coolT);coolT=setInterval(()=>{cool--;$('resend').textContent=cool>0?'Renvoyer l\'e-mail dans '+cool+' s':'Renvoyer l\'e-mail de confirmation';if(cool<=0){clearInterval(coolT);$('resend').disabled=false;}},1000);}
+const backUrl=()=>encodeURIComponent(location.origin+location.pathname+(S.code?'?c='+S.code:''));
+$('resend').onclick=async()=>{
+  const mail=$('mail').value.trim();if(!mail){$('e1').textContent='Renseigne ton e-mail.';return;}
+  try{const r=await fetch(SB+'/auth/v1/resend',{method:'POST',headers:hdr(),body:JSON.stringify({type:'signup',email:mail,options:{email_redirect_to:decodeURIComponent(backUrl())}})});
+    if(!r.ok)throw err(await r.json());
+    $('e1').style.color='#7dffb0';$('e1').textContent='✓ E-mail renvoyé : regarde aussi dans les courriers indésirables.';startCool();
+  }catch(e){$('e1').style.color='';$('e1').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
+};
+$('forgot').onclick=async()=>{
+  const mail=$('mail').value.trim();if(!mail){$('e1').style.color='';$('e1').textContent='Saisis d\'abord ton e-mail, puis touche « Mot de passe oublié ? ».';return;}
+  try{const r=await fetch(SB+'/auth/v1/recover?redirect_to='+backUrl(),{method:'POST',headers:hdr(),body:JSON.stringify({email:mail})});
+    if(!r.ok)throw err(await r.json());
+    $('e1').style.color='#7dffb0';$('e1').textContent='✓ Si un compte existe avec cet e-mail, tu vas recevoir un lien pour choisir un nouveau mot de passe (regarde aussi les courriers indésirables).';
+  }catch(e){$('e1').style.color='';$('e1').textContent=typeof e=='string'?e:'Connexion impossible : vérifie ta connexion Internet.';}
+};
+// lien « nouveau mot de passe » reçu par e-mail : on choisit le mot de passe ici
+let recTok='';
+function checkRecovery(){
+  const h=location.hash||'';
+  if(!/type=recovery/.test(h))return false;
+  recTok=(h.match(/access_token=([^&]+)/)||[])[1]||'';
+  if(!recTok)return false;
+  history.replaceState(null,'',location.pathname+location.search);
+  show('sNew');return true;
+}
+$('goNew').onclick=async()=>{
+  const pw=$('pwNew').value;$('eNew').style.color='';
+  if(pw.length<6){$('eNew').textContent='6 caractères minimum.';return;}
+  try{const r=await fetch(SB+'/auth/v1/user',{method:'PUT',headers:hdr({Authorization:'Bearer '+recTok}),body:JSON.stringify({password:pw})});
+    if(!r.ok)throw err(await r.json());
+    show('sNew',false);show('s1');setMode('in');$('e1').style.color='#7dffb0';$('e1').textContent='✓ Mot de passe changé : connecte-toi. Si tu avais enregistré ton abonnement, il faudra peut-être le ressaisir une fois.';
+  }catch(e){$('eNew').textContent=typeof e=='string'?e:'Connexion impossible : réessaie.';}
 };
 $('tX').onclick=()=>iptv('x');$('tM').onclick=()=>iptv('m');
 function iptv(m){S.iptv=m;$('tX').classList.toggle('on',m=='x');$('tM').classList.toggle('on',m=='m');show('fx',m=='x');show('fm',m=='m');}
