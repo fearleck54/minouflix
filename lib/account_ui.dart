@@ -23,9 +23,25 @@ import 'ui.dart';
 
 /// ---------- connexion / création de compte ----------
 /// tout premier écran : la langue (les écrans suivants s'affichent déjà dans la bonne langue)
-class LanguageFirstScreen extends StatelessWidget {
+class LanguageFirstScreen extends StatefulWidget {
   final VoidCallback onDone;
   const LanguageFirstScreen({super.key, required this.onDone});
+  @override
+  State<LanguageFirstScreen> createState() => _LanguageFirstState();
+}
+
+class _LanguageFirstState extends State<LanguageFirstScreen> {
+  FocusNode? _btn;      // zone du bouton « Continuer » (télé : le curseur y passe dès qu'une langue est choisie)
+
+  void _toContinue() {
+    if (!Device.tv) return;
+    for (final n in _btn?.traversalDescendants ?? const <FocusNode>[]) {
+      if (n.canRequestFocus && !n.skipTraversal) {
+        n.requestFocus();
+        return;
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String>(
@@ -50,21 +66,30 @@ class LanguageFirstScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     ChoiceGrid(
                       flags: true,
+                      nativeNames: true,
                       options: [for (final c in L.supported) (c, L.names[c]!)],
                       selected: L.lang,
                       onPick: (v) async {
                         await L.set(v);
+                        WidgetsBinding.instance.addPostFrameCallback((_) => _toContinue());
                       },
                     ),
                     const SizedBox(height: 14),
-                    PillButton(
-                      primary: true,
-                      height: 56,
-                      label: L.tr('Continuer'),
-                      onTap: () async {
-                        await Store.setFlag('lang_chosen', true);
-                        onDone();
-                      },
+                    Focus(
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      child: Builder(builder: (c) {
+                        _btn = Focus.of(c);
+                        return PillButton(
+                          primary: true,
+                          height: 56,
+                          label: L.tr('Continuer'),
+                          onTap: () async {
+                            await Store.setFlag('lang_chosen', true);
+                            widget.onDone();
+                          },
+                        );
+                      }),
                     ),
                   ]),
                 ),

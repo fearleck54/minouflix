@@ -2812,7 +2812,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _row(CupertinoIcons.globe, const Color(0xFF0A84FF), 'Langue de l\'appli', value: L.names[L.lang] ?? 'English', chevron: true, onTap: () => _pickPage('Langue de l\'appli', [for (final c in L.supported) (c, L.names[c]!)], () => L.lang, (v) async {
           await L.set(v);
           Tmdb.reset();
-        }, flags: true, foot: 'Change la langue de l\'appli, des fiches et du clavier de la télé.')),
+        }, flags: true, nativeNames: true, foot: 'Change la langue de l\'appli, des fiches et du clavier de la télé.')),
         _row(CupertinoIcons.paintbrush_fill, const Color(0xFFFF375F), 'Fond de l\'appli', value: Aurora.current.$2.split(' (').first, chevron: true, onTap: _bgPage),
         if (!Device.tv && !isPc) sw('Fond animé (halos qui dérivent)', CupertinoIcons.sparkles, const Color(0xFFBF5AF2), 'bg_anim', false),
         if (!kIsWeb && Platform.isIOS) sw('Verre liquide (barre d\'onglets, essai)', CupertinoIcons.sparkles, const Color(0xFF8E8E93), 'liquid', true),
@@ -3189,9 +3189,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _foot('Le même fond sur tous les écrans.'),
       ]);
 
-  void _pickPage(String title, List<(String, String)> opts, String Function() cur, Future<void> Function(String) pick, {String foot = '', bool flags = false}) => _page(title, () => [
+  void _pickPage(String title, List<(String, String)> opts, String Function() cur, Future<void> Function(String) pick, {String foot = '', bool flags = false, bool nativeNames = false}) => _page(title, () => [
         ChoiceGrid(
           flags: flags,
+          nativeNames: nativeNames,
           options: opts,
           selected: cur(),
           onPick: (v) async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as mat show Text;
 import 'package:flutter/services.dart';
 
 import 'onboarding.dart' show FlagOrb;
@@ -11,7 +12,8 @@ class ChoiceGrid extends StatelessWidget {
   final String selected;
   final Future<void> Function(String) onPick;
   final bool flags;       // langues : drapeau devant le nom
-  const ChoiceGrid({super.key, required this.options, required this.selected, required this.onPick, this.flags = false});
+  final bool nativeNames;
+  const ChoiceGrid({super.key, required this.options, required this.selected, required this.onPick, this.flags = false, this.nativeNames = false});
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +32,7 @@ class ChoiceGrid extends StatelessWidget {
               child: ChoiceCard(
                 label: o.$2,
                 flag: flags && const ['fr', 'en', 'es', 'de', 'pt'].contains(o.$1) ? o.$1 : null,
+                native: nativeNames,
                 selected: o.$1 == selected,
                 autofocus: Device.tv && i == (firstSel < 0 ? 0 : firstSel),
                 onTap: () {
@@ -48,8 +51,9 @@ class ChoiceCard extends StatelessWidget {
   final String label;
   final bool selected, autofocus;
   final String? flag;
+  final bool native;      // noms de langues : jamais traduits (« Français » reste « Français »)
   final VoidCallback onTap;
-  const ChoiceCard({super.key, this.flag, required this.label, required this.selected, required this.onTap, this.autofocus = false});
+  const ChoiceCard({super.key, this.native = false, this.flag, required this.label, required this.selected, required this.onTap, this.autofocus = false});
 
   @override
   Widget build(BuildContext context) => FocusCard(
@@ -69,7 +73,7 @@ class ChoiceCard extends StatelessWidget {
           ),
           child: Row(children: [
             if (flag != null) ...[RepaintBoundary(child: FlagOrb(code: flag!, size: 30, on: selected)), const SizedBox(width: 10)],
-            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(label, maxLines: 1, softWrap: false, style: T(15, w: 650, h: 1.15)))),
+            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: native ? mat.Text(label, maxLines: 1, softWrap: false, style: T(15, w: 650, h: 1.15)) : Text(label, maxLines: 1, softWrap: false, style: T(15, w: 650, h: 1.15)))),
             const SizedBox(width: 8),
             if (Perf.lite) (selected ? Container(width: 22, height: 22, decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white), child: const Icon(Icons.check_rounded, size: 16, color: Color(0xFF16203A))) : const SizedBox(width: 22)) else AnimatedScale(
               scale: selected ? 1 : 0.4,
