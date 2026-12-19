@@ -220,7 +220,7 @@ jobs:
           echo "$KS" | base64 -d > ~/.android/debug.keystore
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-      - run: flutter build apk --release --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
+      - run: flutter build apk --release --build-name=1.0.$(grep -o "kBuild = [0-9]*" lib/version.dart | grep -o "[0-9]*") --build-number=$(grep -o "kBuild = [0-9]*" lib/version.dart | grep -o "[0-9]*") --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
       - uses: actions/upload-artifact@v4
         with: { name: minouflix-apk, path: build/app/outputs/flutter-apk/app-release.apk }
       - name: APK télé 32 bits (bibliothèques 64 bits retirées, même clé de signature)
