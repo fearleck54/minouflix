@@ -153,8 +153,40 @@ class _AuthState extends State<AuthScreen> {
   @override
   void dispose() {
     _poll?.cancel();
+    _coolT?.cancel();
     phone.stop();
     super.dispose();
+  }
+
+  // e-mail de confirmation : renvoi possible (avec un délai de 60 s entre deux envois)
+  bool _pending = false;
+  int _cool = 0;
+  Timer? _coolT;
+  bool get _showResend => _pending || (msg?.startsWith('Confirme d') ?? false);
+
+  void _startCool() {
+    _coolT?.cancel();
+    setState(() => _cool = 60);
+    _coolT = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() => _cool = _cool > 0 ? _cool - 1 : 0);
+      if (_cool == 0) t.cancel();
+    });
+  }
+
+  Future<void> _resend() async {
+    if (_cool > 0 || busy || mail.text.trim().isEmpty) return;
+    setState(() {
+      busy = true;
+      msg = null;
+    });
+    final e = await Account.resendConfirmation(mail.text);
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      msg = e ?? 'Compte créé. E-mail renvoyé : regarde aussi les courriers indésirables.';
+    });
+    if (e == null) _startCool();
   }
 
   Future<void> go() async {
@@ -177,7 +209,9 @@ class _AuthState extends State<AuthScreen> {
       busy = false;
       msg = e == 'confirm' ? 'Compte créé. Confirme ton e-mail (lien reçu), puis connecte-toi.' : e;
       if (e == 'confirm') create = false;
+      if (e == 'confirm') _pending = true;
     });
+    if (e == 'confirm') _startCool();
   }
 
   @override
@@ -310,6 +344,7 @@ class _AuthState extends State<AuthScreen> {
           const SizedBox(height: 14),
           AppField(controller: pw, obscureText: true, onSubmitted: (_) => go(), decoration: InputDecoration(labelText: 'Mot de passe', filled: true, fillColor: const Color(0x1AFFFFFF), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: kEdge)))),
           if (msg != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(msg!, style: T(14, color: msg!.startsWith('Compte créé') ? const Color(0xFF30D158) : const Color(0xFFFF6B7A)))),
+          if (_showResend) Padding(padding: const EdgeInsets.only(top: 10), child: PillButton(height: 48, label: _cool > 0 ? L.tr('Renvoyer l\'e-mail dans {} s').replaceFirst('{}', '$_cool') : L.tr('Renvoyer l\'e-mail'), onTap: _resend)),
           const SizedBox(height: 22),
           PillButton(primary: true, height: 54, label: busy ? 'Connexion…' : (create ? 'Créer mon compte' : 'Se connecter'), onTap: () {
             if (!busy) go();

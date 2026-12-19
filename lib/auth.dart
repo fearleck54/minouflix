@@ -64,6 +64,17 @@ class Account {
     }
   }
 
+  /// renvoie l'e-mail de confirmation (null = renvoyé ; sinon message d'erreur)
+  static Future<String?> resendConfirmation(String mail) async {
+    try {
+      final r = await http.post(Uri.parse('$kSbUrl/auth/v1/resend'), headers: _h, body: jsonEncode({'type': 'signup', 'email': mail.trim(), 'options': {'email_redirect_to': 'https://fearleck54.github.io/minouflix/'}})).timeout(const Duration(seconds: 15));
+      if (r.statusCode >= 300) return _err(r);
+      return null;
+    } catch (_) {
+      return 'Connexion impossible : vérifie ta connexion Internet.';
+    }
+  }
+
   static Future<String?> signIn(String mail, String pw) async {
     try {
       final r = await http.post(Uri.parse('$kSbUrl/auth/v1/token?grant_type=password'), headers: _h, body: jsonEncode({'email': mail.trim(), 'password': pw})).timeout(const Duration(seconds: 15));

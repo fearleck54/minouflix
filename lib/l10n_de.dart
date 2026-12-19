@@ -1,5 +1,8 @@
 // Übersetzungen Französisch → Deutsch (generiert)
 const Map<String, String> kDe = {
+  'Renvoyer l\'e-mail': 'E-Mail erneut senden',
+  'Renvoyer l\'e-mail dans {} s': 'E-Mail erneut senden in {} s',
+  'Compte créé. E-mail renvoyé : regarde aussi les courriers indésirables.': 'Konto erstellt. E-Mail erneut gesendet: schau auch im Spam-Ordner nach.',
   'Plus simple : scanne avec ton téléphone': 'Einfacher: mit dem Handy scannen',
   'Crée ton compte et saisis ton abonnement sur ton téléphone : la télé se connecte toute seule.': 'Konto erstellen und Abo am Handy eingeben: der Fernseher verbindet sich von selbst.',
   'Pas d\'appareil photo ? Va sur fearleck54.github.io/minouflix et saisis ce code': 'Keine Kamera? Öffne fearleck54.github.io/minouflix und gib diesen Code ein',

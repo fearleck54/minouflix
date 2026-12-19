@@ -1,5 +1,8 @@
 // traducciones françaises → espagnol (généré)
 const Map<String, String> kEs = {
+  'Renvoyer l\'e-mail': 'Reenviar el correo',
+  'Renvoyer l\'e-mail dans {} s': 'Reenviar el correo en {} s',
+  'Compte créé. E-mail renvoyé : regarde aussi les courriers indésirables.': 'Cuenta creada. Correo reenviado: mira también el spam.',
   'Plus simple : scanne avec ton téléphone': 'Más fácil: escanea con tu móvil',
   'Crée ton compte et saisis ton abonnement sur ton téléphone : la télé se connecte toute seule.': 'Crea tu cuenta e introduce tu suscripción en el móvil: la tele se conecta sola.',
   'Pas d\'appareil photo ? Va sur fearleck54.github.io/minouflix et saisis ce code': '¿Sin cámara? Ve a fearleck54.github.io/minouflix e introduce este código',

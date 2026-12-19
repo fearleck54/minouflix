@@ -1,5 +1,8 @@
 // traductions françaises → anglaises des textes de l'appli (généré ; les {} sont des valeurs variables)
 const Map<String, String> kEn = {
+  'Renvoyer l\'e-mail': 'Resend the email',
+  'Renvoyer l\'e-mail dans {} s': 'Resend the email in {} s',
+  'Compte créé. E-mail renvoyé : regarde aussi les courriers indésirables.': 'Account created. Email sent again: check your spam folder too.',
   'Plus simple : scanne avec ton téléphone': 'Easier: scan with your phone',
   'Crée ton compte et saisis ton abonnement sur ton téléphone : la télé se connecte toute seule.': 'Create your account and enter your subscription on your phone: the TV connects by itself.',
   'Pas d\'appareil photo ? Va sur fearleck54.github.io/minouflix et saisis ce code': 'No camera? Go to fearleck54.github.io/minouflix and enter this code',
