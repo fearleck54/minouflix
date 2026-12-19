@@ -1200,21 +1200,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
     if (!mounted) return;
-    // 08/12 (Romain) : match en cours (ou qui commence dans 45 min) = la meilleure chaîne démarre tout de suite ; haut / bas = les autres chaînes susceptibles de le passer.
-    // Match plus lointain : la liste des chaînes s'affiche comme avant, avec l'heure du programme.
-    final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    if (e.live || (e.ts - nowS < 2700 && e.ts - nowS > -10800)) {
-      var picks = quickPicks(e, chans);
-      try {
-        final r = await whereToWatch(e, chans).timeout(const Duration(milliseconds: 1500));      // le guide du fournisseur précise la liste s'il répond vite
-        if (r.isNotEmpty) picks = r;
-      } catch (_) {}
-      picks = withSportFallback(picks, chans);
-      if (picks.isNotEmpty && mounted) {
-        await playChan(picks.first.c, near0: [for (final k in picks.take(8)) k.c]);
-        return;
-      }
-    }
+    // 19/12 (Romain) : la liste des chaînes proposées s'affiche pour tous les sports, en direct comme à venir (plus de lancement automatique) ;
+    // la meilleure chaîne est en tête et sélectionnée : un seul OK pour la lancer.
     // la liste s'affiche tout de suite (chaînes habituelles), le guide la précise au fur et à mesure
     final live = ValueNotifier<List<WatchPick>>(withSportFallback(quickPicks(e, chans), chans));
     final busy = ValueNotifier<bool>(true);
@@ -1222,7 +1209,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (l.isNotEmpty) live.value = withSportFallback(l, chans);
     }).whenComplete(() => busy.value = false));
     final c = await showWatchSheet(context, e, live, busy);
-    if (c != null && mounted) playChan(c);
+    if (c != null && mounted) playChan(c, near0: [for (final k in live.value.take(8)) k.c]);      // ↑ ↓ pendant la lecture : les autres chaînes proposées
   }
 
   void info(Item it) {
