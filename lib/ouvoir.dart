@@ -51,7 +51,10 @@ List<WatchPick> withSportFallback(List<WatchPick> picks, List<Chan> chans, {int 
   if (picks.length >= n) return picks;
   final have = {for (final p in picks) p.c};
   final extra = [for (final c in chans) if (c.theme == 'sport' && !have.contains(c)) WatchPick(c, 'Autre chaîne de sport', 0)];
-  return [...picks, ...extra.take(n - picks.length)];
+  var out = [...picks, ...extra.take(n - picks.length)];
+  // aucune chaîne de sport dans la playlist : on propose quand même des chaînes en direct (il y a toujours un choix)
+  if (out.isEmpty) out = [for (final c in chans.take(n)) WatchPick(c, 'Chaîne en direct', 0)];
+  return out;
 }
 
 List<WatchPick> quickPicks(Ev e, List<Chan> chans) {
