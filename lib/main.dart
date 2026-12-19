@@ -312,7 +312,17 @@ class _BootState extends State<Boot> {
   Widget build(BuildContext context) {
     if (!loaded) return BrandIntro(gate: _gate);
     if (restoring) return BrandIntro(gate: _gate, status: 'Connexion à ton compte…');
-    if (!authed) return AuthScreen(onDone: _afterAuth);
+    // premier lancement : la langue d'abord, puis le compte
+    if (!authed && !Store.flag('lang_chosen', false)) return LanguageFirstScreen(onDone: () => setState(() {}));
+    if (!authed) {
+      return AuthScreen(
+        onDone: _afterAuth,
+        onBack: () async {
+          await Store.setFlag('lang_chosen', false);      // Retour : on revoit le choix de la langue
+          if (mounted) setState(() {});
+        },
+      );
+    }
     if (creds == null) {
       final login = LoginScreen(onDone: (c) => setState(() => creds = c));
       if (Account.signedIn || !Store.flag('noacct', false)) return login;

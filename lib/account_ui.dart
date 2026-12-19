@@ -8,6 +8,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'auth.dart';
+import 'choice.dart';
+import 'l10n.dart';
 import 'connect.dart';
 import 'store.dart';
 import 'sync.dart';
@@ -20,9 +22,63 @@ import 'osk.dart';
 import 'ui.dart';
 
 /// ---------- connexion / création de compte ----------
+/// tout premier écran : la langue (les écrans suivants s'affichent déjà dans la bonne langue)
+class LanguageFirstScreen extends StatelessWidget {
+  final VoidCallback onDone;
+  const LanguageFirstScreen({super.key, required this.onDone});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+        valueListenable: L.changed,
+        builder: (_, __, ___) => DsBg(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 780),
+                  child: ListView(shrinkWrap: true, padding: EdgeInsets.symmetric(horizontal: 28, vertical: Device.tv ? 12 : 24), children: [
+                    Row(children: [
+                      SvgPicture.asset('assets/logo.svg', width: Device.tv ? 56 : 64, height: Device.tv ? 56 : 64, placeholderBuilder: (_) => const SizedBox(width: 56, height: 56)),
+                      const SizedBox(width: 14),
+                      Text('MinouFlix', style: T(Device.tv ? 44 : 38, w: 850, ls: -0.04)),
+                    ]),
+                    const SizedBox(height: 14),
+                    Text('Langue · Language', style: T(Device.tv ? 30 : 26, w: 800, ls: -0.03)),
+                    const SizedBox(height: 4),
+                    Text('Choisis la langue de l\'appli · Choose the app language', style: T(16, color: kMut)),
+                    const SizedBox(height: 10),
+                    ChoiceGrid(
+                      flags: true,
+                      options: [for (final c in L.supported) (c, L.names[c]!)],
+                      selected: L.lang,
+                      onPick: (v) async {
+                        await L.set(v);
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    PillButton(
+                      primary: true,
+                      height: 56,
+                      label: L.tr('Continuer'),
+                      onTap: () async {
+                        await Store.setFlag('lang_chosen', true);
+                        onDone();
+                      },
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 class AuthScreen extends StatefulWidget {
   final VoidCallback onDone;
-  const AuthScreen({super.key, required this.onDone});
+  final VoidCallback? onBack;      // Retour depuis le premier écran : revient au choix de la langue
+  const AuthScreen({super.key, required this.onDone, this.onBack});
   @override
   State<AuthScreen> createState() => _AuthState();
 }
@@ -126,9 +182,14 @@ class _AuthState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-        canPop: _intro,      // Retour depuis le formulaire : retour au choix (créer, se connecter, continuer) ; l'appli ne se ferme que depuis le premier écran
+        canPop: _intro && widget.onBack == null,      // Retour depuis le formulaire : retour au choix (créer, se connecter, continuer) ; l'appli ne se ferme que depuis le premier écran
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) setState(() => _intro = true);
+          if (didPop) return;
+          if (_intro && widget.onBack != null) {
+            widget.onBack!();
+          } else {
+            setState(() => _intro = true);
+          }
         },
         child: _stack(),
       );

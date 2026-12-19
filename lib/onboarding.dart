@@ -117,7 +117,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   FocusNode? _zoneNow;      // zone des choix de la page affichée (télé)
   final order = <String>[];      // goûts dans l'ordre où ils sont cochés
   final ver = <String>{};
-  List<int> get _seq => widget.sportOnly ? (widget.sportPart == 1 ? const [4, 5] : (widget.sportPart == 2 ? const [6] : const [4, 5, 6])) : [1, 2, 3, if (order.contains('sport')) ...[4, 5, 6]];      // plus d'écran d'accueil ni de récapitulatif : on va droit aux questions et on termine sur la dernière
+  List<int> get _seq => widget.sportOnly ? (widget.sportPart == 1 ? const [4, 5] : (widget.sportPart == 2 ? const [6] : const [4, 5, 6])) : [if (widget.redo || !Store.flag('lang_chosen', false)) 1, 2, 3, if (order.contains('sport')) ...[4, 5, 6]];      // plus d'écran d'accueil ni de récapitulatif : on va droit aux questions et on termine sur la dernière
   final sports = <String>{};      // sports choisis (étape 4)
   int get _steps => _seq.length;
   int _next(int s) => _seq[(_seq.indexOf(s) + 1).clamp(0, _seq.length - 1)];
@@ -154,11 +154,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       ver.addAll(OnbPrefs.ver);
       step = 1;
     } else {
-      step = 1;
+      step = _seq.first;
       try {
         final j = jsonDecode(Store.str('onb_state')) as Map;
         final sv = (j['step'] as num?)?.toInt() ?? 1;
-        step = _seq.contains(sv) ? sv : 1;
+        step = _seq.contains(sv) ? sv : _seq.first;
         sports.addAll([for (final x in (j['sports'] as List? ?? const [])) '$x']);
         order.addAll([for (final x in (j['order'] as List? ?? const [])) '$x']);
         ver.addAll([for (final x in (j['ver'] as List? ?? const [])) '$x']);
