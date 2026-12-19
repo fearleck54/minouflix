@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minouflix/l10n.dart';
-import 'package:minouflix/osk.dart';
+import 'package:minouflix/osk.dart' show TvKeyboard;
 import 'package:minouflix/perf.dart';
 import 'package:minouflix/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
