@@ -327,7 +327,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
             ]),
           ),
           const SizedBox(width: 40),
-          Expanded(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: Focus(canRequestFocus: false, skipTraversal: true, child: Builder(builder: (c) {
+          Expanded(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(12), child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            // ← depuis le premier choix : retour au bouton « Continuer » de la colonne de gauche
+            onKeyEvent: (n, e) {
+              if (e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.arrowLeft) return KeyEventResult.ignored;
+              final cs = n.nearestScope?.traversalDescendants.where((x) => x.debugLabel == 'continuer' && x.canRequestFocus).toList() ?? const <FocusNode>[];
+              if (cs.isEmpty) return KeyEventResult.ignored;
+              cs.last.requestFocus();
+              return KeyEventResult.handled;
+            },
+            child: Builder(builder: (c) {
             zone = Focus.of(c);
             _zoneNow = zone;
             return content;
@@ -839,6 +850,13 @@ class _PrimaryButton extends StatefulWidget {
 
 class _PrimaryButtonState extends State<_PrimaryButton> {
   bool _f = false;
+  final _fn = FocusNode(debugLabel: 'continuer');
+
+  @override
+  void dispose() {
+    _fn.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -851,6 +869,7 @@ class _PrimaryButtonState extends State<_PrimaryButton> {
       onFocusChange: (v) => setState(() => _f = v),
       child: FocusCard(
         radius: h / 2,
+        focusNode: _fn,
         autofocus: widget.autofocus && Device.tv,
         onRightEdge: widget.onRight,
         focusScale: 1.04,
