@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Pilote l'appli sur l'émulateur Android TV avec les touches de la télécommande et prend des captures.
+# Usage : tv_parcours.sh "wait:12 shot:accueil down ok wait:2 shot:suite back text:abc"
+# Jetons : wait:N (secondes) · shot:nom · up down left right ok back home menu · text:xxx (clavier) · ret (OK = DPAD_CENTER)
+set -u
+OUT=${OUT:-shots}; mkdir -p "$OUT"
+n=0
+adb shell am force-stop fr.app.minouflix >/dev/null 2>&1
+adb shell monkey -p fr.app.minouflix -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1
+for t in $1; do
+  case "$t" in
+    wait:*) sleep "${t#wait:}";;
+    shot:*) n=$((n+1)); adb exec-out screencap -p > "$OUT/$(printf %02d $n)_${t#shot:}.png";;
+    up) adb shell input keyevent KEYCODE_DPAD_UP; sleep 0.6;;
+    down) adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 0.6;;
+    left) adb shell input keyevent KEYCODE_DPAD_LEFT; sleep 0.6;;
+    right) adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.6;;
+    ok) adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 1;;
+    back) adb shell input keyevent KEYCODE_BACK; sleep 1;;
+    home) adb shell input keyevent KEYCODE_HOME; sleep 1;;
+    menu) adb shell input keyevent KEYCODE_MENU; sleep 1;;
+    text:*) adb shell input text "${t#text:}"; sleep 0.5;;
+  esac
+done
+adb logcat -d -s flutter:I '*:E' 2>/dev/null | tail -150 > "$OUT/logcat.txt"

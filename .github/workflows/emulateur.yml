@@ -1,0 +1,48 @@
+name: Émulateur Android TV
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Identifiant de la compilation (artefact minouflix-apk) ; vide = la dernière réussie"
+        required: false
+        default: ""
+      etapes:
+        description: "Suite de touches et de captures (voir scripts/e2e/tv_parcours.sh)"
+        required: true
+        default: "wait:15 shot:demarrage down shot:bas ok wait:3 shot:ok"
+jobs:
+  tv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Récupère l'APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id="${{ inputs.run_id }}"
+          if [ -z "$id" ]; then id=$(gh run list --workflow "Compiler MinouFlix" --status success --limit 1 --json databaseId --jq '.[0].databaseId'); fi
+          echo "compilation $id"
+          gh run download "$id" -n minouflix-apk -D apk
+          ls -la apk
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Émulateur et parcours
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r apk/app-release.apk
+            OUT=shots ./scripts/e2e/tv_parcours.sh "${{ inputs.etapes }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-tv
+          path: shots
