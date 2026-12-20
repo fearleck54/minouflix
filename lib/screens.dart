@@ -4169,7 +4169,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final cap = (_cacheBytes / (1.5 * 1024 * 1024)).floor();
     final w = bufSecs > cap ? cap : bufSecs;
     if (_live) return w;
-    final a = 15 * (1 << (_stalls > 6 ? 6 : _stalls));
+    // démarrage : 3 s de tampon suffisent (avant, un film attendait 15 s avant de s'afficher, d'où le « démarrage lent ») ; l'attente longue ne sert qu'après une vraie coupure
+    if (_stalls == 0) return w < 3 ? w : 3;
+    final a = 15 * (1 << ((_stalls - 1) > 5 ? 5 : (_stalls - 1)));
     return a < w ? a : w;
   }
 
