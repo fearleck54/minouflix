@@ -14,6 +14,7 @@ import 'package:media_kit/media_kit.dart' show AudioTrack, Media, PlayerLog, Sub
 class ExoState {
   Duration position = Duration.zero, duration = Duration.zero, buffer = Duration.zero;
   bool playing = false, buffering = true;
+  int bps = 0;      // débit mesuré par le lecteur (bits par seconde)
   int? width, height;
   Track track = const Track();
   Tracks tracks = const Tracks();
@@ -279,6 +280,9 @@ class ExoEngine {
     if (_gone || c.method != 'ev' || c.arguments is! Map) return;
     final m = c.arguments as Map;
     switch (m['t']) {
+      case 'bw':
+        state.bps = (m['bps'] as num?)?.toInt() ?? 0;
+        break;
       case 'p':
         final pos = Duration(milliseconds: (m['pos'] as num).toInt());
         final dur = Duration(milliseconds: (m['dur'] as num).toInt());

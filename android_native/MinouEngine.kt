@@ -125,7 +125,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
         p?.release()
         val bytes = 96 * 1024 * 1024
         val lc = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(minOf(maxOf(30000, bufS * 500), bufS * 1000), bufS * 1000, 3000, 10000)      // le minimum ne dépasse jamais le maximum (Media3 refuse sinon)
+            .setBufferDurationsMs(minOf(maxOf(30000, bufS * 500), bufS * 1000), bufS * 1000, 2000, 4000)      // le minimum ne dépasse jamais le maximum (Media3 refuse sinon)
             .setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build()
         val src = DefaultMediaSourceFactory(ctx).setDataSourceFactory(
             DefaultHttpDataSource.Factory().setUserAgent(ua).setConnectTimeoutMs(15000).setReadTimeoutMs(10000).setAllowCrossProtocolRedirects(true)).setLoadErrorHandlingPolicy(androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(8))
@@ -170,6 +170,7 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
             override fun onAudioDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, name: String, ms: Long, initMs: Long) { android.util.Log.i("MinouEngine", "décodeur audio : $name") }
             override fun onDroppedVideoFrames(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, n: Int, ms: Long) { android.util.Log.w("MinouEngine", "images perdues : $n en $ms ms") }
             override fun onVideoInputFormatChanged(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, f: androidx.media3.common.Format, d: androidx.media3.exoplayer.DecoderReuseEvaluation?) { android.util.Log.i("MinouEngine", "vidéo : ${f.sampleMimeType} ${f.width}x${f.height} ${f.frameRate} i/s ${f.bitrate / 1000} kb/s codecs=${f.codecs} couleur=${f.colorInfo}") }
+            override fun onBandwidthEstimate(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) { ev(mapOf("t" to "bw", "bps" to bitrateEstimate)) }
             override fun onPlaybackStateChanged(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, st: Int) { android.util.Log.i("MinouEngine", "état lecture $st") }
         })
         if (dbg.contains("sync")) pl.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)      // reprise : on démarre sur l'image-clé la plus proche (sans décoder tout ce qui précède), puis les déplacements redeviennent exacts

@@ -4408,7 +4408,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _slowT?.cancel();
       _vTried = 0;
       if (mounted && _tryNote != null) setState(() => _tryNote = null);
-      Journal.add('Lecture : démarrée en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''})');
+      Journal.add('Lecture : démarrée en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''}${_useExo ? ', ExoPlayer, débit ${(player as ExoEngine).state.bps ~/ 1000} kbit/s' : ', mpv'})');
     }).catchError((_) {});
     if (_fail != null) {
       setState(() => _fail = null);
@@ -5838,7 +5838,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           stream: player.stream.buffer,
                           initialData: player.state.buffer,
                           builder: (_, bs) {
-                            final int need = _useExo ? 10 : (_resumeWait < 3 ? 3 : _resumeWait);
+                            final int need = _useExo ? 4 : (_resumeWait < 3 ? 3 : _resumeWait);
                             final int ahead = (((bs.data ?? Duration.zero) - player.state.position).inSeconds).clamp(0, need);
                             return Container(
                               padding: const EdgeInsets.fromLTRB(14, 9, 18, 9),
@@ -5847,7 +5847,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 Row(mainAxisSize: MainAxisSize.min, children: [
                                   SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white, value: need > 0 && ahead > 0 ? ahead / need : null)),
                                   const SizedBox(width: 11),
-                                  Text('Chargement · $ahead / $need s', style: T(14, w: 650)),
+                                  Text('Chargement · $ahead / $need s${_useExo && (player as ExoEngine).state.bps > 0 ? ' · ${((player as ExoEngine).state.bps / 1e6).toStringAsFixed(1)} Mb/s' : ''}', style: T(14, w: 650)),
                                 ]),
                                 // plusieurs coupures de suite : le débit reçu est limité par le fournisseur, pas par l'appli
                                 if (_stalls >= 2 && !_live) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Ton fournisseur envoie le film trop lentement', style: T(12, color: kMut))),
