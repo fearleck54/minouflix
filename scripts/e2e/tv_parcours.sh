@@ -24,7 +24,7 @@ for t in $1; do
     home) adb shell input keyevent KEYCODE_HOME; sleep 1;;
     menu) adb shell input keyevent KEYCODE_MENU; sleep 1;;
     text:*) adb shell input text "${t#text:}"; sleep 0.5;;
-    env:*) n="${t#env:}"; { set +x; } 2>/dev/null; adb shell input text "${!n}" >/dev/null 2>&1; set -x; sleep 0.5;;      # saisit une variable secrète (jamais écrite dans la trace)
+    env:*) vn="${t#env:}"; { set +x; } 2>/dev/null; adb shell input text "${!vn}" >/dev/null 2>&1; set -x; sleep 0.5;;      # saisit une variable secrète (jamais écrite dans la trace)
   esac
 done
 adb logcat -d -s flutter:I '*:E' 2>/dev/null | tail -150 > "$OUT/logcat.txt"
