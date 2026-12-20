@@ -72,8 +72,13 @@ class _BrandIntroState extends State<BrandIntro> with SingleTickerProviderStateM
               ),
             ),
             if (!lite) Positioned.fill(child: CustomPaint(painter: _BeamPainter(0.8 + 0.2 * _sin(a * 3)))),
+            // l'ensemble se réduit pour tenir dans l'écran (box en 960×540 dp : la barre et le message restaient hors écran)
             Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: 1),
                   duration: const Duration(milliseconds: 1000),
@@ -118,11 +123,11 @@ class _BrandIntroState extends State<BrandIntro> with SingleTickerProviderStateM
                 else
                   SizedBox(width: Device.tv ? 300 : 230, height: 24, child: CustomPaint(painter: _FilmPainter(t))),
                 const SizedBox(height: 18),
-                SizedBox(
-                  height: 24,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 24, maxWidth: 620),
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 400),
-                    child: Text(msg, key: ValueKey(msg), textAlign: TextAlign.center, style: T(Device.tv ? 17 : 15, w: 600, color: kMut)),
+                    child: Text(msg, key: ValueKey(msg), textAlign: TextAlign.center, style: T(Device.tv ? 17 : 15, w: 600, color: kMut, h: 1.35)),
                   ),
                 ),
                 if (widget.gate != null)
@@ -140,6 +145,8 @@ class _BrandIntroState extends State<BrandIntro> with SingleTickerProviderStateM
                           ),
                   ),
               ]),
+                ),
+              ),
             ),
           ]);
         },
