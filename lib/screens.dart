@@ -4076,6 +4076,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Xtream? get _xt => widget.x ?? Epg.src;
   StreamSubscription<bool>? _endSub;
   Timer? _watch;
+  Timer? _noteChk;
+
+  /// le message de démarrage disparaît dès que la lecture avance (position qui bouge, ou lecture en cours sans attente de tampon), quel que soit le lecteur
+  void _noteClear() {
+    _noteChk?.cancel();
+    _noteChk = Timer.periodic(const Duration(milliseconds: 400), (t) {
+      if (!mounted || _tryNote == null) return t.cancel();
+      final started = player.state.position > Duration.zero || (player.state.playing == true && player.state.buffering != true);
+      if (started || _fail != null) {
+        t.cancel();
+        setState(() => _tryNote = null);
+      }
+    });
+  }
+
   String? _fail;
   String _cur = '';
   int _silent = 0;
@@ -4364,7 +4379,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _watch?.cancel();
     _slowT?.cancel();
     _slowT = Timer(const Duration(seconds: 6), () {
-      if (mounted && _fail == null && player.state.position == Duration.zero) setState(() => _tryNote = 'Démarrage lent…');
+      if (mounted && _fail == null && player.state.position == Duration.zero && !(player.state.playing == true && player.state.buffering != true)) {
+        setState(() => _tryNote = 'Démarrage lent…');
+        _noteClear();
+      }
     });
     _watch = Timer(Duration(seconds: _live ? 10 : 12), () {
       if (!mounted || _fail != null) return;
@@ -4458,6 +4476,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _alt = (_alt + 1) % _alts.length;
       Journal.add('Direct : bascule automatique vers une autre version ($why)');
       setState(() => _tryNote = 'Cette source ne répond pas · version ${_altTried + 1} sur ${_alts.length}');
+      _noteClear();
       _adjNoteShow();
       _open(_alts[_alt].$2);
       _backSchedule();
@@ -4471,6 +4490,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final nx = (_ver + 1) % widget.vers.length;
       Journal.add('Film : essai d\'une autre version ($why), ${_vTried + 1}/${widget.vers.length}');
       setState(() => _tryNote = 'Cette source ne répond pas · version ${_vTried + 1} sur ${widget.vers.length}');
+      _noteClear();
       unawaited(_switchVersion(nx));
       return;
     }
@@ -5381,6 +5401,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _endSub?.cancel();
     _watch?.cancel();
     _slowT?.cancel();
+    _noteChk?.cancel();
     _retryNode.dispose();
     _main.dispose();
     _tvT?.cancel();
