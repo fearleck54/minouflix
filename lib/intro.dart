@@ -88,8 +88,8 @@ class _BrandIntroState extends State<BrandIntro> with SingleTickerProviderStateM
                     offset: Offset(0, lite ? 0 : -4 * _sin(a)),      // le chat flotte
                     child: Stack(alignment: Alignment.center, children: [
                       Container(
-                        width: h * 2.4,
-                        height: h * 2.4,
+                        width: h * 1.8,
+                        height: h * 1.8,
                         decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [Color.fromRGBO(229, 72, 77, 0.18 + 0.24 * glow), const Color(0x00E5484D)])),
                       ),
                       CustomPaint(size: Size(h, h), painter: _CatPainter(t)),
@@ -104,7 +104,7 @@ class _BrandIntroState extends State<BrandIntro> with SingleTickerProviderStateM
                   builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 10 * (1 - v)), child: child)),
                   child: Text('MinouFlix', style: T(Device.tv ? 44 : 34, w: 800, ls: 0.01)),
                 ),
-                const SizedBox(height: 34),
+                const SizedBox(height: 24),
                 // barre de chargement : une bande de film qui défile (ou, au premier lancement, la vraie progression du catalogue)
                 if (widget.gate != null)
                   ValueListenableBuilder<double>(
