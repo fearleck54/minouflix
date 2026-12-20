@@ -228,6 +228,7 @@ final _titleTag = _rx15;
 Parsed parseTitle(String raw, Kind kind) {
   var s = plain(raw), y = '', q = '', tag = '';
   if (kind == Kind.vod) {
+    s = s.replaceFirstMapped(RegExp(r'\(((?:19|20)\d\d)\s*[,;][^)]*\)?'), (m) => '(${m[1]})');      // « Film (2008, Studio, licence) » : on ne garde que l'année
     final m = _rx16.firstMatch(s);
     if (m != null && m.end > 0 && m.end < s.length) {
       q = (m.group(1) ?? '').toLowerCase() == '4k' || (m.group(1) ?? '').toLowerCase() == 'uhd' ? '4K' : '';

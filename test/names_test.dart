@@ -99,4 +99,13 @@ void main() {
     final lb = Lib(Kind.vod, items, {'10': 'Films libres de droits'});
     expect(lb.recent.length, 2);
   });
+
+  test('titre de film : « (année, studio, licence) » ne garde que l\'année', () {
+    final a = parseTitle('Big Buck Bunny (2008, Blender Foundation, CC-BY)', Kind.vod);
+    expect(a.title, 'Big Buck Bunny');
+    expect(a.year, '2008');
+    final b = parseTitle('The General (1926, Buster Keaton, domaine public)', Kind.vod);
+    expect(b.title, 'The General');
+    expect(b.year, '1926');
+  });
 }
