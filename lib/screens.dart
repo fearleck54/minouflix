@@ -3395,6 +3395,23 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _fReady = false;      // TMDB a répondu (ou délai dépassé) : on peut choisir l'image et le titre définitifs
   List<Episode> eps = [];
   int season = 0, ver = 0;
+  final _epMeta = <int, Map<int, _EpMeta>>{};      // saison → n° d'épisode → titre, image, résumé, durée (TMDB, comme les autres applis)
+  final _epAsked = <int>{};
+
+  void _loadSeasonMeta() {
+    final id = f?.tmdbId ?? 0;
+    if (widget.item.kind != Kind.series || id == 0 || eps.isEmpty || !_epAsked.add(season)) return;
+    final sn = season;
+    Tmdb.raw('/tv/$id/season/$sn', {'language': L.tmdb}).then((d) {
+      final m = <int, _EpMeta>{};
+      for (final e in (d is Map ? d['episodes'] as List? ?? const [] : const [])) {
+        if (e is! Map) continue;
+        final n = (e['episode_number'] as num?)?.toInt() ?? 0;
+        if (n > 0) m[n] = _EpMeta('${e['name'] ?? ''}', '${e['still_path'] ?? ''}', '${e['overview'] ?? ''}', (e['runtime'] as num?)?.toInt() ?? 0, '${e['air_date'] ?? ''}');
+      }
+      if (mounted && m.isNotEmpty) setState(() => _epMeta[sn] = m);
+    }).catchError((_) {});
+  }
   bool _more = false;      // résumé déplié
   String? error;
 
@@ -3419,6 +3436,7 @@ class _DetailScreenState extends State<DetailScreen> {
         d = r.$1;
         eps = r.$2;
         season = eps.isEmpty ? 0 : eps.first.season;
+        _loadSeasonMeta();
       } else {
         d = await widget.detailFor(widget.item) ?? await widget.x.vodDetail(widget.item.id);
       }
@@ -3440,6 +3458,7 @@ class _DetailScreenState extends State<DetailScreen> {
           f = v;
           _fReady = true;
         });
+        _loadSeasonMeta();
       }
     }).catchError((_) {
       if (mounted) setState(() => _fReady = true);
@@ -3804,7 +3823,10 @@ class _DetailScreenState extends State<DetailScreen> {
             if (error != null) Padding(padding: const EdgeInsets.all(20), child: Text(error!, style: T(14, color: const Color(0xFFFF6B7A)))),
             if (it.kind == Kind.series && eps.isNotEmpty) ...[
               const SectionTitle('Épisodes'),
-              Chips(labels: [for (final s in seasons) 'Saison $s'], selected: seasons.indexOf(season).clamp(0, seasons.length - 1), onSelect: (v) => setState(() => season = seasons[v])),
+              Chips(labels: [for (final s in seasons) 'Saison $s'], selected: seasons.indexOf(season).clamp(0, seasons.length - 1), onSelect: (v) {
+                setState(() => season = seasons[v]);
+                _loadSeasonMeta();
+              }),
               for (final e in eps.where((e) => e.season == season))
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: Device.tv ? 40 : 0),
@@ -3815,12 +3837,28 @@ class _DetailScreenState extends State<DetailScreen> {
                   child: Container(
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0x14FFFFFF), width: 0.6))),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    child: Row(children: [
-                      SizedBox(width: 34, child: Text('${e.number}', style: T(20, w: 750, color: kMut))),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(e.title.isEmpty ? 'Épisode ${e.number}' : e.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(Device.tv ? 19 : 15.5, w: 600))),
-                      const Ic('play', size: 20, color: kMut),
-                    ]),
+                    child: Builder(builder: (_) {
+                      final m = _epMeta[season]?[e.number];
+                      final name = (m != null && m.name.isNotEmpty) ? m.name : e.title;
+                      final sub = [if (m != null && m.runtime > 0) '${m.runtime} min', if (m != null && m.date.isNotEmpty) _epDate(m.date)].join(' · ');
+                      return Row(children: [
+                        SizedBox(width: 34, child: Text('${e.number}', style: T(20, w: 750, color: kMut))),
+                        const SizedBox(width: 10),
+                        if (m != null && m.still.isNotEmpty) ...[
+                          ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: Device.tv ? 200 : 118, height: Device.tv ? 112 : 66, child: netImage(tmImg(m.still, 'w300'), ''))),
+                          const SizedBox(width: 14),
+                        ],
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                            Text(name.isEmpty ? 'Épisode ${e.number}' : name, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(Device.tv ? 19 : 15.5, w: 650)),
+                            if (sub.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(sub, maxLines: 1, style: T(Device.tv ? 14 : 12.5, w: 500, color: kMut))),
+                            if (m != null && m.overview.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(m.overview, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(Device.tv ? 14.5 : 13, w: 400, color: const Color(0xFFB9C2D3), h: 1.3))),
+                          ]),
+                        ),
+                        const SizedBox(width: 10),
+                        const Ic('play', size: 20, color: kMut),
+                      ]);
+                    }),
                   ),
                 ),
                 ),
@@ -6108,4 +6146,19 @@ class _OvBtnState extends State<_OvBtn> {
           ),
         ),
       );
+}
+
+
+/// infos d'un épisode (TMDB)
+class _EpMeta {
+  final String name, still, overview, date;
+  final int runtime;
+  const _EpMeta(this.name, this.still, this.overview, this.runtime, this.date);
+}
+
+/// 2003-10-20 → 20/10/2003 (français) ; autres langues : date telle quelle
+String _epDate(String d) {
+  final t = DateTime.tryParse(d);
+  if (t == null || L.lang != 'fr') return d;
+  return '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
 }
