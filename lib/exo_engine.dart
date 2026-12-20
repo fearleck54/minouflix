@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'journal.dart';
+import 'store.dart';
 import 'package:media_kit/media_kit.dart' show AudioTrack, Media, PlayerLog, SubtitleTrack, Track, Tracks, VideoParams, VideoTrack;
 
 /// Moteur de lecture Android (ExoPlayer) pour la télé (09/12) : il offre au lecteur MinouFlix la même surface que media_kit (état, flux, pistes),
@@ -15,6 +16,7 @@ class ExoState {
   Duration position = Duration.zero, duration = Duration.zero, buffer = Duration.zero;
   bool playing = false, buffering = true;
   int bps = 0;      // débit mesuré par le lecteur (bits par seconde)
+  bool firstFrame = false;      // la première image est affichée
   int? width, height;
   Track track = const Track();
   Tracks tracks = const Tracks();
@@ -35,6 +37,8 @@ class ExoStream {
   Stream<bool> get completed => completedC.stream;
   final errorC = StreamController<String>.broadcast();
   Stream<String> get error => errorC.stream;
+  final firstC = StreamController<bool>.broadcast();
+  Stream<bool> get first => firstC.stream;
   final tracksC = StreamController<Tracks>.broadcast();
   Stream<Tracks> get tracks => tracksC.stream;
   final logC = StreamController<PlayerLog>.broadcast();
@@ -131,9 +135,58 @@ class ExoEngine {
     }
   }
 
-  /// vrai après un échec complet : le lecteur mpv reprend la main jusqu'au prochain lancement de l'appli
-  static bool broken = false;
-  static bool get usable => !kIsWeb && Platform.isAndroid && !broken;
+  /// ExoPlayer existe sur cet appareil (Android). Un échec sur un fichier ne coupe plus ExoPlayer pour les autres : voir `prefersMpv`.
+  static bool get usable => !kIsWeb && Platform.isAndroid;
+
+  // ---- choix automatique du lecteur selon le fichier ----
+  /// formats anciens qu'ExoPlayer lit mal (index à la fin du fichier, plusieurs connexions) : lus directement par mpv
+  static const legacyExt = {'avi', 'wmv', 'mpg', 'mpeg', 'flv', 'asf', 'divx', 'vob', 'rm', 'rmvb', 'ogm', 'xvid'};
+
+  /// extension d'une adresse de flux (sans paramètres ni ancre), en minuscules ; vide si absente
+  static String extOf(String url) {
+    final u = Uri.tryParse(url);
+    final seg = (u != null && u.pathSegments.isNotEmpty) ? u.pathSegments.last : url.split('?').first.split('/').last;
+    final i = seg.lastIndexOf('.');
+    return i < 0 || i == seg.length - 1 ? '' : seg.substring(i + 1).toLowerCase();
+  }
+
+  /// clé d'un fichier SANS identifiants : « series/366028.avi » (les adresses IPTV contiennent l'identifiant et le mot de passe de l'abonnement)
+  static String fileKey(String url) {
+    final u = Uri.tryParse(url);
+    final seg = u?.pathSegments ?? const <String>[];
+    if (seg.length >= 2 && const {'movie', 'series', 'live'}.contains(seg.first)) return '${seg.first}/${seg.last}';
+    var h = 0x811c9dc5;
+    for (final c in (u == null ? url : '${u.host}${u.path}').codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0x7fffffff;
+    }
+    return 'u$h';
+  }
+
+  /// fichiers sur lesquels ExoPlayer a échoué : « clé@jour », réessayé après 7 jours (une panne passagère ne condamne pas le fichier)
+  static Map<String, int>? _bad;
+  static Map<String, int> get _badMap {
+    final m = <String, int>{};
+    final today = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+    for (final e in Store.str('exo_bad').split(',')) {
+      final i = e.lastIndexOf('@');
+      if (i <= 0) continue;
+      final d = int.tryParse(e.substring(i + 1)) ?? 0;
+      if (today - d < 7) m[e.substring(0, i)] = d;
+    }
+    return _bad ??= m;
+  }
+
+  static void markBad(String url) {
+    final m = _badMap;
+    m[fileKey(url)] = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
+    while (m.length > 200) {
+      m.remove(m.keys.first);
+    }
+    Store.setStr('exo_bad', [for (final e in m.entries) '${e.key}@${e.value}'].join(','));
+  }
+
+  /// ce fichier doit-il être lu par mpv ? (format ancien, ou ExoPlayer a déjà échoué dessus récemment)
+  static bool prefersMpv(String url) => legacyExt.contains(extOf(url)) || _badMap.containsKey(fileKey(url));
 
   /// flux déjà préparé en coulisse pendant que la fiche est affichée (le lecteur le reprend tel quel)
   static String? warmUrl;
@@ -184,6 +237,7 @@ class ExoEngine {
     state.duration = Duration.zero;
     state.buffer = Duration.zero;
     state.buffering = true;
+    state.firstFrame = false;
     state.tracks = const Tracks();
     state.track = const Track();
     subtitle.value = '';
@@ -247,7 +301,7 @@ class ExoEngine {
     try {
       await _ch.invokeMethod('dispose');
     } catch (_) {}
-    for (final c in [stream.positionC, stream.durationC, stream.bufferC, stream.playingC, stream.bufferingC, stream.completedC, stream.errorC, stream.tracksC, stream.logC, stream.videoParamsC]) {
+    for (final c in [stream.firstC, stream.positionC, stream.durationC, stream.bufferC, stream.playingC, stream.bufferingC, stream.completedC, stream.errorC, stream.tracksC, stream.logC, stream.videoParamsC]) {
       c.close();
     }
   }
@@ -311,6 +365,8 @@ class ExoEngine {
           stream.bufferingC.add(wait);
         }
       case 'first':
+        state.firstFrame = true;
+        if (!stream.firstC.isClosed) stream.firstC.add(true);
         Timer(const Duration(milliseconds: 150), () => covered.value = false);
       case 'done':
         stream.completedC.add(true);

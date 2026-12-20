@@ -3381,7 +3381,7 @@ class DetailScreen extends StatefulWidget {
 class _DetailScreenState extends State<DetailScreen> {
   String _warmKey = '';
   void _warm(String url, int posMs) {
-    if (!Device.tv || !ExoEngine.usable || !Store.flag('exo_tv', true) || !url.startsWith('http')) return;
+    if (!Device.tv || !ExoEngine.usable || !Store.flag('exo_tv', true) || !url.startsWith('http') || ExoEngine.prefersMpv(url)) return;      // fichier destiné à mpv : pas de préchauffage ExoPlayer (il garderait la connexion unique de l'abonnement)
     final start = posMs > 20000 ? posMs : 0;
     if (_warmKey == '$url|$start') return;
     _warmKey = '$url|$start';
@@ -4075,7 +4075,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   static int get _cacheBytes => (Device.tv ? 96 : (Perf.lite ? 32 : (_phone ? 64 : 128))) * 1024 * 1024;
   /// 09/12 : sur Android TV, films et épisodes sont décodés par ExoPlayer (matériel, cadence et calage gérés par Android) mais s'affichent dans CE lecteur, le même que sur iPhone ; direct, bandes-annonces et autres appareils : mpv comme avant
-  late final bool _useExo = Device.tv && ExoEngine.usable && Store.flag('exo_tv', true) && widget.alts.isEmpty && widget.zap.isEmpty && !widget.url.contains('/live/') && widget.audioUrl == null && !widget.debug;
+  late final bool _useExo = Device.tv && ExoEngine.usable && Store.flag('exo_tv', true) && !ExoEngine.prefersMpv(widget.url) && widget.alts.isEmpty && widget.zap.isEmpty && !widget.url.contains('/live/') && widget.audioUrl == null && !widget.debug;
   /// calage du son enregistré : une valeur par moteur (le −500 ms de départ corrigeait mpv ; ExoPlayer cale déjà le son lui-même)
   String get _adKey => _useExo ? 'adelay_exo' : 'adelay';
   late final dynamic player = _useExo ? ExoEngine(buf: bufSecs, ua: kIptvUa, match: Store.flag('fpsmatch', false)) : Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
@@ -4114,6 +4114,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Xtream? get _xt => widget.x ?? Epg.src;
   StreamSubscription<bool>? _endSub;
   Timer? _watch;
+  Timer? _exoWatch;
   Timer? _noteChk;
 
   /// le message de démarrage disparaît dès que la lecture avance (position qui bouge, ou lecture en cours sans attente de tampon), quel que soit le lecteur
@@ -4400,16 +4401,34 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// ouvre un flux et surveille qu'il démarre (rien au bout de 15 s = échec)
   void _open(String url) {
+    if (_useExo && !_live && url != widget.url && ExoEngine.prefersMpv(url)) {
+      unawaited(_toMpv('format ${ExoEngine.extOf(url)}', url: url, mark: false));      // épisode suivant ou autre version dans un format que mpv lit mieux
+      return;
+    }
     _cur = url;
     _soundCheck();
     _openedAt = DateTime.now();
     final t0 = _openedAt;
-    player.stream.position.firstWhere((Duration p) => p > Duration.zero).timeout(const Duration(seconds: 60)).then((_) {
+    // ExoPlayer : « démarré » = première image affichée (en reprise, la position saute tout de suite à l'endroit demandé : elle ne prouve rien) ; mpv : la position avance
+    final Future<dynamic> started = _useExo ? (player as ExoEngine).stream.first.first : player.stream.position.firstWhere((Duration p) => p > Duration.zero);
+    started.timeout(const Duration(seconds: 60)).then((_) {
       _slowT?.cancel();
+      _exoWatch?.cancel();
       _vTried = 0;
       if (mounted && _tryNote != null) setState(() => _tryNote = null);
-      Journal.add('Lecture : démarrée en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''}${_useExo ? ', ExoPlayer, débit ${(player as ExoEngine).state.bps ~/ 1000} kbit/s' : ', mpv'})');
+      Journal.add('Lecture : première image en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''}, ${_useExo ? 'ExoPlayer, débit ${(player as ExoEngine).state.bps ~/ 1000} kbit/s' : 'mpv'}, format ${ExoEngine.extOf(url).isEmpty ? 'inconnu' : ExoEngine.extOf(url)})');
     }).catchError((_) {});
+    // ExoPlayer ne signale pas toujours une erreur sur un fichier qu'il lit mal : sans première image après quelques secondes, mpv prend le relais (invisible pour l'utilisateur)
+    _exoWatch?.cancel();
+    if (_useExo && !_live) {
+      final secs = (_prog?.pos ?? 0) > 20000 ? 7 : 5;
+      _exoWatch = Timer(Duration(seconds: secs), () {
+        if (!mounted || _fail != null) return;
+        final e = player as ExoEngine;
+        if (e.state.firstFrame || (e.state.playing && !e.state.buffering)) return;
+        unawaited(_toMpv('aucune image après $secs s'));
+      });
+    }
     if (_fail != null) {
       setState(() => _fail = null);
       _main.requestFocus();
@@ -4491,12 +4510,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _failed(String why) {
     if (!mounted || _fail != null) return;
-    if (_useExo && !ExoEngine.broken) {      // ExoPlayer n'y arrive pas : le lecteur mpv reprend au même endroit (jusqu'au prochain lancement de l'appli)
-      ExoEngine.broken = true;
-      Journal.add('Lecteur : ExoPlayer en échec ($why), bascule vers mpv');
-      _save();
-      final nx = _n > 0 && _n <= widget.next.length ? widget.next[_n - 1] : null;
-      Navigator.pushReplacement(context, softRoute((_) => PlayerScreen(url: nx?.$2 ?? widget.url, title: nx?.$1 ?? widget.title, prog: _prog, next: widget.next.sublist(_n.clamp(0, widget.next.length)), tmdb: widget.tmdb, x: widget.x)));
+    if (_useExo) {      // ExoPlayer n'y arrive pas sur ce fichier : mpv reprend au même endroit ; ExoPlayer reste actif pour les autres fichiers
+      unawaited(_toMpv(why));
       return;
     }
     // direct : un nouvel essai silencieux (coupure passagère), puis le message ; de nouveau permis après 2 min de lecture
@@ -4541,6 +4556,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _fail != null) _retryNode.requestFocus();
     });
+  }
+
+  /// bascule sur mpv, à la même position, sans rien demander à l'utilisateur. mark : retenir ce fichier (il partira directement sur mpv, 7 jours)
+  bool _switching = false;
+  Future<void> _toMpv(String why, {String? url, bool mark = true}) async {
+    if (_switching || !mounted || !_useExo) return;
+    _switching = true;
+    final target = url ?? _cur;
+    final started = (player as ExoEngine).state.firstFrame;
+    Journal.add('Lecteur : ExoPlayer → mpv ($why, ${ExoEngine.extOf(target).isEmpty ? 'format inconnu' : ExoEngine.extOf(target)})');
+    if (mark) ExoEngine.markBad(target);
+    if (started) _save();      // la position n'est enregistrée que si la lecture avait vraiment commencé
+    _watch?.cancel();
+    _exoWatch?.cancel();
+    _slowT?.cancel();
+    try {
+      await (player as ExoEngine).dispose();      // ferme la connexion d'ExoPlayer AVANT d'ouvrir celle de mpv : beaucoup d'abonnements n'en autorisent qu'une
+    } catch (_) {}
+    if (!mounted) return;
+    final nx = (url == null && _n > 0 && _n <= widget.next.length) ? widget.next[_n - 1] : null;
+    Navigator.pushReplacement(context, softRoute((_) => PlayerScreen(url: nx?.$2 ?? target, title: nx?.$1 ?? _title, prog: _prog, next: widget.next.sublist(_n.clamp(0, widget.next.length)), tmdb: widget.tmdb, x: widget.x, vers: widget.vers, verAt: _ver)));
   }
 
   bool _kicked = false;
@@ -5439,6 +5475,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _endSub?.cancel();
     _watch?.cancel();
     _slowT?.cancel();
+    _exoWatch?.cancel();
     _noteChk?.cancel();
     _retryNode.dispose();
     _main.dispose();
