@@ -30,3 +30,15 @@ Langue → compte (continuer sans compte) → source (playlist M3U de démo, cla
 
 ## Banc d'essai (limites)
 L'émulateur de GitHub s'arrête parfois sans raison : relancer. Captures vides = adb ne répond plus (voir `debug.txt` joint).
+
+
+## Test grandeur nature avec un abonnement réel (20/12/2026, builds 385-386)
+Abonnement Xtream de test : 39 648 chaînes (874 catégories), 248 775 films (450), 54 859 séries (261) ; 1 seule connexion autorisée.
+
+Constats :
+- **Connexion** : fonctionne, mais depuis l'émulateur de GitHub elle échoue parfois (« le serveur ne répond pas ») alors que le fournisseur répond depuis ailleurs : limite du banc d'essai (adresses de serveurs partagées), pas un défaut de l'appli. Le message d'erreur est clair et propose de vérifier qu'aucun autre appareil n'utilise l'abonnement.
+- **Écran de chargement** : barre de progression et message HORS ÉCRAN sur les boîtiers 1080p en 960×540 dp (cause du « chargement pas visible » signalé par Romain) → corrigé en 385 (l'ensemble se réduit pour tenir), marges resserrées en 386.
+- **Chargement** : environ 2 minutes au premier lancement (53 + 49 + 27 catégories pré-cochées, chargées une à une). Accueil complet ensuite (Top 10, Au cinéma, affiches, notes, badges 4K / Nouveau).
+- **Direct** : catégories (TNT, Sport, Sport events, Cinéma & séries, Info, Kids…), chaînes avec logos, programme en cours et barre de progression : OK.
+- **Non vu avec l'abonnement réel** : lecture d'une chaîne, films, séries, sport (connexion instable depuis le banc d'essai).
+- Secrets de test supprimés du dépôt ; captures publiques supprimées après téléchargement ; une valeur d'identifiants est apparue brièvement dans un fichier de diagnostic (bogue du script, corrigé) : le mot de passe de l'abonnement doit être changé.
