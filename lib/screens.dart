@@ -2081,6 +2081,13 @@ class _BrowseScreenState extends State<BrowseScreen> {
   void initState() {
     super.initState();
     if (Device.tv) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && _first.context != null) _first.requestFocus(); });
+    // playlist M3U : les groupes ne sont pas des genres → on ouvre directement le premier onglet qui contient quelque chose
+    for (var i = 0; i < kinds.length; i++) {
+      if (widget.lib.ofKind(kinds[i]).isNotEmpty) {
+        seg = i;
+        break;
+      }
+    }
   }
 
   @override
@@ -2098,7 +2105,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final lb = widget.lib;
     final cats = lb.ofKind(kinds[seg])..sort((a, b) => kinds[seg] == 'genre' ? norm(a.label).compareTo(norm(b.label)) : 0);
     final c = cat.clamp(0, cats.length);
-    final base = uniqueTitles(c == 0 ? lb.inCats(cats.map((e) => e.id)) : lb.inCats([cats[c - 1].id]));
+    final base = uniqueTitles(c == 0 ? (cats.isEmpty ? lb.rows : lb.inCats(cats.map((e) => e.id))) : lb.inCats([cats[c - 1].id]));      // aucune catégorie de ce type : « Tout » montre tout le catalogue
     final l = sortItems(filter.apply(base), sort);
     final wide = isWide(context);
     final w = wide ? 170.0 : 118.0;

@@ -512,7 +512,11 @@ class Lib {
   }
 
   // calculés une fois (la bibliothèque ne change pas) : l'accueil les relit à chaque reconstruction
-  late final List<Item> recent = uniqueTitles(rows.where((r) => r.icon.isNotEmpty)).take(14).toList();
+  /// derniers ajouts : les titres avec affiche d'abord ; une playlist sans visuels (M3U) montre quand même ses titres
+  late final List<Item> recent = () {
+    final withIcon = rows.where((r) => r.icon.isNotEmpty);
+    return uniqueTitles(withIcon.isNotEmpty ? withIcon : rows).take(14).toList();
+  }();
   late final List<Item> top = (uniqueTitles(rows.where((r) => r.icon.isNotEmpty && r.rating >= 7.5 && r.rating < 9.5).toList()..sort((a, b) => b.rating.compareTo(a.rating)))).take(16).toList();
 }
 

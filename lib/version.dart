@@ -2,7 +2,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// numéro de version (mis à jour à chaque compilation) ; l'appli Android compare avec version.json du Pi
-const kBuild = 382;
+const kBuild = 383;
 /// adresse des mises à jour hors store : fournie à la compilation (`--dart-define=UPDATE_URL=...`), vide = aucune
 const kUpdateBase = String.fromEnvironment('UPDATE_URL');
 /// version « store » (Play Store / App Store) : `--dart-define=STORE=true` à la compilation

@@ -93,4 +93,10 @@ void main() {
       expect(langTag('Wonka'), '');
     });
   });
+
+  test('Lib.recent : une playlist sans visuels montre quand même ses titres', () {
+    final items = [Item(1, 'Film A', '', 'x', '10', Kind.vod), Item(2, 'Film B', '', 'x', '10', Kind.vod)];
+    final lb = Lib(Kind.vod, items, {'10': 'Films libres de droits'});
+    expect(lb.recent.length, 2);
+  });
 }
