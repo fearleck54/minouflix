@@ -30,6 +30,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Émulateur et parcours
+        env:
+          IPTV_HOST: ${{ secrets.TEST_IPTV_HOST }}
+          IPTV_USER: ${{ secrets.TEST_IPTV_USER }}
+          IPTV_PASS: ${{ secrets.TEST_IPTV_PASS }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
