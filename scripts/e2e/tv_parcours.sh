@@ -27,6 +27,6 @@ for t in $1; do
     env:*) vn="${t#env:}"; { set +x; } 2>/dev/null; adb shell input text "${!vn}" >/dev/null 2>&1; set -x; sleep 0.5;;      # saisit une variable secrète (jamais écrite dans la trace)
   esac
 done
-adb logcat -d -s flutter:I '*:E' 2>/dev/null | tail -150 > "$OUT/logcat.txt"
+adb logcat -d -s flutter:I MinouEngine:I '*:E' 2>/dev/null | tail -400 > "$OUT/logcat.txt"
 # les captures et journaux sont publics : on retire toute valeur secrète des textes
 for v in IPTV_HOST IPTV_USER IPTV_PASS; do val="${!v:-}"; [ -n "$val" ] && sed -i "s|$val|***|g" "$OUT/logcat.txt" "$OUT/debug.txt" 2>/dev/null; done
