@@ -1,5 +1,6 @@
 // Übersetzungen Französisch → Deutsch (generiert)
 const Map<String, String> kDe = {
+  'Mise à jour du sport · {} / {}': 'Sport wird aktualisiert · {} / {}',
   'Apparence': 'Darstellung',
   'Bibliothèque': 'Mediathek',
   'Avancé': 'Erweitert',

@@ -2277,7 +2277,8 @@ class _SearchScreenState extends State<SearchScreen> {
             child: Row(children: [
               if (!Device.tv) const Ic('search', size: 20, color: kMut),
               if (!Device.tv) const SizedBox(width: 10),
-              Expanded(child: AppField(controller: _tc, autofocus: true, style: T(17, w: 500), onChanged: (v) {
+              Expanded(child: AppField(controller: _tc, autofocus: !Device.tv, focusFirst: Device.tv, style: T(17, w: 500), onChanged: (v) {      // télé : l'historique s'affiche d'abord, le clavier s'ouvre sur OK (le curseur reste sur la barre)
+
                 setState(() => q = v);
                 _askPerson(v);
               }, onSubmitted: (_) {
@@ -2333,22 +2334,43 @@ class _SearchScreenState extends State<SearchScreen> {
                               ? ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 20), children: [
                                   Row(children: [
                                     Expanded(child: Text('Dernières recherches', style: T(15, w: 650, color: kMut))),
-                                    TextButton(onPressed: () async {
-                                      await Store.clearRecentSearches();
-                                      if (mounted) setState(() {});
-                                    }, child: const Text('Effacer')),
+                                    Device.tv
+                                        ? FocusCard(
+                                            radius: 14,
+                                            focusScale: 1.0,
+                                            onTap: () async {
+                                              await Store.clearRecentSearches();
+                                              if (mounted) setState(() {});
+                                            },
+                                            child: Container(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10), color: const Color(0x3D767680), child: Text('Effacer', style: T(15, w: 650))))
+                                        : TextButton(onPressed: () async {
+                                            await Store.clearRecentSearches();
+                                            if (mounted) setState(() {});
+                                          }, child: const Text('Effacer')),
                                   ]),
-                                  Wrap(spacing: 8, runSpacing: 8, children: [
+                                  Wrap(spacing: 10, runSpacing: 10, children: [
                                     for (final r in Store.recentSearches())
-                                      ActionChip(
-                                        label: Text(r),
-                                        onPressed: () {
-                                          _tc.text = r;
-                                          _tc.selection = TextSelection.collapsed(offset: r.length);
-                                          setState(() => q = r);
-                                          _askPerson(r);
-                                        },
-                                      ),
+                                      Device.tv
+                                          ? FocusCard(
+                                              radius: 14,
+                                              focusScale: 1.0,
+                                              onTap: () {
+                                                _tc.text = r;
+                                                _tc.selection = TextSelection.collapsed(offset: r.length);
+                                                setState(() => q = r);
+                                                _askPerson(r);
+                                                Future.delayed(const Duration(milliseconds: 500), () => mounted && _firstNode.context != null ? _firstNode.requestFocus() : null);
+                                              },
+                                              child: Container(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12), color: const Color(0x3D767680), child: Text(r, style: T(17, w: 600))))
+                                          : ActionChip(
+                                              label: Text(r),
+                                              onPressed: () {
+                                                _tc.text = r;
+                                                _tc.selection = TextSelection.collapsed(offset: r.length);
+                                                setState(() => q = r);
+                                                _askPerson(r);
+                                              },
+                                            ),
                                   ]),
                                 ])
                               : const EmptyState(icon: Icons.search_rounded, title: 'Que cherches-tu ?', sub: 'Un titre, un acteur ou un réalisateur.'))

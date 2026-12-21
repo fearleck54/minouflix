@@ -1,5 +1,6 @@
 // traducciones françaises → espagnol (généré)
 const Map<String, String> kEs = {
+  'Mise à jour du sport · {} / {}': 'Actualizando deporte · {} / {}',
   'Apparence': 'Apariencia',
   'Bibliothèque': 'Biblioteca',
   'Avancé': 'Avanzado',

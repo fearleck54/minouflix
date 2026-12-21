@@ -1,5 +1,6 @@
 // traduções francês → português (gerado)
 const Map<String, String> kPt = {
+  'Mise à jour du sport · {} / {}': 'A atualizar o desporto · {} / {}',
   'Apparence': 'Aparência',
   'Bibliothèque': 'Biblioteca',
   'Avancé': 'Avançado',

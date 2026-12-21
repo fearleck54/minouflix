@@ -328,6 +328,9 @@ final _lgCache = <String, List<Ev>>{};
 
 // ---- copie des derniers matchs sur l'appareil : l'onglet Sport s'affiche tout de suite, la mise à jour arrive ensuite
 final sportFresh = ValueNotifier<List<Ev>?>(null);
+/// avancement de la mise à jour des compétitions (terminées, total) ; null = rien en cours
+final sportProgress = ValueNotifier<(int, int)?>(null);
+int _sportRun = 0;
 String _curKeys = '';
 
 Map<String, dynamic> _sideJ(Side x) => {'n': x.name, 's': x.short, 'g': x.logo, 'c': x.score, 'k': x.color};
@@ -375,14 +378,18 @@ Future<List<Ev>> fetchSport(Iterable<String> keys) async {
   final id = ks.join(',');
   _curKeys = id;
   final cached = await _readSportCache(id);
-  if (cached.isNotEmpty) {
-    lastEvents = cached;
-    unawaited(_fetchSportNet(keys).then((f) {
+  // sinon, ce qu'on sait déjà des compétitions conservées : l'onglet s'affiche tout de suite, la nouvelle compétition arrive dès qu'elle est chargée
+  final known = cached.isNotEmpty ? cached : [for (final e in lastEvents) if (ks.contains(e.lg)) e];
+  if (known.isNotEmpty) {
+    lastEvents = known;
+    unawaited(_fetchSportNet(keys, base: known, onPart: (p) {
+      if (_curKeys == id) sportFresh.value = p;
+    }).then((f) {
       if (f.isEmpty) return;
       unawaited(_writeSportCache(id, f));
       if (_curKeys == id) sportFresh.value = f;
     }));
-    return cached;
+    return known;
   }
   final f = await _fetchSportNet(keys);
   if (f.isNotEmpty) unawaited(_writeSportCache(id, f));
@@ -410,14 +417,35 @@ Future<void> refreshLive() async {
 }
 
 /// matchs en cours ou à venir (15 jours) + derniers résultats (24 h)
-Future<List<Ev>> _fetchSportNet(Iterable<String> keys) async {
-  final all = await Future.wait([for (final k in knownLeagues(keys)) fetchLeague(lgOf(k))]);
+Future<List<Ev>> _fetchSportNet(Iterable<String> keys, {List<Ev> base = const [], void Function(List<Ev>)? onPart}) async {
+  final ls = knownLeagues(keys);
+  final run = ++_sportRun;
+  final done = <String, List<Ev>>{};
+  sportProgress.value = (0, ls.length);
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  final l = [for (final x in all) ...x].where((e) => e.live || (e.ts > now - 86400 && e.ts < now + 75 * 86400)).toList();
-  l.sort((a, b) {
-    if (a.live != b.live) return a.live ? -1 : 1;
-    return a.ts.compareTo(b.ts);
-  });
+  List<Ev> assemble() {
+    final l = [
+      for (final k in ls) ...(done[k] ?? [for (final e in base) if (e.lg == k) e])
+    ].where((e) => e.live || (e.ts > now - 86400 && e.ts < now + 75 * 86400)).toList();
+    l.sort((a, b) {
+      if (a.live != b.live) return a.live ? -1 : 1;
+      return a.ts.compareTo(b.ts);
+    });
+    return l;
+  }
+
+  await Future.wait([
+    for (final k in ls)
+      fetchLeague(lgOf(k)).then((r) {
+        done[k] = r;
+        if (run == _sportRun) {
+          sportProgress.value = (done.length, ls.length);
+          if (done.length < ls.length && onPart != null && r.isNotEmpty) onPart(assemble());      // la compétition qui vient d'arriver s'affiche sans attendre les autres
+        }
+      })
+  ]);
+  if (run == _sportRun) sportProgress.value = null;
+  final l = assemble();
   lastEvents = l;
   return l;
 }
@@ -1128,7 +1156,9 @@ class _SportTabState extends State<SportTab> {
     }
     final top = MediaQuery.paddingOf(context).top + 64;
     final wide = isWide(context);
-    return FutureBuilder<List<Ev>>(
+    final bar = Positioned(left: 0, right: 0, bottom: Device.tv ? 28 : 96, child: const IgnorePointer(child: _SportProgressPill()));
+    return Stack(children: [
+      Positioned.fill(child: FutureBuilder<List<Ev>>(
       future: widget.future,
       builder: (_, snap) {
         if (snap.hasError) return const EmptyState(icon: Icons.cloud_off_rounded, title: 'Matchs indisponibles', sub: 'Vérifie ta connexion, puis reviens sur cet onglet.');
@@ -1296,8 +1326,39 @@ class _SportTabState extends State<SportTab> {
           ],
         ]);
       },
-    );
+    )),
+      bar,
+    ]);
   }
+}
+
+/// bandeau « Mise à jour du sport · 3 / 8 » avec barre d'avancement : visible tant que les compétitions se chargent
+class _SportProgressPill extends StatelessWidget {
+  const _SportProgressPill();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<(int, int)?>(
+        valueListenable: sportProgress,
+        builder: (_, p, __) {
+          if (p == null || p.$2 == 0) return const SizedBox.shrink();
+          final v = p.$1 / p.$2;
+          return Center(
+            child: Container(
+              width: Device.tv ? 420 : 300,
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+              decoration: BoxDecoration(color: const Color(0xE60A0D14), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x33FFFFFF), width: 0.8)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(L.tr('Mise à jour du sport · {} / {}').replaceFirst('{}', '${p.$1}').replaceFirst('{}', '${p.$2}'), style: T(Device.tv ? 16 : 14, w: 650)),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(value: v.clamp(0.04, 1.0), minHeight: 6, backgroundColor: const Color(0x22FFFFFF), color: kAccent),
+                ),
+              ]),
+            ),
+          );
+        },
+      );
 }
 
 /// championnats et sports, rangés par sport (Football : Ligue 1, Ligue des champions… ; Rugby : Top 14, Champions Cup…) ; null si rien n'a changé

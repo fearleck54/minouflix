@@ -1,5 +1,6 @@
 // traductions françaises → anglaises des textes de l'appli (généré ; les {} sont des valeurs variables)
 const Map<String, String> kEn = {
+  'Mise à jour du sport · {} / {}': 'Updating sport · {} / {}',
   'Apparence': 'Appearance',
   'Bibliothèque': 'Library',
   'Avancé': 'Advanced',

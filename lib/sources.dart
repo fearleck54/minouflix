@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart' show CupertinoSlidingSegmentedControl;
 import 'package:flutter/material.dart' hide Text;
 import 'diag.dart';
+import 'l10n.dart';
+import 'perf.dart';
 import 'xtream.dart';
 import 'screens.dart';
 import 'store.dart';
@@ -198,10 +200,11 @@ class _SourceEditState extends State<SourceEditScreen> {
     if (mounted) Navigator.pop(context, true);
   }
 
-  Widget _field(String label, TextEditingController c, {bool secret = false, TextInputType? type}) => Padding(
+  Widget _field(String label, TextEditingController c, {bool secret = false, TextInputType? type, bool first = false}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: AppField(
           controller: c,
+          focusFirst: first,      // télé : le curseur arrive sur le premier champ, sans ouvrir le clavier
           obscureText: secret && hide,
           autocorrect: false,
           keyboardType: type,
@@ -231,7 +234,12 @@ class _SourceEditState extends State<SourceEditScreen> {
                 Padding(padding: const EdgeInsets.only(bottom: 18), child: Text('Tes catégories choisies, ta liste et ta reprise sont gardées. Les nouvelles valeurs sont testées avant d\'être enregistrées.', style: T(14, color: kMut, h: 1.4))),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14),
-                  child: CupertinoSlidingSegmentedControl<bool>(
+                  child: Device.tv
+                      ? TvSegmented(labels: [L.tr('Abonnement (Xtream)'), L.tr('Playlist M3U')], selected: m3u ? 1 : 0, onChanged: (i) => setState(() {
+                            m3u = i == 1;
+                            error = null;
+                          }))
+                      : CupertinoSlidingSegmentedControl<bool>(
                     groupValue: m3u,
                     backgroundColor: const Color(0x3D767680),
                     thumbColor: const Color(0xFF5B6475),
@@ -242,7 +250,7 @@ class _SourceEditState extends State<SourceEditScreen> {
                     }),
                   ),
                 ),
-                _field('Nom de la source', name),
+                _field('Nom de la source', name, first: true),
                 _field(m3u ? 'Adresse de la playlist (http://…)' : 'Adresse du serveur (http://…)', server, type: TextInputType.url),
                 if (!m3u) ...[_field('Identifiant', user), _field('Mot de passe', pass, secret: true)],
                 if (error != null) ...[
