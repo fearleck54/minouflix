@@ -15,6 +15,29 @@ Future<void> _press(WidgetTester t, LogicalKeyboardKey k) async {
   await t.pump(const Duration(milliseconds: 350));
 }
 
+/// texte(s) de l'élément qui a le curseur (aide au diagnostic des tests)
+String _focusedText() {
+  final c = FocusManager.instance.primaryFocus?.context;
+  if (c == null) return '(aucun)';
+  final out = <String>[];
+  void v(Element e) {
+    final w = e.widget;
+    if (w is RichText) out.add(w.text.toPlainText());
+    if (out.length < 4) e.visitChildren(v);
+  }
+
+  var up = c as Element;
+  up.visitAncestorElements((a) {
+    up = a;
+    return a.widget is! Focus ? true : false;
+  });
+  (c).visitChildren(v);
+  if (out.isEmpty) {
+    up.visitChildren(v);
+  }
+  return out.join(' | ');
+}
+
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -31,10 +54,13 @@ void main() {
     await t.pumpWidget(MaterialApp(home: SourceEditScreen(id: '', name: 'Ma source', creds: Creds('http://h.exemple:80', 'moi', 'secret'))));
     await t.pump(const Duration(seconds: 1));
     // ↑ : le sélecteur Xtream / M3U ; → puis OK : bascule sur playlist
+    final f0 = _focusedText();
     await _press(t, LogicalKeyboardKey.arrowUp);
+    final f1 = _focusedText();
     await _press(t, LogicalKeyboardKey.arrowRight);
+    final f2 = _focusedText();
     await _press(t, LogicalKeyboardKey.select);
-    expect(find.text('Adresse de la playlist (http://…)'), findsOneWidget, reason: 'le sélecteur répond à la télécommande');
+    expect(find.text('Adresse de la playlist (http://…)'), findsOneWidget, reason: 'le sélecteur répond à la télécommande — curseur : départ « $f0 », après ↑ « $f1 », après → « $f2 »');
     // ↓ jusqu'aux champs : OK sur l'adresse ouvre le clavier à l'écran
     await _press(t, LogicalKeyboardKey.arrowLeft);
     await _press(t, LogicalKeyboardKey.select);
