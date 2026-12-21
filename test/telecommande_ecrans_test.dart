@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show EnginePhase;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minouflix/l10n.dart';
@@ -58,8 +59,8 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(find.text('OK'), findsOneWidget, reason: 'OK sur la barre ouvre le clavier');
     await t.binding.handlePopRoute();
-    await t.pump(const Duration(seconds: 1));
-    expect(find.text('OK'), findsNothing);
+    await t.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    expect(find.text('OK'), findsNothing, reason: 'Retour ferme le clavier');
     // le curseur est revenu : ↓ va sur l'historique, pas dans le vide
     await _press(t, LogicalKeyboardKey.arrowDown);
     expect(FocusManager.instance.primaryFocus, isNotNull);
