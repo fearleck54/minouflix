@@ -2247,26 +2247,31 @@ class TvSegmented extends StatelessWidget {
   final ValueChanged<int> onChanged;
   const TvSegmented({super.key, required this.labels, required this.selected, required this.onChanged});
 
+  /// une seule rangée (jamais de retour à la ligne : ← et → passent toujours d'un choix à l'autre) ; si la place manque, les textes se raccourcissent
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 10, runSpacing: 8, children: [
-        for (final (i, l) in labels.indexed)
-          FocusCard(
-            radius: 99,
-            focusScale: 1.0,
-            onTap: () => onChanged(i),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(99),
-                color: i == selected ? kAccent : const Color(0x1AFFFFFF),
-                border: Border.all(color: i == selected ? Colors.transparent : const Color(0x33FFFFFF)),
+  Widget build(BuildContext context) => Row(children: [
+        for (final (i, l) in labels.indexed) ...[
+          Flexible(
+            child: FocusCard(
+              radius: 99,
+              focusScale: 1.0,
+              onTap: () => onChanged(i),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(99),
+                  color: i == selected ? kAccent : const Color(0x1AFFFFFF),
+                  border: Border.all(color: i == selected ? Colors.transparent : const Color(0x33FFFFFF)),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (i == selected) const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.check_rounded, size: 20, color: Colors.white)),
+                  Flexible(child: Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(17, w: 700, color: i == selected ? Colors.white : kText))),
+                ]),
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (i == selected) const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.check_rounded, size: 20, color: Colors.white)),
-                Text(l, style: T(17, w: 700, color: i == selected ? Colors.white : kText)),
-              ]),
             ),
           ),
+          if (i < labels.length - 1) const SizedBox(width: 10),
+        ],
       ]);
 }
 
