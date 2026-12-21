@@ -54,22 +54,22 @@ void main() {
     await t.pumpWidget(MaterialApp(home: SourceEditScreen(id: '', name: 'Ma source', creds: Creds('http://h.exemple:80', 'moi', 'secret'))));
     await t.pump(const Duration(seconds: 1));
     // ↑ : le sélecteur Xtream / M3U ; → puis OK : bascule sur playlist
+    // le curseur arrive sur le sélecteur Xtream / M3U ; → puis OK : bascule sur playlist
     final f0 = _focusedText();
-    await _press(t, LogicalKeyboardKey.arrowUp);
-    final f1 = _focusedText();
     await _press(t, LogicalKeyboardKey.arrowRight);
-    final f2 = _focusedText();
     await _press(t, LogicalKeyboardKey.select);
-    expect(find.text('Adresse de la playlist (http://…)'), findsOneWidget, reason: 'le sélecteur répond à la télécommande — curseur : départ « $f0 », après ↑ « $f1 », après → « $f2 »');
-    // ↓ jusqu'aux champs : OK sur l'adresse ouvre le clavier à l'écran
+    expect(find.text('Adresse de la playlist (http://…)'), findsOneWidget, reason: 'le sélecteur répond à la télécommande (curseur au départ : « $f0 »)');
     await _press(t, LogicalKeyboardKey.arrowLeft);
     await _press(t, LogicalKeyboardKey.select);
     expect(find.text('Adresse du serveur (http://…)'), findsOneWidget);
+    // ↓ jusqu'aux champs : OK sur un champ ouvre le clavier à l'écran
     await _press(t, LogicalKeyboardKey.arrowDown);
+    final f1 = _focusedText();
     await _press(t, LogicalKeyboardKey.arrowDown);
+    final f2 = _focusedText();
     await _press(t, LogicalKeyboardKey.select);
     await t.pump(const Duration(seconds: 1));
-    expect(find.text('OK'), findsOneWidget, reason: 'OK sur un champ ouvre le clavier : on peut donc modifier les informations');
+    expect(find.text('OK'), findsOneWidget, reason: 'OK sur un champ ouvre le clavier — curseur : « $f1 » puis « $f2 »');
   });
 
   testWidgets('Recherche à la télécommande : le curseur est sur la barre, OK ouvre le clavier, Retour ramène sur la barre', (t) async {
