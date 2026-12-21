@@ -57,8 +57,11 @@ void main() {
     // le curseur arrive sur le sélecteur Xtream / M3U ; → puis OK : bascule sur playlist
     final f0 = _focusedText();
     await _press(t, LogicalKeyboardKey.arrowRight);
+    final fr = _focusedText();
     await _press(t, LogicalKeyboardKey.select);
-    expect(find.text('Adresse de la playlist (http://…)'), findsOneWidget, reason: 'le sélecteur répond à la télécommande (curseur au départ : « $f0 »)');
+    final fs = _focusedText();
+    final labels = [for (final e in find.byType(InputDecorator).evaluate()) (e.widget as InputDecorator).decoration.labelText];
+    expect(find.text('Adresse de la playlist (http://…)'), findsOneWidget, reason: 'le sélecteur répond à la télécommande (curseur : départ « $f0 », après → « $fr », après OK « $fs » ; champs : $labels)');
     await _press(t, LogicalKeyboardKey.arrowLeft);
     await _press(t, LogicalKeyboardKey.select);
     expect(find.text('Adresse du serveur (http://…)'), findsOneWidget);
