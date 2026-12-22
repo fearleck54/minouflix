@@ -1,6 +1,14 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 399', [
+    'Films et épisodes : démarrage en 2 s et reprise bien plus rapide après une coupure ; débit et temps restant affichés pendant le chargement.',
+    'Lecteur : pincer pour remplir l\'écran, glisser de haut en bas pour le volume, son qui continue écran verrouillé.',
+    'Affiches : appui long pour lire, ajouter à ma liste ou voir la bande-annonce ; l\'affiche grandit jusqu\'à la fiche.',
+    'iPad et paysage : accueil avec grand visuel. Verre liquide sur le lecteur et les menus.',
+    'Fiche : bande-annonce animée sans le son (à activer dans Réglages › Lecture).',
+    'Aussi : sport plus rapide, épisode suivant dans « Continuer à regarder », épisodes avec image et résumé, listes M3U, autres langues.',
+  ]),
   ('Version 246', [
     'Android TV : la bannière de l\'accueil montre le chat seul sur le fond dégradé, sans le carré visible autour.',
   ]),

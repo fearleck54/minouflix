@@ -4,8 +4,9 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
 import 'package:http/http.dart' as http;
-import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoSlidingSegmentedControl;
+import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoSlidingSegmentedControl, CupertinoActionSheet, CupertinoActionSheetAction, CupertinoTheme, CupertinoThemeData, showCupertinoModalPopup;
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart' as mat show Text;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -26,6 +27,7 @@ import 'sport.dart';
 import 'rights.dart';
 import 'sport_detail.dart';
 import 'trailer.dart';
+import 'peek.dart';
 import 'watchnext.dart';
 import 'nouveautes.dart';
 import 'version.dart';
@@ -730,6 +732,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    Poster.menu = _posterMenu;
     WidgetsBinding.instance.addObserver(this);
     sportFresh.addListener(_onSportFresh);
     Store.resumeTick.addListener(_checkResume);
@@ -1220,6 +1223,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (c != null && mounted) playChan(c, near0: [for (final k in live.value.take(8)) k.c]);      // ↑ ↓ pendant la lecture : les autres chaînes proposées
   }
 
+  void _quickPlay(Item it) => it.kind == Kind.series ? info(it) : play(it);
+
+  void _posterMenu(BuildContext c, Item it) => unawaited(posterMenu(c, it, open: () => info(it), play: () => _quickPlay(it)).then((_) {
+        if (mounted) setState(() {});
+      }));
+
   void info(Item it) {
     if (!_once()) return;
     warmBackdrop(context, it);
@@ -1368,7 +1377,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
         }), onSearch: search, order: order, pages: Device.tv ? null : _pc);
     final pages = [
-      HomeTab(libs: libs, chans: chans, sport: kid ? Future.value(<Ev>[]) : sport, busy: busy, detailFor: detailFor, onOpen: openItem, onPlay: (it) => it.kind == Kind.series ? info(it) : play(it), onInfo: info, onTab: (v) {
+      HomeTab(libs: libs, chans: chans, sport: kid ? Future.value(<Ev>[]) : sport, busy: busy, detailFor: detailFor, onOpen: openItem, onPlay: _quickPlay, onInfo: info, onTab: (v) {
         if (Device.tv) NavPill.jump(v);
         setState(() => tab = v);
       }, onChan: playChan, onEv: openEv, onResume: openProg),
@@ -1575,6 +1584,54 @@ T _memo<T>(String key, String sig, T Function() f) {
   return v;
 }
 
+/// appui long sur une affiche (tactile) : menu façon iOS
+Future<void> posterMenu(BuildContext context, Item it, {required VoidCallback open, required VoidCallback play}) async {
+  final key = '${it.kind.name}:${it.id}';
+  final fav = Store.isFav(key), seen = Store.isSeen(key);
+  CupertinoActionSheetAction act(BuildContext c, String label, String v) => CupertinoActionSheetAction(onPressed: () => Navigator.pop(c, v), child: Text(label));
+  final v = await showCupertinoModalPopup<String>(
+    context: context,
+    builder: (c) => CupertinoTheme(
+      data: const CupertinoThemeData(brightness: Brightness.dark),
+      child: CupertinoActionSheet(
+        title: mat.Text(it.title),
+        actions: [
+          if (it.kind == Kind.vod) act(c, 'Lire', 'play'),
+          act(c, 'Voir la fiche', 'open'),
+          act(c, fav ? 'Retirer de ma liste' : 'Ajouter à ma liste', 'fav'),
+          act(c, 'Bande-annonce', 'trailer'),
+          act(c, seen ? 'Marquer comme pas vu' : 'Déjà vu', 'seen'),
+        ],
+        cancelButton: act(c, 'Annuler', ''),
+      ),
+    ),
+  );
+  if (!context.mounted) return;
+  switch (v) {
+    case 'play':
+      play();
+    case 'open':
+      open();
+    case 'fav':
+      await Store.toggleFav(key);
+      unawaited(Sync.run());
+    case 'seen':
+      await Store.setSeen(key, !seen);
+      unawaited(Sync.run());
+    case 'trailer':
+      final messenger = ScaffoldMessenger.of(context), nav = Navigator.of(context);
+      messenger.showSnackBar(const SnackBar(duration: Duration(seconds: 2), content: Text('Chargement de la bande-annonce…')));
+      final f = await Tmdb.fiche(it).catchError((_) => null);
+      final r = f == null || f.trailer.isEmpty ? null : await Trailer.resolve(f.trailer);
+      messenger.hideCurrentSnackBar();
+      if (r == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('Bande-annonce indisponible pour l\'instant.')));
+      } else if (nav.mounted) {
+        await nav.push(softRoute((_) => PlayerScreen(url: r.$1, audioUrl: r.$2, debug: true, title: '${it.title} · Bande-annonce')));
+      }
+  }
+}
+
 class HomeTab extends StatelessWidget {
   final Map<Kind, Lib> libs;
   final List<Chan> chans;
@@ -1590,7 +1647,12 @@ class HomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(valueListenable: Store.favTick, builder: (c, _, __) {     // Ma liste, playlists et chaînes favorites se mettent à jour aussitôt
-        if (!Device.tv) return _build(c);
+        if (!Device.tv) {
+          // iPad et téléphone en paysage : grand visuel au-dessus des rangées
+          final big = [...?libs[Kind.vod]?.recent.take(5), ...?libs[Kind.series]?.recent.take(3)];
+          if (kIsWeb || isPc || !isWide(c) || big.isEmpty) return _build(c);
+          return CinemaTouchHome(items: big, onOpen: onInfo, child: _build(c));
+        }
         final first = [...?libs[Kind.vod]?.recent.take(1), ...?libs[Kind.series]?.recent.take(1)];
         return TvCinemaHome(initial: first.isEmpty ? null : first.first, builder: (pw) => Builder(builder: (cc) => _build(cc, tvPw: pw)));
       });
@@ -2856,6 +2918,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _row(CupertinoIcons.captions_bubble_fill, const Color(0xFF5E5CE6), 'Sous-titres', value: q('pref_sub', sOpts), chevron: true, onTap: () => _pickPage('Sous-titres', sOpts, () => Store.str('pref_sub'), (v) => Store.setStr('pref_sub', v), flags: true, foot: 'Appliqués au lancement de la lecture.')),
         sw('Passer l\'intro', CupertinoIcons.forward_fill, const Color(0xFFFF375F), 'skipauto', false),
         sw('Épisode suivant', CupertinoIcons.forward_end_fill, const Color(0xFF64D2FF), 'autonext', true),
+        if (!kIsWeb && Platform.isIOS) sw('Son écran verrouillé', CupertinoIcons.lock_fill, const Color(0xFF30D158), 'bg_audio', true),
+        if (Device.touch) sw('Bande-annonce animée sur la fiche', CupertinoIcons.film, const Color(0xFFBF5AF2), 'trailer_auto', false),
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
         if (Device.tv) const _SubHead('Sur cette télé'),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
@@ -2867,7 +2931,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }, flags: true, nativeNames: true, foot: 'Change la langue de l\'appli, des fiches et du clavier de la télé.')),
         _row(CupertinoIcons.paintbrush_fill, const Color(0xFFFF375F), 'Fond de l\'appli', value: Aurora.current.$2.split(' (').first, chevron: true, onTap: _bgPage),
         if (!Device.tv && !isPc) sw('Fond animé (halos qui dérivent)', CupertinoIcons.sparkles, const Color(0xFFBF5AF2), 'bg_anim', false),
-        if (!kIsWeb && Platform.isIOS) sw('Verre liquide (barre d\'onglets, essai)', CupertinoIcons.sparkles, const Color(0xFF8E8E93), 'liquid', true),
+        if (!kIsWeb && Platform.isIOS) sw('Verre liquide', CupertinoIcons.sparkles, const Color(0xFF8E8E93), 'liquid', true),
         _row(CupertinoIcons.rectangle_split_3x1_fill, const Color(0xFF5E5CE6), 'Onglets', value: '${Store.tabsVisible().length} onglets', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TabsSettings()))),
         if (!kid) _row(CupertinoIcons.sportscourt_fill, const Color(0xFFFF9F0A), 'Sport', value: '${Store.sportKeys.length} championnats', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => SportSettings(onKeys: (k) async {
               await Store.saveSportKeys(k);
@@ -3455,6 +3519,7 @@ class _DetailScreenState extends State<DetailScreen> {
     }).catchError((_) {});
   }
   bool _more = false;      // résumé déplié
+  late final Object? _hero = Poster.takeHero(widget.item);      // l'affiche touchée grandit jusqu'à l'image de la fiche
   String? error;
 
   @override
@@ -3466,6 +3531,7 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void initState() {
     super.initState();
+    _hero;
     _initVer();
     _loadFiche();
     _load();
@@ -3759,7 +3825,11 @@ class _DetailScreenState extends State<DetailScreen> {
           SizedBox(
             height: wide ? (MediaQuery.sizeOf(context).height * 0.78).clamp(420.0, 760.0) : (widget.popup && MediaQuery.sizeOf(context).width >= 700 ? MediaQuery.sizeOf(context).height * 0.44 : 300 + top),
             child: Stack(fit: StackFit.expand, children: [
-              fadeBackdrop(bd, _fReady ? it.icon : ''),
+              if (_hero == null)
+                fadeBackdrop(bd, _fReady ? it.icon : '')
+              else
+                Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: fadeBackdrop(bd, _fReady ? it.icon : '')),
+              if (Device.touch && !Perf.lite && Store.flag('trailer_auto', false) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer),
               DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .3, .72, 1], colors: widget.popup ? const [Color(0x8006080D), Color(0x0006080D), Color(0x7006080D), Color(0x2206080D)] : const [Color(0x8006080D), Color(0x0006080D), Color(0xB306080D), kBg]))),
               if (wide)
                 Positioned(
@@ -4119,7 +4189,17 @@ List<Prog> dedupCont(List<Prog> l) {
   return [for (final p in l) if (seen.add(_contKey(p))) p];
 }
 
-class _PlayerScreenState extends State<PlayerScreen> {
+class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
+  bool get _bgAudio => !kIsWeb && Platform.isIOS && Store.flag('bg_audio', true);
+
+  /// iPhone verrouillé : l'image est coupée (le dessin est interdit en arrière-plan), le son continue
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (!_bgAudio || _useExo) return;
+    if (s == AppLifecycleState.paused) (player as Player).setVideoTrack(VideoTrack.no());
+    if (s == AppLifecycleState.resumed) (player as Player).setVideoTrack(VideoTrack.auto());
+  }
+
   static const _pip = MethodChannel('minou/pip');
   /// mémoire du tampon (06/12) : un film HD fait ~1,5 Mo/s, donc 32 Mo = ~20 s seulement ; le tampon de 90 s demandé n'était jamais atteint (coupures répétées sur le Retro)
   static bool get _phone {
@@ -4275,6 +4355,65 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int _liveStalls = 0;
   bool _liveSeen = false;
   StreamSubscription<bool>? _stallSub;
+  // tactile : débit reçu et temps restant affichés pendant un chargement, gestes (pincer, volume)
+  Timer? _netT;
+  double _netMbps = 0, _lastAhead = -1;
+  int _eta = 0;
+  bool _fill = false;
+  Offset _gStart = Offset.zero;
+  double _gVol = 100;
+  int _gMode = 0;
+  String _gHint = '';
+  Timer? _gT;
+
+  int get _need => _useExo ? 4 : (_touch ? (_resumeWait < 1 ? 1 : _resumeWait) : (_resumeWait < 3 ? 3 : _resumeWait));
+
+  Future<void> _netTick() async {
+    if (!mounted || player.state.buffering != true) {
+      _lastAhead = -1;
+      return;
+    }
+    var mbps = 0.0;
+    try {
+      mbps = (double.tryParse(await (player.platform as dynamic).getProperty('cache-speed')) ?? 0) * 8 / 1e6;
+    } catch (_) {}
+    if (!mounted) return;
+    final ahead = (player.state.buffer - player.state.position).inMilliseconds / 1000;
+    final rate = _lastAhead < 0 ? 0.0 : ahead - _lastAhead;      // secondes de film reçues par seconde
+    _lastAhead = ahead;
+    setState(() {
+      _netMbps = mbps;
+      _eta = rate > 0.05 && ahead < _need ? ((_need - ahead) / rate).ceil().clamp(1, 99) : 0;
+    });
+  }
+
+  void _gShow(String s) {
+    _gT?.cancel();
+    setState(() => _gHint = s);
+    _gT = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _gHint = '');
+    });
+  }
+
+  /// deux doigts : remplir l'écran ou revoir toute l'image ; un doigt de haut en bas : volume du film
+  void _gUpdate(ScaleUpdateDetails d) {
+    if (d.pointerCount >= 2) {
+      _gMode = -1;
+      final fill = d.scale > 1.12 ? true : (d.scale < 0.89 ? false : _fill);
+      if (fill != _fill) {
+        _fill = fill;
+        _gShow(fill ? 'Plein écran' : 'Image entière');
+      }
+      return;
+    }
+    final h = MediaQuery.sizeOf(context).height;
+    final m = d.localFocalPoint - _gStart;
+    if (_gMode == 0 && m.distance > 18) _gMode = m.dy.abs() > m.dx.abs() * 1.5 && _gStart.dy > 70 && _gStart.dy < h - 70 ? 1 : -1;      // bords : gestes d'iOS
+    if (_gMode != 1) return;
+    final v = (_gVol - m.dy / (h * 0.7) * 100).clamp(0.0, 100.0);
+    player.setVolume(v);
+    _gShow('${L.tr('Volume')} ${v.round()} %');
+  }
   Timer? _freezeT;      // image figée alors que le son continue (rendu direct de la télé) : on recale la lecture
   int _freezeN = 0;
   int get _resumeWait {
@@ -4282,8 +4421,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final w = bufSecs > cap ? cap : bufSecs;
     if (_live) return w;
     // démarrage : 3 s de tampon suffisent (avant, un film attendait 15 s avant de s'afficher, d'où le « démarrage lent ») ; l'attente longue ne sert qu'après une vraie coupure
-    if (_stalls == 0) return w < 3 ? w : 3;
-    final a = 15 * (1 << ((_stalls - 1) > 5 ? 5 : (_stalls - 1)));
+    // iPhone / iPad : 2 s au démarrage, 4 s après une coupure (puis doublé)
+    final first = Device.tv ? 3 : 2;
+    if (_stalls == 0) return w < first ? w : first;
+    final a = (Device.tv ? 15 : 4) * (1 << ((_stalls - 1) > 5 ? 5 : (_stalls - 1)));
     return a < w ? a : w;
   }
 
@@ -5178,6 +5319,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (_touch) _netT = Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_netTick()));
     Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _showTitle = false);
     });
@@ -5505,6 +5648,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _netT?.cancel();
+    _gT?.cancel();
     _vp?.cancel();
     _posSub?.cancel();
     Connect.inPlayer = false;
@@ -5742,7 +5888,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               _tvShow();
               f();
             },
-            child: Container(width: big ? 80 : 68, height: big ? 80 : 68, color: const Color(0x66FFFFFF), child: Icon(ic, size: big ? 42 : 32, color: Colors.white)),
+            child: liquidOn ? Glass(radius: 40, child: SizedBox(width: big ? 80 : 68, height: big ? 80 : 68, child: Icon(ic, size: big ? 42 : 32, color: Colors.white))) : Container(width: big ? 80 : 68, height: big ? 80 : 68, color: const Color(0x66FFFFFF), child: Icon(ic, size: big ? 42 : 32, color: Colors.white)),
           ),
           const SizedBox(height: 6),
           Text(label, style: T(14, w: 600, color: const Color(0xCCFFFFFF))),
@@ -5924,7 +6070,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             stream: player.stream.buffering,
             initialData: player.state.buffering,
             builder: (_, sn) {
-              final on = (sn.data ?? false) && player.state.position > const Duration(seconds: 2);
+              final on = (sn.data ?? false) && (_touch || player.state.position > const Duration(seconds: 2));
               return AnimatedOpacity(
                 opacity: on ? 1 : 0,
                 duration: const Duration(milliseconds: 220),
@@ -5935,7 +6081,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           stream: player.stream.buffer,
                           initialData: player.state.buffer,
                           builder: (_, bs) {
-                            final int need = _useExo ? 4 : (_resumeWait < 3 ? 3 : _resumeWait);
+                            final int need = _need;
                             final int ahead = (((bs.data ?? Duration.zero) - player.state.position).inSeconds).clamp(0, need);
                             return Container(
                               padding: const EdgeInsets.fromLTRB(14, 9, 18, 9),
@@ -5944,7 +6090,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 Row(mainAxisSize: MainAxisSize.min, children: [
                                   SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white, value: need > 0 && ahead > 0 ? ahead / need : null)),
                                   const SizedBox(width: 11),
-                                  Text('Chargement · $ahead / $need s${_useExo && (player as ExoEngine).state.bps > 0 ? ' · ${((player as ExoEngine).state.bps / 1e6).toStringAsFixed(1)} Mb/s' : ''}', style: T(14, w: 650)),
+                                  Text('Chargement · $ahead / $need s${_useExo && (player as ExoEngine).state.bps > 0 ? ' · ${((player as ExoEngine).state.bps / 1e6).toStringAsFixed(1)} Mb/s' : ''}${_touch && _netMbps > 0 ? ' · ${_netMbps.toStringAsFixed(1)} Mb/s' : ''}${_touch && _eta > 0 ? ' · ${L.tr('prêt dans')} $_eta s' : ''}', style: T(14, w: 650)),
                                 ]),
                                 // plusieurs coupures de suite : le débit reçu est limité par le fournisseur, pas par l'appli
                                 if (_stalls >= 2 && !_live) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Ton fournisseur envoie le film trop lentement', style: T(12, color: kMut))),
@@ -5962,8 +6108,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget _scaffold(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         body: Stack(children: [
-          if (_useExo) ExoVideo(engine: player as ExoEngine) else Video(controller: controller!, controls: _syncMode || Device.tv || _touch ? NoVideoControls : AdaptiveVideoControls),
-          if (_touch) Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _tvUi ? _tvHide() : _tvShow())),
+          if (_useExo) ExoVideo(engine: player as ExoEngine) else Video(controller: controller!, fit: _fill ? BoxFit.cover : BoxFit.contain, pauseUponEnteringBackgroundMode: !_bgAudio, controls: _syncMode || Device.tv || _touch ? NoVideoControls : AdaptiveVideoControls),
+          if (_touch) Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _tvUi ? _tvHide() : _tvShow(), onScaleStart: (d) {
+            _gStart = d.localFocalPoint;
+            _gVol = player.state.volume;
+            _gMode = 0;
+          }, onScaleUpdate: _gUpdate)),
+          if (_gHint.isNotEmpty) Positioned(top: 70, left: 0, right: 0, child: IgnorePointer(child: Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9), decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(99)), child: Text(_gHint, style: T(15, w: 700)))))),
           if ((Device.tv || _touch) && _tvUi) Positioned(left: 0, right: 0, bottom: 0, height: 34, child: _bufBar()),      // jamais par-dessus le film : seulement avec la barre de commandes
           if (_statsOn) _statsPanel(),
           _bufPill(),

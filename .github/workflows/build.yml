@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with: { channel: stable, flutter-version: '3.50.4', cache: true }
       - name: Générer le projet Android
         run: flutter create --platforms=android --org fr.app --project-name minouflix .
       - name: Manifeste (Android TV, trafic http des serveurs IPTV)
@@ -223,6 +223,8 @@ jobs:
       - run: flutter build apk --release --build-name=1.0.$(grep -o "kBuild = [0-9]*" lib/version.dart | grep -o "[0-9]*") --build-number=$(grep -o "kBuild = [0-9]*" lib/version.dart | grep -o "[0-9]*") --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
       - uses: actions/upload-artifact@v4
         with: { name: minouflix-apk, path: build/app/outputs/flutter-apk/app-release.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: pubspec-lock, path: pubspec.lock }
       - name: APK télé 32 bits (bibliothèques 64 bits retirées, même clé de signature)
         continue-on-error: true
         run: |
@@ -264,7 +266,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with: { channel: stable, flutter-version: '3.50.4', cache: true }
       - name: Générer le projet iOS
         run: flutter create --platforms=ios --org fr.maison --project-name minouflix .
       - name: Info.plist (trafic http des serveurs IPTV)
@@ -278,6 +280,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" ios/Runner/Info.plist
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string minouflix" ios/Runner/Info.plist
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" ios/Runner/Info.plist
           sed -i '' "s/^# platform :ios.*/platform :ios, '13.0'/" ios/Podfile
       - run: flutter pub get
       - name: Icône (logo MinouFlix) et nom
@@ -303,7 +307,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with: { channel: stable, flutter-version: '3.50.4', cache: true }
       - name: Générer le projet Windows
         run: flutter create --platforms=windows --org fr.maison --project-name minouflix .
       - name: Titre de la fenêtre

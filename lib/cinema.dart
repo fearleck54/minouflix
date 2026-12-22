@@ -76,6 +76,45 @@ class _TvCinemaHomeState extends State<TvCinemaHome> {
       );
 }
 
+/// iPad et paysage : même visuel, sans télécommande — les titres défilent seuls, un toucher ouvre la fiche
+class CinemaTouchHome extends StatefulWidget {
+  final List<Item> items;
+  final void Function(Item) onOpen;
+  final Widget child;
+  const CinemaTouchHome({super.key, required this.items, required this.onOpen, required this.child});
+  @override
+  State<CinemaTouchHome> createState() => _CinemaTouchHomeState();
+}
+
+class _CinemaTouchHomeState extends State<CinemaTouchHome> {
+  int i = 0;
+  late final Timer turn = Timer.periodic(const Duration(seconds: 8), (_) {
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) setState(() => i++);
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    turn;
+  }
+
+  @override
+  void dispose() {
+    turn.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, box) {
+        final it = widget.items[i % widget.items.length];
+        final h = (box.maxHeight * 0.44).clamp(150.0, 480.0);
+        return ColoredBox(color: kBg, child: Column(children: [
+          GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => widget.onOpen(it), child: SizedBox(height: h, width: double.infinity, child: _Panel(item: it, textH: h - 12))),
+          Expanded(child: widget.child),
+        ]));
+      });
+}
+
 class _Panel extends StatefulWidget {
   final Item? item;
   final double textH;

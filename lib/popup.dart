@@ -9,10 +9,14 @@ import 'ui.dart' show kBg;
 
 /// fenêtre flottante (09/12, iPhone et iPad) : la fiche s'ouvre PAR-DESSUS l'écran d'avant, qui reste visible, assombri et flou.
 /// iPad : carte centrée aux grands coins ; iPhone : feuille qui monte du bas, qu'on ferme en la tirant vers le bas.
-class SheetRoute<T> extends PopupRoute<T> {
+class SheetRoute<T> extends PageRoute<T> {      // PageRoute : l'affiche peut « voler » jusqu'à la fiche
   SheetRoute({required this.builder});
   final WidgetBuilder builder;
 
+  @override
+  bool get opaque => false;
+  @override
+  bool get maintainState => true;
   @override
   Color? get barrierColor => null;
   @override

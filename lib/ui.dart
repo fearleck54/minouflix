@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as mat show Text;
 import 'journal.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassTab, GlassTabBar, GlassTabBarExtraButton;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassTab, GlassTabBar, GlassTabBarExtraButton, GlassContainer, LiquidRoundedSuperellipse, LiquidGlassSettings;
 import 'l10n.dart';
 export 'l10n.dart' show L;
 import 'package:flutter/rendering.dart' show RenderProxyBox, PipelineOwner, PaintingContext;
@@ -535,6 +535,9 @@ Widget fadeBackdrop(String url, String poster, {int w = 1280}) {
   ]));
 }
 
+/// verre liquide : iPhone / iPad, hors mode léger, réglage « Verre liquide »
+bool get liquidOn => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && !Perf.lite && Store.flag('liquid', true);
+
 /// verre dépoli (barre d'onglets, boutons)
 class Glass extends StatelessWidget {
   final Widget child;
@@ -545,7 +548,9 @@ class Glass extends StatelessWidget {
   const Glass({super.key, required this.child, this.radius = 28, this.color = kGlass, this.blur = 22, this.edge = kEdge});
 
   @override
-  Widget build(BuildContext context) => Perf.lite
+  Widget build(BuildContext context) => liquidOn
+      ? GlassContainer(useOwnLayer: true, shape: LiquidRoundedSuperellipse(borderRadius: radius), child: child)
+      : Perf.lite
       ? Container(decoration: BoxDecoration(color: Color.alphaBlend(color, const Color(0xF20B0D12)), borderRadius: BorderRadius.circular(radius), border: Border.all(color: edge)), child: child)
       : ClipRRect(
         borderRadius: BorderRadius.circular(radius),
@@ -587,6 +592,17 @@ class Poster extends StatelessWidget {
   final FocusNode? focusNode;
   const Poster({super.key, required this.item, required this.width, required this.onTap, this.onLong, this.badge, this.focusNode});
 
+  /// menu d'appui long (tactile), fourni par l'écran principal
+  static void Function(BuildContext, Item)? menu;
+  static (String, Object)? _picked;
+
+  /// repère de l'affiche touchée, lu une fois par la fiche qui s'ouvre
+  static Object? takeHero(Item it) {
+    final p = _picked;
+    _picked = null;
+    return p != null && p.$1 == '${it.kind.name}:${it.id}' ? p.$2 : null;
+  }
+
   @override
   Widget build(BuildContext context) => SizedBox(
         width: width,
@@ -597,14 +613,14 @@ class Poster extends StatelessWidget {
               label: item.year.isEmpty ? item.title : '${item.title}, ${item.year}',
               child: FocusCard(
               onTap: onTap,
-              onLong: onLong,
+              onLong: onLong ?? (Device.tv || menu == null || item.kind == Kind.live ? null : () => menu!(context, item)),
               focusNode: focusNode,
               onFocus: () => TvCinema.of(context)?.spot.value = item,
               radius: 15,
               child: AspectRatio(
                 aspectRatio: 2 / 3,
                 child: Stack(fit: StackFit.expand, children: [
-                  netImage(item.icon, item.title, item: item),
+                  _PosterImage(item: item),
                   if (badge != null) Positioned(bottom: 8, right: 8, child: badge!),
                   if (item.rating >= 1 && item.rating < 9.5) Positioned(top: 8, right: 8, child: RatingPill(item.rating)),
                   if (item.quality.isNotEmpty) Positioned(top: 8, left: 8, child: _Badge(item.quality)),
@@ -626,6 +642,29 @@ class Poster extends StatelessWidget {
           if (item.year.isNotEmpty) Text(item.year, style: T(13, w: 450, color: kMut)),
         ]),
       );
+}
+
+/// image de l'affiche ; au toucher, elle est marquée pour « grandir » jusqu'à la fiche
+class _PosterImage extends StatefulWidget {
+  final Item item;
+  const _PosterImage({required this.item});
+  @override
+  State<_PosterImage> createState() => _PosterImageState();
+}
+
+class _PosterImageState extends State<_PosterImage> {
+  final _tag = Object();
+
+  @override
+  Widget build(BuildContext context) {
+    final it = widget.item;
+    final img = netImage(it.icon, it.title, item: it);
+    if (Device.tv || Perf.lite) return img;
+    return Listener(
+      onPointerDown: (_) => Poster._picked = ('${it.kind.name}:${it.id}', _tag),
+      child: Hero(tag: _tag, child: img),
+    );
+  }
 }
 
 class _Badge extends StatelessWidget {
@@ -1292,7 +1331,7 @@ class _NavPillState extends State<NavPill> {
   }
 
   /// iPhone : vraie barre « verre liquide » (pilule à ressort qui s'étire, loupe sur l'onglet, glisser du doigt) ; le reste garde la barre simple ci-dessous
-  static bool get glassOn => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && !Perf.lite && Store.flag('liquid', true);
+  static bool get glassOn => liquidOn;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(valueListenable: Aurora.tick, builder: (_, __, ___) => _bar(context));      // « Verre liquide » (Réglages) s'applique tout de suite
@@ -2172,7 +2211,7 @@ class _SheetFrame extends StatelessWidget {
     final th = Theme.of(context);
     final panel = DecoratedBox(
       decoration: BoxDecoration(
-        color: Perf.lite ? const Color(0xFF1B1F2A) : const Color(0xE61B1F2A),
+        color: liquidOn ? const Color(0x001B1F2A) : (Perf.lite ? const Color(0xFF1B1F2A) : const Color(0xE61B1F2A)),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         border: const Border(top: BorderSide(color: Color(0x24FFFFFF), width: .6)),
       ),
