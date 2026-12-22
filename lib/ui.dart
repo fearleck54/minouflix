@@ -18,6 +18,7 @@ import 'extras.dart' show collectionSheet;
 import 'icons_data.dart';
 import 'onboarding.dart' show Aurora;
 import 'perf.dart';
+import 'version.dart';
 export 'perf.dart' show Perf, Device;
 import 'names.dart';
 import 'store.dart';
@@ -1407,6 +1408,7 @@ class _PlatTileState extends State<PlatTile> {
 
   @override
   Widget build(BuildContext context) {
+    if (kStore) return StudioTile(name: widget.name, icon: '', onTap: widget.onTap);      // version Play Store : le nom seul sur une teinte neutre, comme les studios (ni logo ni couleur de marque)
     final logo = platLogos[widget.keyName];
     return SizedBox(
       width: 104,
@@ -1575,6 +1577,25 @@ class ContinueCard extends StatelessWidget {
 }
 
 /// studio : son logo sur une plaque claire, le nom dessous (si TMDB n'a pas de logo : le nom sur plaque sombre)
+/// teintes sobres des tuiles sans logo : une par nom, toujours la même, sans rapport avec les couleurs réelles des marques
+const _tileHues = [
+  (Color(0xFF2B3A67), Color(0xFF1B2440)),
+  (Color(0xFF2F5D62), Color(0xFF1B3A3E)),
+  (Color(0xFF5B3A6B), Color(0xFF38234A)),
+  (Color(0xFF3E4C59), Color(0xFF262F38)),
+  (Color(0xFF6B4F2A), Color(0xFF42301A)),
+  (Color(0xFF2F5E45), Color(0xFF1B3A2B)),
+  (Color(0xFF6B2F3F), Color(0xFF431C28)),
+  (Color(0xFF33557A), Color(0xFF1F3550)),
+];
+(Color, Color) tileHue(String name) {
+  var x = 0;
+  for (final c in name.codeUnits) {
+    x = (x * 31 + c) % 1000003;
+  }
+  return _tileHues[x % _tileHues.length];
+}
+
 class StudioTile extends StatelessWidget {
   final String name, icon, logo;
   final VoidCallback onTap;
@@ -1592,14 +1613,16 @@ class StudioTile extends StatelessWidget {
               height: 96,
               padding: const EdgeInsets.all(16),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: logo.isEmpty ? const Color(0xFF14161C) : const Color(0xFFEDEEF2), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x1FFFFFFF), width: 0.8)),
+              decoration: BoxDecoration(color: logo.isEmpty ? null : const Color(0xFFEDEEF2), gradient: logo.isEmpty ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tileHue(name).$1, tileHue(name).$2]) : null, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x24FFFFFF), width: 0.8)),
               child: logo.isEmpty
                   ? Text(name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: T(15, w: 700))
                   : CachedNetworkImage(imageUrl: logo, fit: BoxFit.contain, errorWidget: (_, __, ___) => Text(name, maxLines: 2, textAlign: TextAlign.center, style: T(14, w: 700, color: const Color(0xFF14161C)))),
             ),
           ),
-          const SizedBox(height: 7),
-          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(12, w: 600, color: kMut)),
+          if (logo.isNotEmpty) ...[
+            const SizedBox(height: 7),
+            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(12, w: 600, color: kMut)),
+          ],
         ]),
       );
 }

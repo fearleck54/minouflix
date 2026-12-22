@@ -1034,7 +1034,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         Plats.forget(k);
         _derive(k);
         if (k != Kind.live && left[k]! <= 0 && libs[k] != null) unawaited(Studios.of(libs[k]!));
-        if (!kStore && k != Kind.live && left[k]! <= 0 && libs[k] != null) unawaited(Plats.of(libs[k]!).then((_) => mounted ? setState(() {}) : null));
+        if (k != Kind.live && left[k]! <= 0 && libs[k] != null) unawaited(Plats.of(libs[k]!).then((_) => mounted ? setState(() {}) : null));
         if (mounted) setState(() {});
       }
     }
@@ -1070,7 +1070,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Plats.forget(k);
           _derive(k);
           if (k != Kind.live && libs[k] != null) unawaited(Studios.of(libs[k]!));      // les studios se calculent déjà, avant l'ouverture de l'onglet
-          if (!kStore && k != Kind.live && libs[k] != null) unawaited(Plats.of(libs[k]!).then((_) => mounted ? setState(() {}) : null));
+          if (k != Kind.live && libs[k] != null) unawaited(Plats.of(libs[k]!).then((_) => mounted ? setState(() {}) : null));
           setState(() {});
         } else {
           _soon(k);
@@ -1932,8 +1932,8 @@ class LibTab extends StatelessWidget {
       final k = platOf(c.label);
       if (k != null) gp.putIfAbsent(k, () => {}).add(c.id);
     }
-    final tm = kStore ? const <String, List<Item>>{} : Plats.got(kind);      // plateformes d'après TMDB, quand elles sont prêtes (calcul en tâche de fond)
-    final plats = kStore ? <(String, String, String)>[] : [for (final p in platforms) if (gp.containsKey(p.$1) || tm.containsKey(p.$1)) p];
+    final tm = Plats.got(kind);      // plateformes d'après TMDB, quand elles sont prêtes (calcul en tâche de fond)
+    final plats = [for (final p in platforms) if (gp.containsKey(p.$1) || tm.containsKey(p.$1)) p];
     List<Item> platItems(String k) => uniqueTitles([...lb.inCats(gp[k] ?? const <String>{}), ...?tm[k]]);
     if (_platLogged.add(kind)) {      // diagnostic (une fois par session) : pourquoi la rangée Plateformes manque sur un appareil
       final ks = <String, int>{};
@@ -1941,7 +1941,7 @@ class LibTab extends StatelessWidget {
         ks[c.kind] = (ks[c.kind] ?? 0) + 1;
       }
       Journal.add('Plateformes ${kind.name} : ${plats.length} reconnues, ${lb.cats.length} catégories $ks, ${lb.rows.length} titres, catégories candidates ${gp.length}');
-    }     // version store : pas de rangée de plateformes
+    }
     final genres = lb.ofKind('genre')..sort((a, b) => norm(a.label).compareTo(norm(b.label)));
     // sélections regroupées par thème (4K, années, sagas…)
     final tg = <String, (String, List<CatInfo>)>{};
