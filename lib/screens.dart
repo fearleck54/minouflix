@@ -33,6 +33,7 @@ import 'keys.dart' show kTmdbKey;
 import 'subs.dart';
 import 'perso.dart';
 import 'ouvoir.dart';
+import 'cinema.dart';
 import 'store.dart';
 import 'account_ui.dart';
 import 'sync.dart';
@@ -1588,9 +1589,20 @@ class HomeTab extends StatelessWidget {
   const HomeTab({super.key, required this.libs, required this.chans, required this.sport, required this.busy, required this.detailFor, required this.onOpen, required this.onPlay, required this.onInfo, required this.onTab, required this.onChan, required this.onEv, required this.onResume});
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(valueListenable: Store.favTick, builder: (c, _, __) => _build(c));     // Ma liste, playlists et chaînes favorites se mettent à jour aussitôt
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(valueListenable: Store.favTick, builder: (c, _, __) {     // Ma liste, playlists et chaînes favorites se mettent à jour aussitôt
+        if (!Device.tv) return _build(c);
+        final first = [...?libs[Kind.vod]?.recent.take(1), ...?libs[Kind.series]?.recent.take(1)];
+        return TvCinemaHome(initial: first.isEmpty ? null : first.first, builder: (pw) => Builder(builder: (cc) => _build(cc, tvPw: pw)));
+      });
 
-  Widget _build(BuildContext context) {
+  /// carte « Continuer à regarder » sélectionnée : le visuel suit le film ou la série
+  void _spotProg(BuildContext c, Prog p) {
+    final ep = p.kind == 'ep';
+    final hit = libs[ep ? Kind.series : Kind.vod]?.rows.where((i) => i.id == (ep ? p.sid : p.id));
+    if (hit != null && hit.isNotEmpty) TvCinema.of(c)?.spot.value = hit.first;
+  }
+
+  Widget _build(BuildContext context, {double? tvPw}) {
     final vl = libs[Kind.vod], sl = libs[Kind.series];
     if ((vl?.rows.isEmpty ?? true) && (sl?.rows.isEmpty ?? true) && chans.isEmpty) return busy.isNotEmpty ? const Center(child: SkeletonPage()) : const EmptyState(icon: Icons.inbox_rounded, title: 'Rien à afficher pour l\'instant', sub: 'Aucun titre reçu du fournisseur. Vérifie ta connexion, ou change les catégories à charger dans les réglages.');
     final rv = vl?.recent ?? <Item>[], rs = sl?.recent ?? <Item>[];
@@ -1606,7 +1618,7 @@ class HomeTab extends StatelessWidget {
     final pool = [...?vl?.rows.where((i) => i.icon.isNotEmpty).take(80), ...?sl?.rows.where((i) => i.icon.isNotEmpty).take(40)]..sort((x, y) => (y.rating < 9.5 ? y.rating : 0).compareTo(x.rating < 9.5 ? x.rating : 0));
     final top = uniqueTitles(pool.where((i) => i.rating > 0 && i.rating < 9.5)).take(10).toList();
     final wide = isWide(context);
-    final pw = wide ? 150.0 : 128.0;
+    final pw = tvPw ?? (wide ? 150.0 : 128.0);
     final ph = _posterH(pw);
     final pad = MediaQuery.paddingOf(context);
     final favs0 = Store.favs;
@@ -1631,7 +1643,7 @@ class HomeTab extends StatelessWidget {
     final mylist = _memo('mylist', '${sig(vl)}#${sig(sl)}', () => [...?vl?.rows.where((i) => favs.contains('vod:${i.id}')), ...?sl?.rows.where((i) => favs.contains('series:${i.id}'))]);
     final secs = <String, Widget>{
       'hero': feat.isNotEmpty ? HeroBanner(items: feat.take(7).toList(), detailFor: detailFor, onPlay: onPlay, onInfo: onInfo) : SizedBox(height: pad.top + 70),
-      'continue': Builder(builder: (ctx) => Rail(title: 'Continuer à regarder', height: 150, count: cont.length, moreLabel: '', builder: (_, i) => ContinueCard(focusNode: _contNode(i), p: cont[i], onTap: () => onResume(cont[i]), onRemove: () async {
+      'continue': Builder(builder: (ctx) => Rail(title: 'Continuer à regarder', height: 150, count: cont.length, moreLabel: '', builder: (_, i) => ContinueCard(focusNode: _contNode(i), p: cont[i], onFocus: () => _spotProg(ctx, cont[i]), onTap: () => onResume(cont[i]), onRemove: () async {
             // appui long : confirmation avant de retirer (la position de lecture est conservée côté fiche tant qu'on ne relance pas)
             final ok = await appDialog<bool>(
               context: ctx,
@@ -1797,9 +1809,9 @@ class HomeTab extends StatelessWidget {
     };
     // sections choisies dans Réglages › Écran d'accueil (ordre et affichage) ; la grande affiche reste en tête
     final hid = Store.homeHidden();
-    return ListView(cacheExtent: Device.tv ? 1100 : (isPc ? 1400 : 2600), padding: EdgeInsets.only(bottom: wide ? 40 : 110), children: [      // téléphone : les rangées voisines restent construites (pas de saut de page en remontant)
+    return ListView(cacheExtent: Device.tv ? 1100 : (isPc ? 1400 : 2600), padding: EdgeInsets.only(bottom: Device.tv ? 400 : (wide ? 40 : 110)), children: [      // téléphone : les rangées voisines restent construites (pas de saut de page en remontant)
       // plus de grande affiche nulle part ; l'ordre est celui choisi dans Réglages › Personnaliser › Écran d'accueil (Top 10 en tête par défaut)
-      if (Device.tv || wide) const SizedBox(height: 8) else SizedBox(height: pad.top + 70),
+      if (Device.tv) const SizedBox.shrink() else if (wide) const SizedBox(height: 8) else SizedBox(height: pad.top + 70),
       for (final id in Store.homeOrder())
         if (id != 'hero' && !hid.contains(id)) secs[id] ?? const SizedBox.shrink(),
     ]);

@@ -13,6 +13,7 @@ export 'l10n.dart' show L;
 import 'package:flutter/rendering.dart' show RenderProxyBox, PipelineOwner, PaintingContext;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'cinema.dart';
 import 'epg.dart';
 import 'extras.dart' show collectionSheet;
 import 'icons_data.dart';
@@ -199,6 +200,12 @@ class _FocusCardState extends State<FocusCard> {
         if (pos is PageMetrics || vp is! RenderBox || !vp.attached || !pos.hasPixels) return true;
         final horiz = st.axisDirection == AxisDirection.left || st.axisDirection == AxisDirection.right;
         final o = me.localToGlobal(Offset.zero, ancestor: vp);
+        if (TvCinema.of(context) != null) {
+          // accueil cinéma : l'élément reste à gauche et la rangée reste sous le visuel ; c'est le contenu qui glisse
+          final t = (pos.pixels + (horiz ? o.dx - 20 : o.dy - kCinemaHead)).clamp(pos.minScrollExtent, pos.maxScrollExtent).toDouble();
+          if ((t - pos.pixels).abs() > 1) pos.animateTo(t, duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
+          return true;
+        }
         final top = horiz ? o.dx : o.dy, len = horiz ? me.size.width : me.size.height, vpLen = horiz ? vp.size.width : vp.size.height;
         final cont = pos.pixels + top;
         // position fixe pour la rangée / la tuile active (centrage régulier) ; près du début de la liste : tout en haut
@@ -343,7 +350,9 @@ class _FocusCardState extends State<FocusCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) {
+    final cine = TvCinema.of(context) != null;
+    return Semantics(
         button: true,
         child: Focus(
         focusNode: _node,
@@ -415,14 +424,15 @@ class _FocusCardState extends State<FocusCard> {
           onTapUp: (_) => setState(() => pressed = false),
           onTapCancel: () => setState(() => pressed = false),
           child: AnimatedScale(
-            scale: pressed ? 0.955 : (focused && !Perf.lite ? widget.focusScale : 1),      // télé : pas d'agrandissement (retracer l'affiche à chaque image fait saccader), l'anneau suffit
+            scale: pressed ? 0.955 : (focused && cine ? 1.08 : (focused && !Perf.lite ? widget.focusScale : 1)),      // accueil télé : simple mise à l'échelle de l'image déjà dessinée (RepaintBoundary)
             duration: Duration(milliseconds: Perf.lite ? 60 : 200),
             curve: Perf.lite ? Curves.easeOut : (pressed ? Curves.easeOut : Curves.easeOutBack),      // 09/12 : léger ressort quand on relâche
             child: AnimatedContainer(
               duration: Duration(milliseconds: Perf.lite ? 0 : 150),
               // anneau à deux tons (blanc + noir : contraste de luminosité, lisible aussi en cas de daltonisme) : visible aussi bien sur une affiche claire que sur un fond sombre
               foregroundDecoration: widget.ring && focused ? BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: Border.all(color: widget.ringColor, width: 3)) : null,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(widget.radius)),
+              // liseré lumineux autour de l'anneau : un simple trait, sans flou
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: cine && focused ? Border.all(color: const Color(0x4DFFFFFF), width: 4, strokeAlign: BorderSide.strokeAlignOutside) : null),
               child: Stack(fit: StackFit.passthrough, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(widget.radius), clipBehavior: Perf.lite ? Clip.hardEdge : Clip.antiAlias, child: RepaintBoundary(child: widget.child)),
                 if (widget.ring && focused)
@@ -440,6 +450,7 @@ class _FocusCardState extends State<FocusCard> {
         ),
         ),
       );
+  }
 }
 
 Widget _placeholder(String title) => Container(
@@ -578,6 +589,7 @@ class Poster extends StatelessWidget {
               onTap: onTap,
               onLong: onLong,
               focusNode: focusNode,
+              onFocus: () => TvCinema.of(context)?.spot.value = item,
               radius: 15,
               child: AspectRatio(
                 aspectRatio: 2 / 3,
@@ -775,9 +787,9 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 30, 20, 12),
+        padding: TvCinema.of(context) != null ? const EdgeInsets.fromLTRB(20, 12, 20, 10) : const EdgeInsets.fromLTRB(20, 30, 20, 12),
         child: Row(children: [
-          Expanded(child: Text(title, style: T(22, w: 780, ls: -0.025))),
+          Expanded(child: Text(title, maxLines: 1, style: T(TvCinema.of(context) != null ? 23 : 22, w: 780, ls: -0.025, h: 1.2))),
           // sélectionnable à la télécommande aussi (avant : toucher seulement)
           if (onMore != null)
             FocusCard(
@@ -1524,7 +1536,8 @@ class ContinueCard extends StatelessWidget {
   final Prog p;
   final VoidCallback onTap, onRemove;
   final FocusNode? focusNode;      // télé : après un retrait, la sélection va sur la carte suivante
-  const ContinueCard({super.key, required this.p, required this.onTap, required this.onRemove, this.focusNode});
+  final VoidCallback? onFocus;
+  const ContinueCard({super.key, required this.p, required this.onTap, required this.onRemove, this.focusNode, this.onFocus});
 
   String _dur(int ms) {
     final m = ms ~/ 60000;
@@ -1538,6 +1551,7 @@ class ContinueCard extends StatelessWidget {
       width: 300,
       child: FocusCard(
         focusNode: focusNode,
+        onFocus: onFocus,
         onTap: onTap,
         onLong: onRemove,
         radius: 20,
@@ -2483,7 +2497,7 @@ class _HRailState extends State<HRail> {
       cacheExtent: widget.cacheExtent,
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.only(left: 20, right: TvCinema.of(context) != null ? MediaQuery.sizeOf(context).width * 0.75 : 20),
       itemCount: widget.itemCount,
       separatorBuilder: (_, __) => SizedBox(width: widget.gap),
       itemBuilder: widget.itemBuilder,
