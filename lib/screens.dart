@@ -1031,8 +1031,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
         if (left[k]! <= 0 && busy.contains(k)) busy.remove(k);
         Studios.forget(k);
+        Plats.forget(k);
         _derive(k);
         if (k != Kind.live && left[k]! <= 0 && libs[k] != null) unawaited(Studios.of(libs[k]!));
+        if (!kStore && k != Kind.live && left[k]! <= 0 && libs[k] != null) unawaited(Plats.of(libs[k]!).then((_) => mounted ? setState(() {}) : null));
         if (mounted) setState(() {});
       }
     }
@@ -1065,8 +1067,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (left[k]! <= 0 && busy.contains(k)) {
           busy.remove(k);
           Studios.forget(k);
+          Plats.forget(k);
           _derive(k);
           if (k != Kind.live && libs[k] != null) unawaited(Studios.of(libs[k]!));      // les studios se calculent déjà, avant l'ouverture de l'onglet
+          if (!kStore && k != Kind.live && libs[k] != null) unawaited(Plats.of(libs[k]!).then((_) => mounted ? setState(() {}) : null));
           setState(() {});
         } else {
           _soon(k);
@@ -1238,10 +1242,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (pk != null) gp.putIfAbsent(pk, () => {}).add(c.id);
       }
       for (final p in platforms) {
-        final ids = gp[p.$1];
-        if (ids == null) continue;
+        final ids = gp[p.$1], tmx = Plats.got(k)[p.$1];
+        if (ids == null && tmx == null) continue;
         final cur = acc[p.$1];
-        acc[p.$1] = (p.$2, [...?cur?.$2, ...uniqueTitles(lb.inCats(ids))]);
+        acc[p.$1] = (p.$2, [...?cur?.$2, ...uniqueTitles([...lb.inCats(ids ?? const <String>{}), ...?tmx])]);
       }
     }
     return [for (final e in acc.entries) (e.key, e.value.$1, e.value.$2)];
@@ -1300,7 +1304,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               progress: progress,
               onKid: () => setState(() {
                 for (final k in Kind.values) {
-                  Studios.forget(k);     // sinon les studios garderaient des titres hors mode enfant
+                  Studios.forget(k);
+                  Plats.forget(k);
+                  // sinon les studios garderaient des titres hors mode enfant
                   if (_cats[k]?.isNotEmpty ?? false) _derive(k);
                 }
               }),
@@ -1926,7 +1932,9 @@ class LibTab extends StatelessWidget {
       final k = platOf(c.label);
       if (k != null) gp.putIfAbsent(k, () => {}).add(c.id);
     }
-    final plats = kStore ? <(String, String, String)>[] : [for (final p in platforms) if (gp.containsKey(p.$1)) p];
+    final tm = kStore ? const <String, List<Item>>{} : Plats.got(kind);      // plateformes d'après TMDB, quand elles sont prêtes (calcul en tâche de fond)
+    final plats = kStore ? <(String, String, String)>[] : [for (final p in platforms) if (gp.containsKey(p.$1) || tm.containsKey(p.$1)) p];
+    List<Item> platItems(String k) => uniqueTitles([...lb.inCats(gp[k] ?? const <String>{}), ...?tm[k]]);
     if (_platLogged.add(kind)) {      // diagnostic (une fois par session) : pourquoi la rangée Plateformes manque sur un appareil
       final ks = <String, int>{};
       for (final c in lb.cats.values) {
@@ -1957,7 +1965,7 @@ class LibTab extends StatelessWidget {
           onMore: plats.isNotEmpty
               ? () => Navigator.push(context, softRoute((_) => AllTilesScreen(title: 'Plateformes', tiles: [for (final p in plats) PlatTile(keyName: p.$1, name: p.$2, onTap: () => _grid(context, p.$2, uniqueTitles(lb.inCats(gp[p.$1]!))))])))
               : null,
-          builder: (_, i) => PlatTile(keyName: plats[i].$1, name: plats[i].$2, onTap: () => _grid(context, plats[i].$2, uniqueTitles(lb.inCats(gp[plats[i].$1]!)))),
+          builder: (_, i) => PlatTile(keyName: plats[i].$1, name: plats[i].$2, onTap: () => _grid(context, plats[i].$2, platItems(plats[i].$1))),
         ),
       // studios : appariés une fois la bibliothèque complète (pas sur une liste encore partielle)
       if (!busy || Studios.ready(kind))
@@ -3963,7 +3971,7 @@ Future<bool> exoPlay(String url, String title, {Prog? prog, List<(String, String
     for (final e in log) {
       final i = ((e as Map)['i'] as num).toInt();
       final p = i == 0 ? prog : (i - 1 < next.length ? next[i - 1].$3 : null);
-      if (p != null) _exoSave(p, (((e['pos']) as num) * 1000).toInt(), (((e['dur']) as num) * 1000).toInt(), last: i >= next.length);
+      if (p != null) _exoSave(p, (((e['pos']) as num) * 1000).toInt(), (((e['dur']) as num) * 1000).toInt(), last: i >= next.length, nx: i < next.length ? next[i].$3 : null);
     }
     return r['fallback'] != true;
   } catch (_) {
@@ -3987,15 +3995,31 @@ Future<bool> exoLive(String url, String title, List<Zap> zap, int at) async {
   }
 }
 
+/// épisode terminé : il quitte « Continuer à regarder » et le suivant y prend sa place (mention « Épisode suivant »)
+void _offerNext(Prog done, Prog? nx) {
+  if (nx == null || nx.kind != 'ep' || nx.key == done.key) return;
+  done.hidden = true;
+  final seen = Store.allProg().any((x) => x.key == nx.key && x.pos > 20000);      // déjà commencé : on garde sa reprise
+  if (seen) return;
+  nx.nextUp = true;
+  nx.pos = 0;
+  nx.dur = 0;
+  nx.hidden = false;
+  nx.t = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 1;
+  unawaited(Store.saveProg(nx));
+}
+
 /// même enregistrement que le lecteur mpv (_save) : reprise, rangée « Continuer » de la télé, « Déjà vu »
-void _exoSave(Prog p, int pos, int dur, {bool last = true}) {
+void _exoSave(Prog p, int pos, int dur, {bool last = true, Prog? nx}) {
   if (pos <= 20000) return;
+  p.nextUp = false;
   p.pos = pos;
   p.dur = dur;
   p.t = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   p.hidden = false;
-  Store.saveProg(p);
   final fini = dur > 0 && pos >= dur * 0.9;
+  if (fini) _offerNext(p, nx);
+  Store.saveProg(p);
   unawaited(fini ? WatchNext.remove(p.key) : WatchNext.set(p));
   if (fini) {
     final k = p.kind == 'vod' ? 'vod:${p.id}' : (p.kind == 'ep' && last && p.sid > 0 ? 'series:${p.sid}' : '');
@@ -5447,10 +5471,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (p == null || _resumePending) return;      // pas d'enregistrement tant que la reprise n'a pas eu lieu (sinon le début écraserait le temps gardé)
     final pos = player.state.position.inMilliseconds, dur = player.state.duration.inMilliseconds;
     if (pos > 20000) {
+      p.nextUp = false;
       p.pos = pos;
       p.dur = dur;
       p.t = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       p.hidden = false;
+      if (dur > 0 && pos >= dur * 0.9 && _n < widget.next.length) _offerNext(p, widget.next[_n].$3);      // épisode fini : le suivant passe dans « Continuer à regarder »
       Store.saveProg(p);
       if (dur > 0 && pos >= dur * 0.9) {
         unawaited(WatchNext.remove(p.key));      // terminé : il quitte la rangée « Continuer » de la télé

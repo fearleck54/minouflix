@@ -1,4 +1,5 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
+import 'dart:ui' show PlatformDispatcher;
 import 'dart:convert';
 import 'dart:io' show File;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -6,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'keys.dart';
 import 'names.dart';
+import 'perf.dart';
 import 'l10n.dart';
 import 'store.dart';
 import 'xtream.dart';
@@ -52,6 +54,7 @@ class Tmdb {
   static void reset() {
     _fiches.clear();
     Studios._mem.clear();
+    Plats.clear();
   }
 
   static Future<dynamic> raw(String path, Map<String, String> q) => _get(path, q);
@@ -84,7 +87,7 @@ class Tmdb {
         for (final m in (((x['credits'] as Map?)?['cast']) as List? ?? []).take(14))
           if (m is Map && m['name'] != null) Cast('${m['name']}', '${m['character'] ?? ''}', '${m['profile_path'] ?? ''}', (m['id'] as num?)?.toInt() ?? 0),
       ];
-      final fr = ((((x['watch/providers'] as Map?)?['results']) as Map?)?['FR']) as Map? ?? {};
+      final fr = ((((x['watch/providers'] as Map?)?['results']) as Map?)?[Plats.region()]) as Map? ?? {};
       final seen = <dynamic>{};
       final prov = <(String, String)>[];
       for (final kd in const ['flatrate', 'free', 'ads']) {
@@ -327,5 +330,120 @@ class Studios {
     }
     if (items.length < 4) return null;
     return StudioHit(name.replaceAll(' Ltd.', '').replaceAll(' Productions', ''), '${co['logo_path']}', items);
+  }
+}
+
+/// plateformes d'après TMDB (« où regarder », même source que JustWatch) : complète les catégories de la source,
+/// et les remplace quand elle n'en a aucune. Calcul en tâche de fond, après les studios ; mémorisé 7 jours (numéros seulement).
+class Plats {
+  static final _mem = <Kind, Future<Map<String, List<Item>>>>{};
+  static final _done = <Kind, Map<String, List<Item>>>{};
+
+  /// pays utilisé pour la disponibilité : celui de l'appareil, sinon d'après la langue
+  static String region() {
+    final c = PlatformDispatcher.instance.locale.countryCode ?? '';
+    if (c.length == 2) return c.toUpperCase();
+    return const {'fr': 'FR', 'en': 'US', 'es': 'ES', 'de': 'DE', 'pt': 'PT'}[L.lang] ?? 'US';
+  }
+
+  static Future<Map<String, List<Item>>> of(Lib lib) => _mem.putIfAbsent(lib.kind, () {
+        final k = lib.kind;
+        return _build(lib).then((m) {
+          _done[k] = m;
+          if (m.isEmpty) Timer(const Duration(minutes: 10), () => _mem.remove(k));      // TMDB injoignable : nouvel essai plus tard, pas à chaque affichage
+          return m;
+        }).catchError((_) {
+          Timer(const Duration(minutes: 10), () => _mem.remove(k));
+          return <String, List<Item>>{};
+        });
+      });
+  static Map<String, List<Item>> got(Kind k) => _done[k] ?? const {};
+  static bool ready(Kind k) => _done.containsKey(k);
+  static void forget(Kind k) {
+    _mem.remove(k);
+    _done.remove(k);
+  }
+
+  static void clear() {
+    _mem.clear();
+    _done.clear();
+  }
+
+  static Future<Map<String, List<Item>>> _build(Lib lib) async {
+    if (kTmdbKey.isEmpty) return {};
+    final tv = lib.kind == Kind.series, reg = region();
+    File? f;
+    if (!kIsWeb) {
+      f = File('${(await getApplicationSupportDirectory()).path}/${Store.pre}plats_${lib.kind.name}_$reg.json');
+      if (await f.exists() && DateTime.now().difference(await f.lastModified()) < const Duration(days: 7)) {
+        try {
+          final byId = {for (final r in lib.rows) r.id: r};
+          final out = <String, List<Item>>{};
+          (jsonDecode(await f.readAsString()) as Map).forEach((k, v) {
+            final l = [for (final i in v as List) if (byId[i as int] != null) byId[i]!];
+            if (l.length >= 4) out['$k'] = l;
+          });
+          if (out.isNotEmpty) return out;
+        } catch (_) {}
+      }
+    }
+    await Studios.of(lib).catchError((_) => <StudioHit>[]);      // les studios d'abord : l'ouverture de l'onglet reste fluide
+    final pl = await Tmdb._get(tv ? '/watch/providers/tv' : '/watch/providers/movie', {'watch_region': reg, 'language': L.tmdb});
+    final ids = <String, List<int>>{};
+    for (final p in (pl['results'] as List? ?? [])) {
+      if (p is! Map) continue;
+      final k = platOf('${p['provider_name']}');
+      final id = (p['provider_id'] as num?)?.toInt();
+      if (k != null && id != null && (ids[k]?.length ?? 0) < 6) ids.putIfAbsent(k, () => []).add(id);
+    }
+    final keys = ids.keys.toList();
+    final res = List<List<Item>?>.filled(keys.length, null);
+    var next = 0;
+    Future<void> worker() async {
+      while (next < keys.length) {
+        final n = next++;
+        try {
+          res[n] = await _one(lib, ids[keys[n]]!, tv, reg);
+        } catch (_) {}
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < (Perf.lite ? 3 : 6); i++) worker()]);
+    final out = {for (var i = 0; i < keys.length; i++) if (res[i] != null) keys[i]: res[i]!};
+    if (f != null && out.isNotEmpty) {
+      await f.writeAsString(jsonEncode({for (final e in out.entries) e.key: [for (final i in e.value) i.id]}));
+    }
+    return out;
+  }
+
+  static Future<List<Item>?> _one(Lib lib, List<int> ids, bool tv, String reg) async {
+    final items = <Item>[];
+    final seen = <int>{};
+    final pages = Perf.lite ? 5 : 8;
+    for (var pg = 1; pg <= pages; pg++) {
+      final p = await Tmdb._get(tv ? '/discover/tv' : '/discover/movie', {
+        'with_watch_providers': ids.join('|'),
+        'watch_region': reg,
+        'with_watch_monetization_types': 'flatrate|free|ads',
+        'sort_by': 'popularity.desc',
+        'language': L.tmdb,
+        'page': '$pg',
+      });
+      final l = p['results'] as List? ?? [];
+      for (final m in l) {
+        final date = '${m['release_date'] ?? m['first_air_date'] ?? ''}';
+        final y = date.length >= 4 ? date.substring(0, 4) : '';
+        for (final t in {'${m['title'] ?? ''}', '${m['original_title'] ?? ''}', '${m['name'] ?? ''}', '${m['original_name'] ?? ''}'}) {
+          if (t.isEmpty) continue;
+          final hit = lib.byTitle(t, year: tv ? '' : y);
+          if (hit != null && seen.add(hit.id)) {
+            items.add(hit);
+            break;
+          }
+        }
+      }
+      if (l.length < 20 || pg >= ((p['total_pages'] as num?)?.toInt() ?? 1)) break;
+    }
+    return items.length >= 4 ? items : null;
   }
 }

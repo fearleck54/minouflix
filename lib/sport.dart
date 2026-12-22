@@ -204,11 +204,42 @@ Widget evLogo(String u, {double s = 26}) => _logo(u, s: s);
 
 String _d(DateTime t) => '${t.year}${t.month.toString().padLeft(2, '0')}${t.day.toString().padLeft(2, '0')}';
 
-Future<dynamic> _json(String url) async {
-  final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
-  if (r.statusCode != 200) throw Exception('http ${r.statusCode}');
-  return jsonDecode(utf8.decode(r.bodyBytes));
+/// au plus 10 appels à la fois : des centaines de demandes simultanées saturent la box (délais, essais en double) et ralentissent tout
+int _inflight = 0;
+final _waiters = <Completer<void>>[];
+Future<void> _slot() async {
+  if (_inflight < 10) {
+    _inflight++;
+    return;
+  }
+  final c = Completer<void>();
+  _waiters.add(c);
+  await c.future;
 }
+
+void _free() {
+  if (_waiters.isNotEmpty) {
+    _waiters.removeAt(0).complete();
+  } else {
+    _inflight--;
+  }
+}
+
+Future<dynamic> _json(String url) async {
+  await _slot();
+  try {
+    final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 12));
+    if (r.statusCode != 200) throw Exception('http ${r.statusCode}');
+    return jsonDecode(utf8.decode(r.bodyBytes));
+  } finally {
+    _free();
+  }
+}
+
+/// compétitions sans match prévu (pause) : le balayage lointain n'est refait que toutes les 6 h
+final _lgPause = <String, int>{};
+bool _paused(String k) => (_lgPause[k] ?? 0) > DateTime.now().millisecondsSinceEpoch;
+
 
 Future<List<Ev>> fetchLeague(League l) async {
   final out = <Ev>[];
@@ -307,7 +338,12 @@ Future<List<Ev>> fetchLeague(League l) async {
 
       await scan(-1, 8);
       final nowS = now.millisecondsSinceEpoch ~/ 1000;
-      if (!out.any((e) => e.st != 'post' && e.ts > nowS - 10800)) await scan(9, 70);
+      bool upcoming() => out.any((e) => e.st != 'post' && e.ts > nowS - 10800);
+      if (!upcoming() && !_paused(l.k)) {
+        await scan(9, 24);      // d'abord les deux prochaines semaines, la suite seulement si rien n'est trouvé
+        if (!upcoming()) await scan(25, 70);
+        if (!upcoming() && failed == 0) _lgPause[l.k] = DateTime.now().millisecondsSinceEpoch + 6 * 3600 * 1000;
+      }
       // le serveur n'a pas répondu pour certains jours : on garde les matchs déjà connus de cette compétition plutôt que de les faire disparaître
       final old = _lgCache[l.k];
       if (failed > 0 && old != null) {
@@ -331,6 +367,7 @@ final sportFresh = ValueNotifier<List<Ev>?>(null);
 /// avancement de la mise à jour des compétitions (terminées, total) ; null = rien en cours
 final sportProgress = ValueNotifier<(int, int)?>(null);
 int _sportRun = 0;
+int _cacheAt = 0;      // heure de la copie lue sur l'appareil
 String _curKeys = '';
 
 Map<String, dynamic> _sideJ(Side x) => {'n': x.name, 's': x.short, 'g': x.logo, 'c': x.score, 'k': x.color};
@@ -350,6 +387,7 @@ Future<List<Ev>> _readSportCache(String keys) async {
     final f = await _sportFile();
     if (f == null || !await f.exists()) return [];
     final m = jsonDecode(await f.readAsString()) as Map;
+    _cacheAt = (m['at'] as num?)?.toInt() ?? 0;
     if (m['k'] != keys || DateTime.now().millisecondsSinceEpoch - ((m['at'] as num?)?.toInt() ?? 0) > 36 * 3600 * 1000) return [];
     return [
       for (final x in (m['ev'] as List).cast<Map>())
@@ -378,6 +416,10 @@ Future<List<Ev>> fetchSport(Iterable<String> keys) async {
   final id = ks.join(',');
   _curKeys = id;
   final cached = await _readSportCache(id);
+  if (cached.isNotEmpty && DateTime.now().millisecondsSinceEpoch - _cacheAt < 5 * 60 * 1000) {      // mis à jour il y a moins de 5 min : pas de nouveau tour (le direct a sa propre mise à jour)
+    lastEvents = cached;
+    return cached;
+  }
   // sinon, ce qu'on sait déjà des compétitions conservées : l'onglet s'affiche tout de suite, la nouvelle compétition arrive dès qu'elle est chargée
   final known = cached.isNotEmpty ? cached : [for (final e in lastEvents) if (ks.contains(e.lg)) e];
   if (known.isNotEmpty) {

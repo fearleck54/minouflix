@@ -713,7 +713,7 @@ class Store {
     if (s == null) return [];
     try {
       final l = [for (final x in jsonDecode(s) as List) Prog.fromJson(x as Map<String, dynamic>)];
-      return l.where((p) => !p.hidden && p.pos > 20000 && (p.dur == 0 || p.pos < p.dur * 0.95)).toList()..sort((a, b) => b.t.compareTo(a.t));
+      return l.where((p) => !p.hidden && (p.nextUp || (p.pos > 20000 && (p.dur == 0 || p.pos < p.dur * 0.95)))).toList()..sort((a, b) => b.t.compareTo(a.t));
     } catch (_) {
       return [];
     }
@@ -1079,9 +1079,10 @@ class Prog {
   final String ext, name, icon, sname;
   int pos, dur, t;
   bool hidden;
-  Prog({required this.kind, required this.id, this.sid = 0, required this.ext, required this.name, required this.icon, this.sname = '', this.pos = 0, this.dur = 0, int? t, this.hidden = false}) : t = t ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  bool nextUp;      // épisode suivant proposé dans « Continuer à regarder » (rien n'est encore commencé)
+  Prog({required this.kind, required this.id, this.sid = 0, required this.ext, required this.name, required this.icon, this.sname = '', this.pos = 0, this.dur = 0, int? t, this.hidden = false, this.nextUp = false}) : t = t ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
   String get key => '$kind:$id';
-  Map<String, dynamic> toJson() => {'k': kind, 'id': id, 'sid': sid, 'e': ext, 'n': name, 'i': icon, 'sn': sname, 'p': pos, 'd': dur, 't': t, 'h': hidden};
+  Map<String, dynamic> toJson() => {'k': kind, 'id': id, 'sid': sid, 'e': ext, 'n': name, 'i': icon, 'sn': sname, 'p': pos, 'd': dur, 't': t, 'h': hidden, if (nextUp) 'nx': true};
   factory Prog.fromJson(Map<String, dynamic> j) => Prog(kind: j['k'] as String, id: j['id'] as int, sid: (j['sid'] as num?)?.toInt() ?? 0, ext: j['e'] as String, name: j['n'] as String, icon: j['i'] as String,
-      sname: (j['sn'] as String?) ?? '', pos: (j['p'] as num).toInt(), dur: (j['d'] as num).toInt(), t: (j['t'] as num).toInt(), hidden: j['h'] == true);
+      sname: (j['sn'] as String?) ?? '', pos: (j['p'] as num).toInt(), dur: (j['d'] as num).toInt(), t: (j['t'] as num).toInt(), hidden: j['h'] == true, nextUp: j['nx'] == true);
 }
