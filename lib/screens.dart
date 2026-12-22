@@ -2982,7 +2982,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final notes = <String, List<String>>{
       'Aide': ['Source injoignable alors que ta connexion marche ? Vérifie qu\'aucun autre appareil ne lit ton abonnement. Sur iPhone, désactive aussi le Relais privé iCloud (Réglages › ton nom › iCloud) et tout VPN : ils font passer l\'appli par des adresses que beaucoup de fournisseurs refusent.', 'Le journal ne contient jamais tes identifiants. Déconnexion, effacement et suppression du compte : Réglages › Profil et compte.', 'MinouFlix est un lecteur : il ne fournit aucun contenu. Les chaînes, films et séries viennent de l\'abonnement que tu y connectes.', 'Affiches, résumés et logos : The Movie Database (TMDB). $kTmdbNotice'],
     };
-    Widget content(int i) => groups[i].$1 == 'Déconnexion' ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: _disconnectItems()) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_box(groups[i].$4), for (final n in notes[groups[i].$1] ?? const <String>[]) Padding(padding: const EdgeInsets.fromLTRB(32, 10, 24, 0), child: Text(n, style: T(12.5, color: kMut, h: 1.4)))]);
+    // _groups et non groups : la sous-page ouverte doit relire les lignes à jour (sinon l'interrupteur ne bouge pas)
+    Widget content(int i) => _groups[i].$1 == 'Déconnexion' ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: _disconnectItems()) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_box(_groups[i].$4), for (final n in notes[_groups[i].$1] ?? const <String>[]) Padding(padding: const EdgeInsets.fromLTRB(32, 10, 24, 0), child: Text(n, style: T(12.5, color: kMut, h: 1.4)))]);
     if (Device.tv) {
       final cur = _sec.clamp(0, groups.length - 1);
       return DsBg(child: Scaffold(backgroundColor: Colors.transparent, 
