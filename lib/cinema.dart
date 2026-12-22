@@ -6,7 +6,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'tmdb.dart';
-import 'ui.dart' show T, kBg, kMut;
+import 'ui.dart' show FocusCard, T, kBg, kMut;
 import 'xtream.dart';
 
 class TvCinema extends InheritedWidget {
@@ -49,7 +49,8 @@ class _TvCinemaHomeState extends State<TvCinemaHome> {
           final pw = ((box.maxHeight * 0.62 - kCinemaHead - 54) / 1.5).clamp(90.0, 170.0);
           final rows = pw * 1.5 + 54 + kCinemaHead + 8;
           final panel = (box.maxHeight - rows).clamp(130.0, box.maxHeight);
-          return Stack(children: [
+          // fond uni : l'image se fond dedans sans bord visible
+          return ColoredBox(color: kBg, child: Stack(children: [
             Positioned(
               top: 0,
               left: 0,
@@ -57,8 +58,20 @@ class _TvCinemaHomeState extends State<TvCinemaHome> {
               height: panel + 70,
               child: ValueListenableBuilder<Item?>(valueListenable: spot, builder: (_, it, __) => _Panel(item: it ?? widget.initial, textH: panel)),
             ),
-            Positioned(top: panel, left: 0, right: 0, bottom: 0, child: widget.builder(pw)),
-          ]);
+            Positioned(
+              top: panel,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (n) {
+                  if (n.metrics.axis == Axis.vertical) WidgetsBinding.instance.addPostFrameCallback((_) => FocusCard.reanchor());
+                  return false;
+                },
+                child: widget.builder(pw),
+              ),
+            ),
+          ]));
         }),
       );
 }

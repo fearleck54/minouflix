@@ -78,6 +78,7 @@ class Ic extends StatelessWidget {
 const kTvTrace = bool.fromEnvironment('TVTRACE');
 
 class FocusCard extends StatefulWidget {
+  static void reanchor() => _FocusCardState.reanchor();
   final Widget child;
   final VoidCallback onTap;
   final double radius;
@@ -97,6 +98,13 @@ class FocusCard extends StatefulWidget {
 
 class _FocusCardState extends State<FocusCard> {
   bool focused = false, pressed = false, _long = false, _down = false;
+  static _FocusCardState? _current;
+
+  /// accueil cinéma : une rangée du dessus a changé de hauteur (chargement terminé) → on recale la sélection
+  static void reanchor() {
+    final c = _current;
+    if (c != null && c.mounted && c.focused) c._reveal();
+  }
   /// appui long : l'action part au bout de 1,5 s de maintien, touche enfoncée. Jusqu'au relâchement, les événements de OK (répétitions comprises) sont avalés : sinon la fenêtre ouverte les recevait et son bouton par défaut (Annuler) se déclenchait aussitôt
   Timer? _swT;
   KeyEventResult _swallow(KeyEvent e) {
@@ -125,6 +133,7 @@ class _FocusCardState extends State<FocusCard> {
 
   @override
   void dispose() {
+    if (_current == this) _current = null;
     _holdT?.cancel();
     _endSwallow();
     _own?.dispose();
@@ -360,6 +369,7 @@ class _FocusCardState extends State<FocusCard> {
         onFocusChange: (f) {
           setState(() => focused = f);
           if (f) {
+            _current = this;
             if (Device.tv) {
               if (kTvTrace) _trace();
               final h = _hScroll(context);

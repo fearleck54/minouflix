@@ -15,10 +15,12 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final nodes = <String, FocusNode>{};
+    final above = ValueNotifier<double>(200);
     await t.pumpWidget(MaterialApp(
       home: Scaffold(
         body: TvCinemaHome(
           builder: (pw) => ListView(cacheExtent: 1100, padding: const EdgeInsets.only(bottom: 400), children: [
+            ValueListenableBuilder<double>(valueListenable: above, builder: (_, h, __) => SizedBox(height: h)),
             for (var r = 0; r < 4; r++)
               Rail(
                 title: 'Rangée $r',
@@ -36,7 +38,14 @@ void main() {
       await t.pumpAndSettle();
     }
 
+    // le curseur part de la rangée calée sous le visuel
+    await press(LogicalKeyboardKey.arrowRight);
+    await press(LogicalKeyboardKey.arrowLeft);
     final start = nodes['r0-c0']!.rect.topLeft;
+    // une rangée du dessus finit de charger et disparaît : la sélection ne bouge pas
+    above.value = 0;
+    await t.pumpAndSettle();
+    expect((nodes['r0-c0']!.rect.top - start.dy).abs(), lessThan(2));
     for (var i = 0; i < 7; i++) {
       await press(LogicalKeyboardKey.arrowRight);
     }
