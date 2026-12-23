@@ -129,7 +129,7 @@ jobs:
                               } else if (call.method == "set") {
                                   val cv = android.content.ContentValues()
                                   cv.put("type", 0)
-                                  cv.put("watch_next_type", 0)
+                                  cv.put("watch_next_type", if (call.argument<Boolean>("next") == true) 1 else 0)
                                   cv.put("internal_provider_id", id)
                                   cv.put("title", call.argument<String>("title") ?: "")
                                   val poster = call.argument<String>("poster") ?: ""

@@ -2728,13 +2728,14 @@ class HRail extends StatefulWidget {
   final Widget Function(BuildContext, int) itemBuilder;
   final double? cacheExtent;
   final double gap;
-  const HRail({super.key, required this.itemCount, required this.itemBuilder, this.cacheExtent, this.gap = 12});
+  final double? offset;      // position de départ (puis suivie quand elle change)
+  const HRail({super.key, required this.itemCount, required this.itemBuilder, this.cacheExtent, this.gap = 12, this.offset});
   @override
   State<HRail> createState() => _HRailState();
 }
 
 class _HRailState extends State<HRail> {
-  final _c = ScrollController();
+  late final _c = ScrollController(initialScrollOffset: widget.offset ?? 0);
   bool _l = false, _r = false;
 
   void _upd() {
@@ -2753,11 +2754,17 @@ class _HRailState extends State<HRail> {
       _c.addListener(_upd);
       WidgetsBinding.instance.addPostFrameCallback((_) => _upd());
     }
+    if ((widget.offset ?? 0) > 0) _jump();
   }
+
+  void _jump() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _c.hasClients) _c.jumpTo((widget.offset ?? 0).clamp(0.0, _c.position.maxScrollExtent).toDouble());
+      });
 
   @override
   void didUpdateWidget(HRail old) {
     super.didUpdateWidget(old);
+    if (widget.offset != old.offset) _jump();
     if (isPc) WidgetsBinding.instance.addPostFrameCallback((_) => _upd());
   }
 
@@ -2793,7 +2800,7 @@ class _HRailState extends State<HRail> {
   @override
   Widget build(BuildContext context) {
     final list = ListView.separated(
-      controller: isPc ? _c : null,
+      controller: isPc || widget.offset != null ? _c : null,
       cacheExtent: widget.cacheExtent,
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,

@@ -40,6 +40,7 @@ import 'subs.dart';
 import 'perso.dart';
 import 'ouvoir.dart';
 import 'cinema.dart';
+import 'episodes.dart';
 import 'store.dart';
 import 'account_ui.dart';
 import 'sync.dart';
@@ -1173,17 +1174,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await x.authenticate().catchError((_) => '');
     if (!mounted) return;
     final url = p.kind == 'ep' ? x.episodeUrl(p.id, p.ext) : x.vodUrl(p.id, p.ext);
-    var next = const <(String, String, Prog)>[];
+    var next = const <(String, String, Prog)>[], prev = const <(String, String, Prog)>[];
     if (p.kind == 'ep' && p.sid > 0) {
       try {
         final r = await x.seriesDetail(p.sid).timeout(const Duration(seconds: 8));
         next = nextEpisodes(x, r.$2, p.id, sid: p.sid, title: p.sname, icon: p.icon);
+        prev = previousEpisodes(x, r.$2, p.id, sid: p.sid, title: p.sname, icon: p.icon);
       } catch (_) {}      // liste indisponible : l'épisode se lit quand même
       if (!mounted) return;
     }
     if (!await exoPlay(url, p.name, prog: p, next: next)) {
       if (!mounted) return;
-      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: p.name, prog: p, next: next)));
+      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: p.name, prog: p, next: next, prev: prev)));
     }
     unawaited(_sync());
     if (mounted) setState(() {});
@@ -2123,8 +2125,13 @@ class LibTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final lb = lib;
     if (lb == null || lb.rows.isEmpty) return busy ? const Center(child: SkeletonPage()) : EmptyState(icon: kind == Kind.vod ? Icons.movie_outlined : Icons.video_library_outlined, title: kind == Kind.vod ? 'Aucun film' : 'Aucune série', sub: 'Coche des catégories dans Réglages › Catégories à charger.');
+    if (Device.tv) return TvCinemaHome(key: ValueKey(kind), initial: lb.recent.firstOrNull, builder: (pw) => Builder(builder: (cc) => _rows(cc, lb, pw)));
+    return _rows(context, lb, isWide(context) ? 150.0 : 128.0);
+  }
+
+  Widget _rows(BuildContext context, Lib lb, double pw) {
     final wide = isWide(context);
-    final pw = wide ? 150.0 : 128.0, ph = _posterH(pw);
+    final ph = _posterH(pw);
     Widget rail(String t, List<Item> l, {VoidCallback? more}) => Rail(title: t, height: ph, count: l.length, onMore: more, moreLabel: '', builder: (_, i) => Poster(item: l[i], width: pw, onTap: () => onOpen(l[i])));
     // plateformes réelles (Marvel & co sont des studios : dans « Tout parcourir »)
     final gp = <String, Set<String>>{};
@@ -2154,8 +2161,8 @@ class LibTab extends StatelessWidget {
     final order = selThemes.map((t) => t.$1).toList();
     final themes = tg.entries.toList()..sort((a, b) => (order.contains(a.key) ? order.indexOf(a.key) : 99) - (order.contains(b.key) ? order.indexOf(b.key) : 99));
     final pad = MediaQuery.paddingOf(context);
-    return ListView(cacheExtent: Device.tv ? 1100 : null, padding: EdgeInsets.only(bottom: wide ? 40 : 110), children: [
-      SizedBox(height: Device.tv ? 8 : pad.top + 70),
+    return ListView(cacheExtent: Device.tv ? 1100 : null, padding: EdgeInsets.only(bottom: Device.tv ? 400 : (wide ? 40 : 110)), children: [
+      if (!Device.tv) SizedBox(height: pad.top + 70),
       rail(kind == Kind.vod ? 'Derniers films ajoutés' : 'Dernières séries ajoutées', lb.recent),      // plus de grande affiche (télé, téléphone, tablette) : les derniers ajouts en premier
       if (plats.isNotEmpty)
         Rail(
@@ -3818,16 +3825,24 @@ class _DetailScreenState extends State<DetailScreen> {
     });
   }
 
-  Future<void> _play(String url, String title, {Prog? prog, List<(String, String, Prog)> next = const []}) async {
+  Future<void> _play(String url, String title, {Prog? prog, List<(String, String, Prog)> next = const [], List<(String, String, Prog)> prev = const []}) async {
     // film : les autres versions du titre (qualité, langue) pour en changer depuis le lecteur
     final vs = widget.item.kind == Kind.vod ? versions : <Item>[];
     final vers = [for (final v in vs) (_verLabel(v), widget.x.vodUrl(v.id, v.ext))];
     final verAt = vers.indexWhere((v) => v.$2 == url);
     if (!await exoPlay(url, title, prog: prog, next: next)) {
       if (!mounted) return;
-      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: title, prog: prog, next: next, tmdb: Tmdb.fiche(widget.item), vers: vers.length > 1 ? vers : const [], verAt: verAt < 0 ? 0 : verAt)));
+      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: title, prog: prog, next: next, prev: prev, tmdb: Tmdb.fiche(widget.item), vers: vers.length > 1 ? vers : const [], verAt: verAt < 0 ? 0 : verAt)));
     }
-    if (widget.item.kind == Kind.series) await Store.checkSeries(_sid, [for (final e in eps) e.id]);
+    if (widget.item.kind == Kind.series) {
+      await Store.checkSeries(_sid, [for (final e in eps) e.id]);
+      if (!mounted) return;
+      // la fiche suit : saison et épisode à reprendre
+      final ids = {for (final e in eps) e.id: e.season};
+      final last = (Store.allProg().where((p) => !p.hidden && p.kind == 'ep' && ids.containsKey(p.id)).toList()..sort((a, b) => b.t.compareTo(a.t))).firstOrNull;
+      season = ids[last?.id] ?? season;
+      _loadSeasonMeta();
+    }
     if (mounted) setState(() {});
   }
 
@@ -3889,7 +3904,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final it = widget.item;
     final nx = nextEpisodes(widget.x, eps, e.id, sid: _sid, title: it.title, icon: it.icon);
     final saved = Store.allProg().where((p) => p.key == 'ep:${e.id}' && p.pos > 20000 && (p.dur == 0 || p.pos < p.dur * 0.95)).firstOrNull;
-    _play(widget.x.episodeUrl(e.id, e.ext), '${it.title} S${e.season}E${e.number}', prog: prog ?? saved ?? _epProg(e), next: nx);
+    _play(widget.x.episodeUrl(e.id, e.ext), '${it.title} S${e.season}E${e.number}', prog: prog ?? saved ?? _epProg(e), next: nx, prev: previousEpisodes(widget.x, eps, e.id, sid: _sid, title: it.title, icon: it.icon));
   }
 
   /// toutes les versions du même titre (qualités / catégories différentes)
@@ -4272,6 +4287,40 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
+  EpCard _epCard(Episode e) {
+    final m = _epMeta[season]?[e.number];
+    final name = (m != null && m.name.isNotEmpty) ? m.name : e.title;
+    return EpCard(
+      id: e.id,
+      number: e.number,
+      name: name.isEmpty ? 'Épisode ${e.number}' : name,
+      sub: [if (m != null && m.runtime > 0) '${m.runtime} min', if (m != null && m.date.isNotEmpty) _epDate(m.date)].join(' · '),
+      still: m != null && m.still.isNotEmpty ? tmImg(m.still, 'w300') : '',
+      overview: m?.overview ?? '',
+      seen: Store.epSeen(e.id, _sid),
+    );
+  }
+
+  /// accroche, genres, résumé (téléphone), acteurs, réalisation
+  List<Widget> _info(BuildContext context, Detail det, Fiche? fi, bool wide, List<Item> vs, Item cur) => [
+      if (fi != null && fi.tagline.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 0), child: Text(fi.tagline, style: T(15, w: 600, color: kMut).copyWith(fontStyle: FontStyle.italic))),
+      if (det.genre.isNotEmpty || (fi != null && fi.genres.isNotEmpty)) Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 0), child: Text(fi != null && fi.genres.isNotEmpty ? fi.genres.join(', ') : det.genre, style: T(14, w: 600, color: kMut))),
+      if (!wide && (det.plot.isNotEmpty || (fi != null && fi.plot.isNotEmpty)))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+          child: GestureDetector(
+            onTap: () => setState(() => _more = !_more),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(fi != null && fi.plot.isNotEmpty ? fi.plot : det.plot, maxLines: _more ? null : 3, overflow: _more ? TextOverflow.visible : TextOverflow.ellipsis, style: T(15.5, w: 400, color: const Color(0xFFDFE5F0), h: 1.45)),
+              Padding(padding: const EdgeInsets.only(top: 4), child: Text(_more ? 'Moins' : 'Plus', style: T(14, w: 650, color: kAccent))),
+            ]),
+          ),
+        ),
+      if (det.cast.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('${L.en ? 'With' : 'Avec'} ${det.cast}', maxLines: 3, overflow: TextOverflow.ellipsis, style: T(13.5, w: 400, color: kMut, h: 1.4))),
+      if (det.director.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: Text('${L.en ? 'By' : 'De'} ${det.director}', style: T(13.5, w: 400, color: kMut))),
+      if (vs.length > 1 && !wide) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: _verButton(vs, cur)),
+      ];
+
   @override
   Widget build(BuildContext context) {
     // mode enfant : un contenu classé -12 ou plus (TMDB) n'est pas montré
@@ -4413,7 +4462,7 @@ class _DetailScreenState extends State<DetailScreen> {
         if (widget.popup && bd.isNotEmpty) Positioned.fill(child: BlurredBackdrop(url: bd)),
         ListView(padding: EdgeInsets.zero, cacheExtent: 8000, children: [
           SizedBox(
-            height: wide ? (MediaQuery.sizeOf(context).height * 0.78).clamp(420.0, 760.0) : (widget.popup && MediaQuery.sizeOf(context).width >= 700 ? MediaQuery.sizeOf(context).height * 0.44 : 300 + top),
+            height: wide ? (it.kind == Kind.series ? (MediaQuery.sizeOf(context).height * 0.58).clamp(310.0, 620.0) : (MediaQuery.sizeOf(context).height * 0.78).clamp(420.0, 760.0)) : (widget.popup && MediaQuery.sizeOf(context).width >= 700 ? MediaQuery.sizeOf(context).height * 0.44 : 300 + top),
             child: Stack(fit: StackFit.expand, children: [
               if (_hero == null)
                 fadeBackdrop(bd, _fReady ? it.icon : '')
@@ -4437,7 +4486,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         TitleLogo(ready: _fReady, url: fi != null && fi.logo.isNotEmpty ? tmImg(fi.logo, 'w500') : '', title: fi != null && fi.title.isNotEmpty ? fi.title : it.title, big: true, wide: true),
                         const SizedBox(height: 12),
                         Text([...meta, if (fi != null && fi.cert.isNotEmpty) fi.cert == 'U' ? 'Tout public' : '-${fi.cert}'].join('  ·  '), style: T(16, w: 600, color: const Color(0xFFC4CBD9))),
-                        if (plotText.isNotEmpty) ...[const SizedBox(height: 10), Text(plotText, maxLines: 4, overflow: TextOverflow.ellipsis, style: T(16.5, w: 400, color: const Color(0xFFDFE5F0), h: 1.4))],
+                        if (plotText.isNotEmpty) ...[const SizedBox(height: 10), Text(plotText, maxLines: it.kind == Kind.series ? 2 : 4, overflow: TextOverflow.ellipsis, style: T(16.5, w: 400, color: const Color(0xFFDFE5F0), h: 1.4))],
                         const SizedBox(height: 22),
                         wideActions,
                       ]),
@@ -4506,29 +4555,29 @@ class _DetailScreenState extends State<DetailScreen> {
                 ]),
               ),
             ],
-            if (fi != null && fi.tagline.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 0), child: Text(fi.tagline, style: T(15, w: 600, color: kMut).copyWith(fontStyle: FontStyle.italic))),
-            if (det.genre.isNotEmpty || (fi != null && fi.genres.isNotEmpty)) Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 0), child: Text(fi != null && fi.genres.isNotEmpty ? fi.genres.join(', ') : det.genre, style: T(14, w: 600, color: kMut))),
-            if (!wide && (det.plot.isNotEmpty || (fi != null && fi.plot.isNotEmpty)))
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                child: GestureDetector(
-                  onTap: () => setState(() => _more = !_more),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(fi != null && fi.plot.isNotEmpty ? fi.plot : det.plot, maxLines: _more ? null : 3, overflow: _more ? TextOverflow.visible : TextOverflow.ellipsis, style: T(15.5, w: 400, color: const Color(0xFFDFE5F0), h: 1.45)),
-                    Padding(padding: const EdgeInsets.only(top: 4), child: Text(_more ? 'Moins' : 'Plus', style: T(14, w: 650, color: kAccent))),
-                  ]),
-                ),
-              ),
-            if (det.cast.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('${L.en ? 'With' : 'Avec'} ${det.cast}', maxLines: 3, overflow: TextOverflow.ellipsis, style: T(13.5, w: 400, color: kMut, h: 1.4))),
-            if (det.director.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: Text('${L.en ? 'By' : 'De'} ${det.director}', style: T(13.5, w: 400, color: kMut))),
-            if (vs.length > 1 && !wide) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: _verButton(vs, cur)),
+            if (!(wide && it.kind == Kind.series)) ..._info(context, det, fi, wide, vs, cur),
             if (error != null) Padding(padding: const EdgeInsets.all(20), child: Text(error!, style: T(14, color: const Color(0xFFFF6B7A)))),
             if (it.kind == Kind.series && eps.isNotEmpty) ...[
-              const SectionTitle('Épisodes'),
+              if (!wide) const SectionTitle('Épisodes') else const SizedBox(height: 4),
               Chips(labels: [for (final s in seasons) 'Saison $s'], selected: seasons.indexOf(season).clamp(0, seasons.length - 1), onSelect: (v) {
                 setState(() => season = seasons[v]);
                 _loadSeasonMeta();
               }),
+              if (wide)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Builder(builder: (_) {
+                    final list = eps.where((e) => e.season == season).toList();
+                    return EpisodeRow(
+                      key: ValueKey('eps $season'),
+                      resume: list.indexWhere((e) => e.id == lastEp?.id),
+                      items: [for (final e in list) _epCard(e)],
+                      onPlay: (i) => _playEp(list[i]),
+                      onLong: (i) => _toggleEp(list[i]),
+                    );
+                  }),
+                )
+              else
               for (final e in eps.where((e) => e.season == season))
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: Device.tv ? 40 : 0),
@@ -4566,6 +4615,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 ),
                 ),
             ],
+            if (wide && it.kind == Kind.series) ..._info(context, det, fi, wide, vs, cur),
             ...rails,
             const SizedBox(height: 60),
           ],
@@ -4642,6 +4692,13 @@ List<(String, String, Prog)> nextEpisodes(Xtream x, List<Episode> eps, int epId,
   return [for (final e in all.skip(at + 1)) ('$title S${e.season}E${e.number}', x.episodeUrl(e.id, e.ext), episodeProg(e, sid: sid, title: title, icon: icon))];
 }
 
+/// ceux qui précèdent [epId] (liste des épisodes du lecteur)
+List<(String, String, Prog)> previousEpisodes(Xtream x, List<Episode> eps, int epId, {required int sid, required String title, required String icon}) {
+  final all = [...eps]..sort((a, b) => a.season != b.season ? a.season.compareTo(b.season) : a.number.compareTo(b.number));
+  final at = all.indexWhere((e) => e.id == epId);
+  return [for (final e in all.take(at < 0 ? 0 : at)) ('$title S${e.season}E${e.number}', x.episodeUrl(e.id, e.ext), episodeProg(e, sid: sid, title: title, icon: icon))];
+}
+
 /// bouton « Déjà vu » d'une série : il coche tout, on demande avant
 Future<bool> confirmSeries(BuildContext context, bool seen) async =>
     await appDialog<bool>(
@@ -4672,6 +4729,7 @@ void _offerNext(Prog done, Prog? nx) {
     old.hidden = false;
     old.t = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 1;
     unawaited(Store.saveProg(old));
+    unawaited(WatchNext.set(old));
     return;
   }
   nx.nextUp = true;
@@ -4680,6 +4738,7 @@ void _offerNext(Prog done, Prog? nx) {
   nx.hidden = false;
   nx.t = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 1;
   unawaited(Store.saveProg(nx));
+  unawaited(WatchNext.set(nx));      // la rangée « Continuer » de la télé garde la série
 }
 
 /// même enregistrement que le lecteur mpv (_save) : reprise, rangée « Continuer » de la télé, « Déjà vu »
@@ -4740,6 +4799,7 @@ class PlayerScreen extends StatefulWidget {
   final Prog? prog;
   final List<(String, String)> alts;          // qualités d'une chaîne (libellé, adresse)
   final List<(String, String, Prog)> next;    // épisodes suivants (titre, adresse, suivi)
+  final List<(String, String, Prog)> prev;    // épisodes précédents (liste des épisodes avec ↓ sur la télé)
   final List<Zap> zap;                        // chaînes voisines (zapping haut / bas)
   final int zapAt;
   final Xtream? x;                            // pour le rattrapage (adresse des programmes passés)
@@ -4748,7 +4808,7 @@ class PlayerScreen extends StatefulWidget {
   final int verAt;                            // version en cours de lecture
   final String? audioUrl;                     // bande-annonce : son à part de l'image
   final bool debug;
-  const PlayerScreen({super.key, this.audioUrl, this.debug = false, required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0});
+  const PlayerScreen({super.key, this.audioUrl, this.debug = false, required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.prev = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0});
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
@@ -5365,7 +5425,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     } catch (_) {}
     if (!mounted) return;
     final nx = (url == null && _n > 0 && _n <= widget.next.length) ? widget.next[_n - 1] : null;
-    Navigator.pushReplacement(context, softRoute((_) => PlayerScreen(url: nx?.$2 ?? target, title: nx?.$1 ?? _title, prog: _prog, next: widget.next.sublist(_n.clamp(0, widget.next.length)), tmdb: widget.tmdb, x: widget.x, vers: widget.vers, verAt: _ver)));
+    Navigator.pushReplacement(context, softRoute((_) => PlayerScreen(url: nx?.$2 ?? target, title: nx?.$1 ?? _title, prog: _prog, next: widget.next.sublist(_n.clamp(0, widget.next.length)), prev: _allEps.sublist(0, (widget.prev.length + _n).clamp(0, _allEps.length)), tmdb: widget.tmdb, x: widget.x, vers: widget.vers, verAt: _ver)));
   }
 
   bool _kicked = false;
@@ -5500,6 +5560,27 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     });
     _open(nx.$2);
     unawaited(_loadSegs());
+  }
+
+  /// toute la série, dans l'ordre : précédents, celui lancé, suivants
+  List<(String, String, Prog)> get _allEps => [...widget.prev, if (widget.prog != null) (widget.title, widget.url, widget.prog!), ...widget.next];
+
+  /// télé : ↓ ouvre la liste des épisodes par-dessus la vidéo
+  Future<void> _episodes() async {
+    final all = _allEps, at = widget.prev.length + _n;
+    final i = await episodePanel(context, [for (final e in all) (e.$3.name, Store.epSeen(e.$3.id, e.$3.sid))], at);
+    final now = widget.prev.length + _n;      // l'épisode a pu changer pendant que la liste était ouverte
+    if (i == null || i == now || !mounted) return;
+    _save();
+    final e = all[i];
+    final saved = Store.allProg().where((p) => p.key == e.$3.key && p.pos > 20000 && (p.dur == 0 || p.pos < p.dur * 0.9)).firstOrNull;
+    if (_useExo) {
+      try {
+        await (player as ExoEngine).dispose();      // une seule connexion à la fois chez la plupart des abonnements
+      } catch (_) {}
+      if (!mounted) return;
+    }
+    Navigator.pushReplacement(context, softRoute((_) => PlayerScreen(url: e.$2, title: e.$1, prog: saved ?? e.$3, next: all.sublist(i + 1), prev: all.sublist(0, i), tmdb: widget.tmdb, x: widget.x)));
   }
 
   /// zapping : +1 chaîne suivante, -1 précédente
@@ -6477,6 +6558,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       } else {
         _tvSeek(k == LogicalKeyboardKey.arrowLeft ? -1 : 1);
       }
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowDown && widget.prog?.kind == 'ep' && widget.prev.length + widget.next.length > 0) {
+      if (down) unawaited(_episodes());
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.arrowDown) {

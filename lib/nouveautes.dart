@@ -1,6 +1,12 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 404', [
+    'Télé : fiche série avec les épisodes en rangée ; en descendant, le curseur est déjà sur l’épisode à reprendre.',
+    'Télé : pendant un épisode, la touche ↓ ouvre la liste des épisodes sans quitter la vidéo.',
+    'Télé : les pages Films et Séries ont le même grand visuel que l’accueil.',
+    'Télé : la rangée « Continuer » de la Google TV garde la série après un épisode terminé (épisode suivant).',
+  ]),
   ('Version 403', [
     'Séries : chaque épisode a sa coche « vu » (automatique à la fin, ou appui long). « Déjà vu » sur la série demande confirmation avant de tout cocher.',
     'Séries : après 3 épisodes sans toucher à rien, « Continuer à regarder ? » s’affiche et la lecture attend ta réponse. Sinon l’enchaînement va jusqu’au bout de la série.',

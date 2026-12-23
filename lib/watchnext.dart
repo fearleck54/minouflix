@@ -14,7 +14,7 @@ class WatchNext {
 
   /// au plus une mise à jour par minute et par titre
   static Future<void> set(Prog p) async {
-    if (!_on || p.dur <= 0) return;
+    if (!_on || (p.dur <= 0 && !p.nextUp)) return;
     final now = DateTime.now();
     final prev = _last[p.key];
     if (prev != null && now.difference(prev) < const Duration(seconds: 60)) return;
@@ -27,6 +27,7 @@ class WatchNext {
         'uri': 'minouflix://resume?k=${Uri.encodeComponent(p.key)}',
         'pos': p.pos,
         'dur': p.dur,
+        'next': p.nextUp,      // épisode suivant pas encore commencé
       });
     } catch (_) {}
   }
