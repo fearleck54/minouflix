@@ -20,6 +20,7 @@ import 'extras.dart';
 import 'journal.dart';
 import 'perf_log.dart';
 import 'intro.dart' show StartGate;
+import 'ios_ui.dart';
 import 'names.dart';
 import 'popup.dart';
 import 'tmdb.dart';
@@ -3522,11 +3523,99 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _more = false;      // résumé déplié
   late final Object? _hero = Poster.takeHero(widget.item);      // l'affiche touchée grandit jusqu'à l'image de la fiche
   String? error;
+  final _sc = ScrollController();      // iPhone / iPad : image qui s'étire et glisse, barre de titre qui apparaît en défilant
+  bool _armed = false, _pulled = false;      // fiche tirée vers le bas au-delà du seuil : elle se ferme au relâchement
 
   @override
   void dispose() {
     if (_warmKey.isNotEmpty) ExoEngine.cancelWarm();      // fiche quittée sans lancer : le flux préparé est libéré
+    _sc.dispose();
     super.dispose();
+  }
+
+  /// fenêtre (iPhone / iPad) : tirée vers le bas en haut de la fiche puis relâchée, elle se ferme, comme les feuilles d'iOS ; petit retour haptique au seuil
+  bool _onIosScroll(ScrollUpdateNotification n) {
+    if (!widget.popup || n.depth != 0 || n.metrics.axis != Axis.vertical || _pulled) return false;
+    if (n.dragDetails != null) {
+      final a = n.metrics.pixels < -96;
+      if (a && !_armed) HapticFeedback.lightImpact();
+      _armed = a;
+    } else if (_armed) {
+      _pulled = true;
+      Navigator.maybePop(context);
+    }
+    return false;
+  }
+
+  /// choix de la saison (iPhone / iPad) : feuille avec une coche sur la saison affichée
+  Future<void> _seasonSheet(List<int> seasons) async {
+    final v = await appSheet<int>(
+      context: context,
+      isScrollControlled: seasons.length > 8,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(padding: EdgeInsets.fromLTRB(18, 10, 18, 8), child: SheetHead(title: 'Saisons')),
+          Flexible(
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 8), children: [
+              for (final s in seasons)
+                ListTile(
+                  title: Text('Saison $s', style: T(17, w: s == season ? 700 : 500)),
+                  trailing: s == season ? const Icon(CupertinoIcons.checkmark_alt, color: kAccent) : null,
+                  onTap: () => Navigator.pop(c, s),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+    if (v == null || v == season || !mounted) return;
+    setState(() => season = v);
+    _loadSeasonMeta();
+  }
+
+  /// iPhone / iPad : un épisode en carte (image 16:9, numéro, titre, résumé), barre d'avancement s'il est commencé
+  Widget _iosEp(Episode e, Prog? p) {
+    final m = _epMeta[season]?[e.number];
+    final name = (m != null && m.name.isNotEmpty) ? m.name : e.title;
+    final v = p == null || p.dur <= 0 ? 0.0 : (p.pos / p.dur).clamp(0.0, 1.0);
+    final sub = [L.tr('Épisode ${e.number}').toUpperCase(), if (m != null && m.runtime > 0) '${m.runtime} min'].join('  ·  ');
+    final hue = tileHue(widget.item.title);
+    return SizedBox(
+      width: 248,
+      child: IosPress(
+        onTap: () => _playEp(e),
+        scale: 0.97,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              width: 248,
+              height: 140,
+              child: Stack(fit: StackFit.expand, children: [
+                if (m != null && m.still.isNotEmpty)
+                  netImage(tmImg(m.still, 'w300'), '', w: 500)
+                else
+                  DecoratedBox(
+                    decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [hue.$1, hue.$2])),
+                    child: Center(child: Text('${e.number}', style: T(46, w: 800, color: const Color(0x59FFFFFF)))),
+                  ),
+                if (v > 0) ...[
+                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.55, 1], colors: [Color(0x00000000), Color(0xA6000000)]))),
+                  Positioned(left: 10, right: 10, bottom: 9, child: IosBar(value: v, height: 4)),
+                ],
+                Positioned(left: 10, top: 10, child: Container(width: 30, height: 30, decoration: const ShapeDecoration(color: Color(0x80000000), shape: CircleBorder()), child: const Icon(CupertinoIcons.play_fill, size: 14, color: Colors.white))),
+                Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0x1AFFFFFF), width: 0.6))))),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 9),
+          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(11.5, w: 700, color: kMut, ls: 0.04)),
+          const SizedBox(height: 2),
+          Text(name.isEmpty ? 'Épisode ${e.number}' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(15, w: 650)),
+          if (m != null && m.overview.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(m.overview, maxLines: 3, overflow: TextOverflow.ellipsis, style: T(13, w: 400, color: const Color(0xFFAFB8C7), h: 1.3))),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -3724,6 +3813,296 @@ class _DetailScreenState extends State<DetailScreen> {
     if (i >= 0) ver = i;
   }
 
+  /// ---------- fiche iPhone / iPad (iOS 26, façon app TV d'Apple) ----------
+  /// grande image qui s'étire quand on tire et glisse moins vite que la page, puis se fond dans le fond flou ; titre centré ;
+  /// gros bouton Lecture blanc (avec l'avancement de la reprise) ; petites actions rondes ; épisodes en cartes ; bloc « Infos » ;
+  /// barre de titre floue qui apparaît en défilant ; croix en verre ; on ferme aussi en tirant la fiche vers le bas.
+  Widget _iosPage({required Item it, required Detail? det, required Fiche? fi, required String bd, required List<int> seasons, required List<Item> vs, required Item cur, required Prog? old, required Episode? lastEp, required Prog? lastProg, required List<Prog> prs, required String fav, required String plotText, required List<Widget> rails, required String Function() vodPath}) {
+    final mq = MediaQuery.of(context);
+    final top = mq.padding.top;
+    final tablet = mq.size.width >= 700;
+    final headH = tablet ? math.max(200.0, math.min(640.0, mq.size.height * 0.46)) : math.max(300.0, math.min(mq.size.width * 1.08, mq.size.height * 0.6));
+    final name = fi != null && fi.title.isNotEmpty ? fi.title : it.title;
+    final logo = fi != null && fi.logo.isNotEmpty ? tmImg(fi.logo, 'w500') : '';
+    final year = det != null && det.year.isNotEmpty ? det.year : it.year;
+    final dur = it.kind == Kind.vod ? _dur(fi?.runtime ?? 0, det?.duration ?? '') : '';
+    final metaLine = [
+      if (fi != null && fi.genres.isNotEmpty) fi.genres.first,
+      if (year.isNotEmpty) year,
+      if (dur.isNotEmpty) dur,
+      if (it.kind == Kind.series && seasons.length > 1) L.tr('${seasons.length} saisons'),
+    ].join('  ·  ');
+    final tag = langTag(cur.name);
+    final badges = <String>[
+      if (cur.quality.isNotEmpty) cur.quality,
+      if (tag.isNotEmpty) tag,
+      if (fi != null && fi.cert.isNotEmpty) fi.cert == 'U' ? 'Tout public' : '-${fi.cert}',
+      if (it.rating >= 1 && it.rating < 9.5) '★ ${it.rating.toStringAsFixed(1)}',
+    ];
+    // bouton principal : reprendre (avec l'avancement), lancer, ou attendre les épisodes
+    final String playLabel;
+    final VoidCallback playTap;
+    var playV = 0.0;
+    if (it.kind == Kind.vod) {
+      playLabel = old != null ? 'Reprendre à ${_mmss(old.pos)}' : 'Lecture';
+      playTap = () => _play(vodPath(), it.title, prog: old ?? Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon));
+      if (old != null && old.dur > 0) playV = old.pos / old.dur;
+    } else if (lastEp != null && lastProg != null) {
+      playLabel = 'Reprendre S${lastEp.season}E${lastEp.number} à ${_mmss(lastProg.pos)}';
+      playTap = () => _playEp(lastEp, prog: lastProg);
+      if (lastProg.dur > 0) playV = lastProg.pos / lastProg.dur;
+    } else if (eps.isNotEmpty) {
+      playLabel = 'Lecture S${eps.first.season}E${eps.first.number}';
+      playTap = () => _playEp(eps.first);
+    } else {
+      playLabel = error != null ? 'Réessayer' : 'Chargement des épisodes…';
+      playTap = () {
+        if (error == null && d == null) return;
+        setState(() {
+          error = null;
+          d = null;
+        });
+        _load();
+      };
+    }
+    final epProg = <int, Prog>{for (final p in prs) if (p.kind == 'ep') p.id: p};
+    final seasonEps = eps.where((e) => e.season == season).toList();
+    final seen = _seenNow(it);
+    final small = <Widget>[
+      if (it.kind == Kind.vod && old != null) IosIconAction(icon: CupertinoIcons.gobackward, label: 'Depuis le début', onTap: () => _play(vodPath(), it.title, prog: Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon))),
+      if (fi != null && fi.trailer.isNotEmpty) IosIconAction(icon: CupertinoIcons.film, label: 'Bande-annonce', onTap: () => _trailer(fi.trailer)),
+      IosIconAction(icon: seen ? CupertinoIcons.eye_fill : CupertinoIcons.eye, label: 'Déjà vu', on: seen, onTap: () => _toggleSeen(it)),
+      if (it.kind == Kind.vod)
+        ValueListenableBuilder<Map<String, double>>(
+          valueListenable: Downloads.progress,
+          builder: (_, m, __) {
+            final key = '${Store.pre}vod:${cur.id}';
+            final dl = Downloads.get(key), pr = m[key];
+            if (pr != null) return IosIconAction(icon: CupertinoIcons.xmark_circle, label: '${(pr * 100).round()} % · annuler', on: true, onTap: () => Downloads.cancel(key));
+            if (dl != null) {
+              return IosIconAction(icon: CupertinoIcons.checkmark_alt_circle_fill, label: 'Hors ligne', on: true, onTap: () async {
+                await Downloads.remove(key);
+                if (mounted) setState(() {});
+              });
+            }
+            return IosIconAction(icon: CupertinoIcons.arrow_down_circle, label: 'Télécharger', onTap: () => Downloads.start(key, widget.x.vodUrl(cur.id, cur.ext), it.title, it.icon, cur.ext));
+          },
+        ),
+    ];
+
+    // image : étirée quand on tire vers le bas, glisse moins vite que la page vers le haut, puis se fond dans le fond flou de la fenêtre
+    final art = Stack(fit: StackFit.expand, children: [
+      if (_hero == null)
+        fadeBackdrop(bd, _fReady ? it.icon : '')
+      else
+        Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: fadeBackdrop(bd, _fReady ? it.icon : '')),
+      if (Device.touch && !Perf.lite && Store.flag('trailer_auto', false) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer, fade: false),
+    ]);
+    final header = SizedBox(
+      height: headH,
+      child: Stack(fit: StackFit.expand, children: [
+        ClipRect(
+          clipper: const IosClipBelow(),
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .6, 1], colors: [Colors.black, Colors.black, Colors.transparent]).createShader(r),
+            child: AnimatedBuilder(
+              animation: _sc,
+              child: art,
+              builder: (_, child) {
+                final o = _sc.hasClients ? _sc.offset : 0.0;
+                return Transform.translate(
+                  offset: Offset(0, o > 0 ? o * 0.42 : 0.0),
+                  child: Transform.scale(scale: o < 0 ? 1 - o / headH : 1.0, alignment: Alignment.bottomCenter, child: child),
+                );
+              },
+            ),
+          ),
+        ),
+        const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .22, .55, 1], colors: [Color(0x73000000), Color(0x00000000), Color(0x00000000), Color(0x99000000)])))),
+        Positioned(
+          left: 24,
+          right: 24,
+          bottom: 12,
+          child: AnimatedOpacity(
+            opacity: _fReady ? 1 : 0,
+            duration: const Duration(milliseconds: 320),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TitleLogo(ready: _fReady, url: logo, title: name, center: true),
+              if (metaLine.isNotEmpty) ...[const SizedBox(height: 10), Text(metaLine, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: T(14, w: 550, color: const Color(0xFFDCE1EA)))],
+              if (badges.isNotEmpty) ...[const SizedBox(height: 8), Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [for (final b in badges) IosBadge(b)])],
+            ]),
+          ),
+        ),
+      ]),
+    );
+
+    List<Widget> body(Detail det) {
+      final info = <(String, String)>[
+        if (fi != null && fi.genres.isNotEmpty) ('Genres', fi.genres.join(', ')) else if (det.genre.isNotEmpty) ('Genres', det.genre),
+        if (det.director.isNotEmpty) ('Réalisation', det.director),
+        if (det.cast.isNotEmpty) ('Distribution', det.cast),
+        if (year.isNotEmpty) ('Année', year),
+        if (dur.isNotEmpty) ('Durée', dur),
+        if (fi != null && fi.cert.isNotEmpty) ('Classification', fi.cert == 'U' ? 'Tout public' : '-${fi.cert}'),
+        ('Version', _verLabel(cur)),
+      ];
+      return [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+          child: Row(children: [
+            Expanded(child: IosActionButton(primary: true, icon: CupertinoIcons.play_fill, label: playLabel, progress: playV, onTap: playTap)),
+            const SizedBox(width: 12),
+            ValueListenableBuilder<int>(
+              valueListenable: Store.favTick,
+              builder: (_, __, ___) => IosRoundAction(icon: Store.isFav(fav) ? CupertinoIcons.checkmark : CupertinoIcons.plus, label: 'Ajouter à ma liste ou à une playlist', onTap: () => collectionSheet(context, fav)),
+            ),
+          ]),
+        ),
+        if (small.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(6, 18, 6, 0), child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, crossAxisAlignment: CrossAxisAlignment.start, children: small)),
+        if (fi != null && fi.tagline.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 22, 20, 0), child: Text(fi.tagline, style: T(15, w: 600, color: const Color(0xFFE4E8EF)).copyWith(fontStyle: FontStyle.italic))),
+        if (plotText.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, fi != null && fi.tagline.isNotEmpty ? 8.0 : 22.0, 20, 0),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _more = !_more),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(plotText, maxLines: _more ? null : 3, overflow: _more ? TextOverflow.visible : TextOverflow.ellipsis, style: T(15.5, w: 400, color: const Color(0xFFDCE1E9), h: 1.45)),
+                Padding(padding: const EdgeInsets.only(top: 4), child: Text(_more ? 'Moins' : 'Plus', style: T(14, w: 700))),
+              ]),
+            ),
+          ),
+        if (vs.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+            child: IosPress(
+              onTap: () => _verMenu(vs),
+              scale: 0.98,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                decoration: ShapeDecoration(color: const Color(0x14FFFFFF), shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(16))),
+                child: Row(children: [
+                  const Icon(CupertinoIcons.square_stack_3d_up, size: 19, color: kMut),
+                  const SizedBox(width: 12),
+                  Text('Version', style: T(16, w: 600)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('${cur.quality.isEmpty ? 'HD' : cur.quality}${tag.isEmpty ? '' : ' · $tag'}', maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: T(15, color: kMut))),
+                  const SizedBox(width: 6),
+                  const Icon(CupertinoIcons.chevron_forward, size: 15, color: kMut),
+                ]),
+              ),
+            ),
+          ),
+        if (error != null) Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 0), child: Text(error!, style: T(14, color: const Color(0xFFFF6B7A)))),
+        if (it.kind == Kind.series && eps.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 30, 20, 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: IosPress(
+                onTap: seasons.length > 1 ? () => _seasonSheet(seasons) : null,
+                scale: 0.97,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(seasons.length > 1 ? 'Saison $season' : 'Épisodes', style: T(22, w: 750, ls: -0.02)),
+                  if (seasons.length > 1) const Padding(padding: EdgeInsets.only(left: 6, top: 3), child: Icon(CupertinoIcons.chevron_down, size: 17, color: kMut)),
+                ]),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 268,      // marge pour les grands textes (taille du système)
+            child: ListView.separated(
+              key: PageStorageKey('saison$season'),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: seasonEps.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 14),
+              itemBuilder: (_, i) => _iosEp(seasonEps[i], epProg[seasonEps[i].id]),
+            ),
+          ),
+        ],
+        ...rails,
+        Padding(padding: const EdgeInsets.fromLTRB(20, 30, 20, 12), child: Text('Infos', style: T(22, w: 750, ls: -0.02))),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            decoration: ShapeDecoration(color: const Color(0x0FFFFFFF), shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18))),
+            child: Column(children: [
+              for (var i = 0; i < info.length; i++) ...[
+                if (i > 0) const Divider(height: 1, thickness: .5, color: Color(0x1AFFFFFF)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(width: 116, child: Text(info[i].$1, style: T(14, w: 600, color: kMut))),
+                    Expanded(child: Text(info[i].$2, maxLines: 4, overflow: TextOverflow.ellipsis, style: T(14, w: 500, color: const Color(0xFFDCE1E9), h: 1.35))),
+                  ]),
+                ),
+              ],
+            ]),
+          ),
+        ),
+        const SizedBox(height: 40),
+      ];
+    }
+
+    // barre du haut : titre et bord flou qui apparaissent quand l'image est passée, croix (ou retour) en verre
+    final bar = Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: top + 60,
+      child: Stack(fit: StackFit.expand, children: [
+        AnimatedBuilder(
+          animation: _sc,
+          builder: (_, __) {
+            final o = _sc.hasClients ? _sc.offset : 0.0;
+            final t = ((o - headH + 150) / 70).clamp(0.0, 1.0);
+            return Stack(fit: StackFit.expand, children: [
+              IosScrollEdge(strength: t, shade: .92),
+              Padding(
+                padding: EdgeInsets.fromLTRB(72, top + 8, 72, 8),
+                child: Center(child: Opacity(opacity: t, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(17, w: 650)))),
+              ),
+            ]);
+          },
+        ),
+        Positioned(
+          top: top + 8,
+          left: 16,
+          right: 16,
+          child: Row(children: [
+            if (!widget.popup) IosGlassButton(icon: CupertinoIcons.chevron_back, label: 'Retour', onTap: () => Navigator.pop(context)),
+            const Spacer(),
+            if (widget.popup) IosGlassButton(icon: CupertinoIcons.xmark, label: 'Fermer', iconSize: 17, onTap: () => Navigator.pop(context)),
+          ]),
+        ),
+      ]),
+    );
+
+    return Scaffold(
+      backgroundColor: widget.popup ? Colors.transparent : kBg,
+      body: Stack(children: [
+        if (widget.popup && bd.isNotEmpty) Positioned.fill(child: BlurredBackdrop(url: bd)),
+        NotificationListener<ScrollUpdateNotification>(
+          onNotification: _onIosScroll,
+          child: ListView(
+            controller: _sc,
+            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            padding: EdgeInsets.only(bottom: 20 + mq.padding.bottom),
+            cacheExtent: 3000,
+            children: [
+              header,
+              if (det == null || !_fReady) const SkeletonBlock(lines: 5) else ...body(det),
+            ],
+          ),
+        ),
+        bar,
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // mode enfant : un contenu classé -12 ou plus (TMDB) n'est pas montré
@@ -3818,6 +4197,47 @@ class _DetailScreenState extends State<DetailScreen> {
         ),
     ]);
     final plotText = !_fReady ? '' : (fi != null && fi.plot.isNotEmpty ? fi.plot : (det?.plot ?? ''));
+    // rangées du bas (casting, saga, titres proches) : les mêmes sur toutes les fiches
+    final rails = <Widget>[
+      if (fi != null && fi.cast.isNotEmpty)
+        Rail(
+          title: 'Casting',
+          height: 170,
+          count: fi.cast.length,
+          moreLabel: '',
+          builder: (_, i) => Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+            width: 92,
+            height: 142,      // hauteur fixe : le cadre de sélection entoure photo, nom et rôle, sans déborder vers le bas
+            child: FocusCard(
+              radius: 16,
+              onTap: () => Navigator.push(context, softRoute((_) => PersonScreen(name: fi.cast[i].name, role: fi.cast[i].role, photo: fi.cast[i].photo, id: fi.cast[i].id, onOpen: widget.onOpen))),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(children: [
+                  ClipOval(child: SizedBox(width: 76, height: 76, child: fi.cast[i].photo.isEmpty ? Container(color: kBg3) : netImage(tmImg(fi.cast[i].photo, 'w185'), ''))),
+                  const SizedBox(height: 8),
+                  Text(fi.cast[i].name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(12.5, w: 650, h: 1.2)),
+                  Text(fi.cast[i].role, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(11.5, color: kMut)),
+                ]),
+              ),
+            ),
+            ),
+          ),
+        ),
+      if (saga.isNotEmpty) Rail(title: fi!.sagaName.isEmpty ? 'Saga' : fi.sagaName, height: _posterH(118), count: saga.length, moreLabel: '', builder: (_, i) => Poster(item: saga[i], width: 118, onTap: () => widget.onOpen(saga[i]))),
+      if (sim.isNotEmpty) Rail(title: 'Plus comme ça', height: _posterH(118), count: sim.length, moreLabel: '', builder: (_, i) => Poster(item: sim[i], width: 118, onTap: () => widget.onOpen(sim[i]))),
+      if (same.isNotEmpty)
+        Rail(
+          title: 'Dans le même rayon',
+          height: _posterH(118),
+          count: same.length,
+          moreLabel: '',
+          builder: (_, i) => Poster(item: same[i], width: 118, onTap: () => widget.onOpen(same[i])),
+        ),
+    ];
+    if (iosLook) return _iosPage(it: it, det: det, fi: fi, bd: bd, seasons: seasons, vs: vs, cur: cur, old: old, lastEp: lastEp, lastProg: lastProg, prs: prs, fav: fav, plotText: plotText, rails: rails, vodPath: vodPath);
     return Scaffold(
       backgroundColor: widget.popup ? Colors.transparent : null,
       body: Stack(children: [
@@ -3976,43 +4396,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 ),
                 ),
             ],
-            if (fi != null && fi.cast.isNotEmpty)
-              Rail(
-                title: 'Casting',
-                height: 170,
-                count: fi.cast.length,
-                moreLabel: '',
-                builder: (_, i) => Align(
-                  alignment: Alignment.topCenter,
-                  child: SizedBox(
-                  width: 92,
-                  height: 142,      // hauteur fixe : le cadre de sélection entoure photo, nom et rôle, sans déborder vers le bas
-                  child: FocusCard(
-                    radius: 16,
-                    onTap: () => Navigator.push(context, softRoute((_) => PersonScreen(name: fi.cast[i].name, role: fi.cast[i].role, photo: fi.cast[i].photo, id: fi.cast[i].id, onOpen: widget.onOpen))),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Column(children: [
-                        ClipOval(child: SizedBox(width: 76, height: 76, child: fi.cast[i].photo.isEmpty ? Container(color: kBg3) : netImage(tmImg(fi.cast[i].photo, 'w185'), ''))),
-                        const SizedBox(height: 8),
-                        Text(fi.cast[i].name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(12.5, w: 650, h: 1.2)),
-                        Text(fi.cast[i].role, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(11.5, color: kMut)),
-                      ]),
-                    ),
-                  ),
-                  ),
-                ),
-              ),
-            if (saga.isNotEmpty) Rail(title: fi!.sagaName.isEmpty ? 'Saga' : fi.sagaName, height: _posterH(118), count: saga.length, moreLabel: '', builder: (_, i) => Poster(item: saga[i], width: 118, onTap: () => widget.onOpen(saga[i]))),
-            if (sim.isNotEmpty) Rail(title: 'Plus comme ça', height: _posterH(118), count: sim.length, moreLabel: '', builder: (_, i) => Poster(item: sim[i], width: 118, onTap: () => widget.onOpen(sim[i]))),
-            if (same.isNotEmpty)
-              Rail(
-                title: 'Dans le même rayon',
-                height: _posterH(118),
-                count: same.length,
-                moreLabel: '',
-                builder: (_, i) => Poster(item: same[i], width: 118, onTap: () => widget.onOpen(same[i])),
-              ),
+            ...rails,
             const SizedBox(height: 60),
           ],
         ]),
