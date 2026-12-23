@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'ui.dart';
 
 class EpCard {

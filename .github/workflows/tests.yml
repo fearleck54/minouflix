@@ -14,5 +14,6 @@ jobs:
         with: { channel: stable, flutter-version: '3.50.4', cache: true }
       - run: flutter pub get
       - run: flutter test 2>&1 | tail -80
+        shell: bash      # pipefail : sans lui, « tail » masque les tests en échec
       - name: Analyse statique (avertissements)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tail -250
