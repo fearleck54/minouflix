@@ -18,7 +18,10 @@ void main() {
     await t.pumpWidget(MaterialApp(home: SettingsScreen(progress: ValueNotifier((0, 0)), onKid: () {}, onRefresh: () {}, onSelection: () {}, onLogout: () {}, onSport: (_) async {})));
     await t.pump(const Duration(seconds: 1));
     await t.tap(find.text('Lecture'));
-    await t.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(seconds: 1));      // la sous-page s'ouvre
+    }
+    expect(find.text('Épisode suivant'), findsOneWidget);
     bool value() => t.widget<Switch>(find.descendant(of: find.ancestor(of: find.text('Épisode suivant'), matching: find.byType(Row)).first, matching: find.byType(Switch))).value;
     expect(value(), isTrue);
     await t.tap(find.text('Épisode suivant'));

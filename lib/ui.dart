@@ -2804,7 +2804,7 @@ class _HRailState extends State<HRail> {
       cacheExtent: widget.cacheExtent,
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,
-      padding: EdgeInsets.only(left: 20, right: TvCinema.of(context) != null ? MediaQuery.sizeOf(context).width * 0.75 : 20),
+      padding: EdgeInsets.only(left: 20, right: TvCinema.of(context) != null ? MediaQuery.sizeOf(context).width - 100 : 20),      // le dernier élément doit pouvoir venir tout à gauche
       itemCount: widget.itemCount,
       separatorBuilder: (_, __) => SizedBox(width: widget.gap),
       itemBuilder: widget.itemBuilder,
