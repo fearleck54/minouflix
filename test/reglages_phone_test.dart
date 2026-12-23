@@ -28,5 +28,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     await t.pump(const Duration(seconds: 1));
     expect(value(), isFalse);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 5));      // laisse finir les minuteries des réglages
   });
 }
