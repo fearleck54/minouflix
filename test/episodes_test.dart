@@ -58,10 +58,13 @@ void main() {
     late StateSetter set;
     await t.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: StatefulBuilder(builder: (_, s) {
-          set = s;
-          return EpisodeRow(items: [for (var i = first; i < first + 5; i++) EpCard(id: i, number: i, name: 'Titre $i')], resume: resume, onPlay: (_) {}, onLong: (_) {});
-        }),
+        body: ListView(children: [
+          Align(alignment: Alignment.centerLeft, child: FocusCard(autofocus: true, focusNode: FocusNode(debugLabel: 'lecture'), onTap: () {}, child: const SizedBox(width: 160, height: 50))),
+          StatefulBuilder(builder: (_, s) {
+            set = s;
+            return EpisodeRow(items: [for (var i = first; i < first + 5; i++) EpCard(id: i, number: i, name: 'Titre $i')], resume: resume, onPlay: (_) {}, onLong: (_) {});
+          }),
+        ]),
       ),
     ));
     await t.pumpAndSettle();
