@@ -65,7 +65,10 @@ class _TvCinemaHomeState extends State<TvCinemaHome> {
               bottom: 0,
               child: NotificationListener<ScrollMetricsNotification>(
                 onNotification: (n) {
-                  if (n.metrics.axis == Axis.vertical) WidgetsBinding.instance.addPostFrameCallback((_) => FocusCard.reanchor());
+                  if (n.metrics.axis == Axis.vertical) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) => FocusCard.reanchor());
+                    WidgetsBinding.instance.ensureVisualUpdate();      // sans image demandée, le recalage attendrait la touche suivante
+                  }
                   return false;
                 },
                 child: widget.builder(pw),

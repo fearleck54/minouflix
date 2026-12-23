@@ -43,8 +43,13 @@ void main() {
     await press(LogicalKeyboardKey.arrowLeft);
     final start = nodes['r0-c0']!.rect.topLeft;
     // une rangée du dessus finit de charger et disparaît : la sélection ne bouge pas
+    void trace(String w) => debugPrint('DIAG $w rect=${nodes['r0-c0']!.rect.top} start=${start.dy} pos=${t.stateList<ScrollableState>(find.byType(Scrollable)).first.position.pixels}');
+    trace('avant');
     above.value = 0;
+    await t.pump();
+    trace('1');
     await t.pumpAndSettle();
+    trace('fin');
     expect((nodes['r0-c0']!.rect.top - start.dy).abs(), lessThan(2));
     for (var i = 0; i < 7; i++) {
       await press(LogicalKeyboardKey.arrowRight);
