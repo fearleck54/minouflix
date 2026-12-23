@@ -3774,7 +3774,9 @@ class _DetailScreenState extends State<DetailScreen> {
         final r = await widget.x.seriesDetail(_sid);
         d = r.$1;
         eps = r.$2;
-        season = eps.isEmpty ? 0 : eps.first.season;
+        // saison ouverte : celle de l'épisode en cours ou suivant
+        final last = (Store.allProg().where((p) => !p.hidden && p.kind == 'ep' && p.sid == _sid && (p.pos > 20000 || p.nextUp)).toList()..sort((a, b) => b.t.compareTo(a.t))).firstOrNull;
+        season = eps.isEmpty ? 0 : (eps.where((e) => e.id == last?.id).firstOrNull ?? eps.first).season;
         _loadSeasonMeta();
       } else {
         d = await widget.detailFor(widget.item) ?? await widget.x.vodDetail(widget.item.id);
@@ -3942,7 +3944,7 @@ class _DetailScreenState extends State<DetailScreen> {
     if (vs.length < 2) return;
     // 1) la version déjà commencée (sinon « Reprendre » ne la trouverait pas), 2) le choix retenu pour ce titre, 3) la qualité par défaut
     final ids = {for (final v in vs) v.id};
-    final started = Store.allProg().where((p) => !p.hidden && p.pos > 20000 && (p.dur == 0 || p.pos < p.dur * 0.95) && (widget.item.kind == Kind.series ? p.kind == 'ep' && ids.contains(p.sid) : p.kind == 'vod' && ids.contains(p.id))).toList()
+    final started = Store.allProg().where((p) => !p.hidden && (p.pos > 20000 || p.nextUp) && (p.dur == 0 || p.pos < p.dur * 0.95) && (widget.item.kind == Kind.series ? p.kind == 'ep' && ids.contains(p.sid) : p.kind == 'vod' && ids.contains(p.id))).toList()
       ..sort((a, b) => b.t.compareTo(a.t));
     final startedId = started.isEmpty ? 0 : (widget.item.kind == Kind.series ? started.first.sid : started.first.id);
     final saved = startedId != 0 ? startedId : (int.tryParse(Store.verChoice(widget.item.kind.name, widget.item.p.key)) ?? 0);
@@ -3989,7 +3991,7 @@ class _DetailScreenState extends State<DetailScreen> {
       playTap = () => _play(vodPath(), it.title, prog: old ?? Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon));
       if (old != null && old.dur > 0) playV = old.pos / old.dur;
     } else if (lastEp != null && lastProg != null) {
-      playLabel = 'Reprendre S${lastEp.season}E${lastEp.number} à ${_mmss(lastProg.pos)}';
+      playLabel = lastProg.nextUp ? 'Lecture S${lastEp.season}E${lastEp.number}' : 'Reprendre S${lastEp.season}E${lastEp.number} à ${_mmss(lastProg.pos)}';
       playTap = () => _playEp(lastEp, prog: lastProg);
       if (lastProg.dur > 0) playV = lastProg.pos / lastProg.dur;
     } else if (eps.isNotEmpty) {
@@ -4273,7 +4275,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final saga = fi == null || lib == null ? <Item>[] : uniqueTitles([for (final t in fi.sagaTitles) lib.byTitle(t)].whereType<Item>().where((r) => r.p.key != it.p.key)).toList();
     final same = widget.lib == null ? <Item>[] : widget.lib!.rows.where((r) => r.catId == it.catId && r.p.key != it.p.key && r.icon.isNotEmpty).take(16).toList();
     final fav = '${it.kind.name}:${it.id}';
-    final prs = Store.allProg().where((p) => !p.hidden && p.pos > 20000 && (p.dur == 0 || p.pos < p.dur * 0.95)).toList();
+    final prs = Store.allProg().where((p) => !p.hidden && (p.pos > 20000 || p.nextUp) && (p.dur == 0 || p.pos < p.dur * 0.95)).toList();
     // reprise = la plus récente de TOUTES les versions du titre : passer de 4K à HD reprend au même endroit
     final oldAny = it.kind == Kind.vod ? (prs.where((p) => p.kind == 'vod' && vs.any((v) => v.id == p.id)).toList()..sort((a, b) => b.t.compareTo(a.t))).firstOrNull : null;
     final old = oldAny == null ? null : (oldAny.id == cur.id ? oldAny : Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon, pos: oldAny.pos, dur: oldAny.dur, t: oldAny.t));
@@ -4285,7 +4287,7 @@ class _DetailScreenState extends State<DetailScreen> {
       if (m != null) lastEp0 = eps.where((e) => e.season == int.parse(m.group(1)!) && e.number == int.parse(m.group(2)!)).firstOrNull;
     }
     final lastEp = lastEp0;
-    final lastProg = (lastProg0 != null && lastEp != null && lastProg0.id != lastEp.id) ? Prog(kind: 'ep', id: lastEp.id, sid: _sid, ext: lastEp.ext, name: lastProg0.name, icon: lastProg0.icon, sname: lastProg0.sname, pos: lastProg0.pos, dur: lastProg0.dur, t: lastProg0.t) : lastProg0;
+    final lastProg = (lastProg0 != null && lastEp != null && lastProg0.id != lastEp.id) ? Prog(kind: 'ep', id: lastEp.id, sid: _sid, ext: lastEp.ext, name: lastProg0.name, icon: lastProg0.icon, sname: lastProg0.sname, pos: lastProg0.pos, dur: lastProg0.dur, t: lastProg0.t, nextUp: lastProg0.nextUp) : lastProg0;
     final wide = Device.tv;     // fiche « salon » sur télé seulement
     // grand écran (télé) : fiche « cinéma » — grand visuel, titre, résumé et boutons compacts regroupés au même endroit
     String vodPath() => Downloads.get('${Store.pre}vod:${cur.id}')?.path ?? widget.x.vodUrl(cur.id, cur.ext);
@@ -4299,7 +4301,7 @@ class _DetailScreenState extends State<DetailScreen> {
         _warm(widget.x.episodeUrl(eps.first.id, eps.first.ext), 0);
       }
       if (it.kind == Kind.vod) return PillButton(autofocus: true, label: old != null ? 'Reprendre à ${_mmss(old.pos)}' : 'Lecture', icon: 'play', primary: true, height: 54, onTap: () => _play(vodPath(), it.title, prog: old ?? Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon)));
-      if (lastEp != null) return PillButton(autofocus: true, label: 'Reprendre S${lastEp.season}E${lastEp.number} à ${_mmss(lastProg!.pos)}', icon: 'play', primary: true, height: 54, onTap: () => _playEp(lastEp, prog: lastProg));
+      if (lastEp != null) return PillButton(autofocus: true, label: lastProg!.nextUp ? 'Lecture S${lastEp.season}E${lastEp.number}' : 'Reprendre S${lastEp.season}E${lastEp.number} à ${_mmss(lastProg.pos)}', icon: 'play', primary: true, height: 54, onTap: () => _playEp(lastEp, prog: lastProg));
       if (eps.isNotEmpty) return PillButton(autofocus: true, label: 'Lecture S${eps.first.season}E${eps.first.number}', icon: 'play', primary: true, height: 54, onTap: () => _playEp(eps.first));
       return PillButton(
           label: error != null ? 'Réessayer' : 'Chargement des épisodes…',

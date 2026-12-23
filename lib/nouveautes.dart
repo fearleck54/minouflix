@@ -1,6 +1,9 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 402', [
+    'Séries : la fiche propose l’épisode suivant (celui de « Continuer à regarder ») et ouvre la bonne saison, au lieu de revenir à l’épisode 1.',
+  ]),
   ('Version 401', [
     'Télé : à l\'arrivée sur l\'accueil, le grand visuel montre le premier titre de la première rangée (et non plus le dernier ajout du fournisseur).',
   ]),
