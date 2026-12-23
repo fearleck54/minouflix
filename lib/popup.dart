@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import 'ios_ui.dart' show iosLook, IosSpring;
 import 'perf.dart';
 import 'perf_log.dart';
 import 'ui.dart' show kBg;
@@ -24,17 +25,45 @@ class SheetRoute<T> extends PageRoute<T> {      // PageRoute : l'affiche peut «
   @override
   String? get barrierLabel => null;
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 360);
+  Duration get transitionDuration => Duration(milliseconds: iosLook ? 480 : 360);
   @override
   Duration get reverseTransitionDuration => const Duration(milliseconds: 260);
+
+  /// iPhone : l'écran d'en dessous recule un peu (plus petit, coins arrondis, légèrement plus bas) pendant que la fiche monte,
+  /// comme sous une feuille d'iOS ; iPad et autres appareils : rien ne change
+  @override
+  Widget? Function(BuildContext, Animation<double>, Animation<double>, bool, Widget?)? get delegatedTransition => iosLook ? _recede : null;
+
+  static Widget? _recede(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, bool allowSnapshotting, Widget? child) {
+    // iPad, ou fiche ouverte depuis une autre fiche (son voile est déjà là) : rien ne bouge
+    if (child == null || MediaQuery.sizeOf(context).width >= 700 || ModalRoute.of(context) is SheetRoute) return child;
+    final top = MediaQuery.paddingOf(context).top;
+    return AnimatedBuilder(
+      animation: secondaryAnimation,
+      child: child,
+      builder: (_, c) {
+        final t = Curves.easeOutCubic.transform(secondaryAnimation.value.clamp(0.0, 1.0));
+        return Transform.translate(
+          offset: Offset(0, top * 0.22 * t),
+          child: Transform.scale(
+            scale: 1 - 0.07 * t,
+            child: ClipRRect(borderRadius: BorderRadius.circular(t <= 0 ? 0.0 : 12 + 26 * t), child: c),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) => builder(context);
 
   @override
   Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
-    final curve = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final ios = iosLook;
+    // iPhone / iPad : montée en ressort, à peine amorti (pas de rebond visible), voile plus léger puisque l'écran d'en dessous recule
+    final curve = CurvedAnimation(parent: animation, curve: ios ? const IosSpring(0.9) : Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
     final tablet = MediaQuery.sizeOf(context).width >= 700;
+    final dim = ios && !tablet ? 0.46 : 0.64;
     return Stack(children: [
       Positioned.fill(
         child: GestureDetector(
@@ -42,7 +71,7 @@ class SheetRoute<T> extends PageRoute<T> {      // PageRoute : l'affiche peut «
           onTap: () => Navigator.of(context).maybePop(),
           child: AnimatedBuilder(
             animation: curve,
-            builder: (_, __) => ColoredBox(color: Color.fromRGBO(0, 0, 0, 0.64 * curve.value)),
+            builder: (_, __) => ColoredBox(color: Color.fromRGBO(0, 0, 0, (dim * curve.value).clamp(0.0, 1.0))),
           ),
         ),
       ),

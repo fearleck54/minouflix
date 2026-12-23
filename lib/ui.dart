@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
@@ -17,6 +18,7 @@ import 'cinema.dart';
 import 'epg.dart';
 import 'extras.dart' show collectionSheet;
 import 'icons_data.dart';
+import 'ios_ui.dart';
 import 'onboarding.dart' show Aurora;
 import 'perf.dart';
 import 'version.dart';
@@ -834,8 +836,23 @@ class SectionTitle extends StatelessWidget {
   final String moreLabel;
   const SectionTitle(this.title, {super.key, this.onMore, this.moreLabel = 'Tout voir'});
 
+  /// iPhone / iPad : le titre lui-même ouvre la suite, avec un chevron (comme l'app TV d'Apple) au lieu de « Tout voir › » à droite
+  Widget _ios() {
+    final head = Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(22, w: 750, ls: -0.02, h: 1.2))),
+      if (onMore != null) const Padding(padding: EdgeInsets.only(left: 3, top: 2), child: Icon(CupertinoIcons.chevron_forward, size: 19, color: kMut)),
+    ]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: onMore == null ? head : IosPress(onTap: onMore, scale: 0.97, label: moreLabel.isEmpty ? 'Tout voir' : moreLabel, child: head),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => iosLook && TvCinema.of(context) == null ? _ios() : Padding(
         padding: TvCinema.of(context) != null ? const EdgeInsets.fromLTRB(20, 12, 20, 10) : const EdgeInsets.fromLTRB(20, 30, 20, 12),
         child: Row(children: [
           Expanded(child: Text(title, maxLines: 1, style: T(TvCinema.of(context) != null ? 23 : 22, w: 780, ls: -0.025, h: 1.2))),
@@ -906,13 +923,17 @@ class Top10Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final digits = '$rank';
     final numW = digits.length > 1 ? 150.0 : 92.0;
+    // iPhone / iPad : chiffre plein qui s'efface vers le bas (classement de l'app TV d'Apple) ; ailleurs le contour habituel
+    final numStyle = iosLook
+        ? T(150, w: 900, ls: -0.07, h: 0.9).copyWith(foreground: Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xEBFFFFFF), Color(0x26FFFFFF)]).createShader(const Rect.fromLTWH(0, 10, 150, 125)))
+        : T(150, w: 800, ls: -0.06, h: 0.9).copyWith(foreground: Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xAAB0B8C8));
     return SizedBox(
       width: numW - 40 + width,
       child: Stack(children: [
         Positioned(
           left: 0,
           bottom: 38,
-          child: Text(digits, style: T(150, w: 800, ls: -0.06, h: 0.9).copyWith(foreground: Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xAAB0B8C8))),
+          child: Text(digits, style: numStyle),
         ),
         Positioned(left: numW - 40, top: 0, bottom: 0, child: Poster(item: item, width: width, onTap: onTap)),
       ]),
@@ -1059,15 +1080,19 @@ class RoundButton extends StatelessWidget {
   const RoundButton({super.key, required this.child, this.onTap, this.size = 44, this.color = const Color(0xFF0B0D12), this.label = ''});
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        label: label.isEmpty ? null : label,
-        button: true,
-        child: FocusCard(
-          onTap: onTap ?? () {},
-          radius: size / 2,
-          child: Container(width: size, height: size, alignment: Alignment.center, decoration: BoxDecoration(color: color, shape: BoxShape.circle, border: Border.all(color: const Color(0x2EFFFFFF), width: 0.6)), child: child),
-        ),
-      );
+  Widget build(BuildContext context) {
+    // iPhone / iPad : gris translucide d'iOS (au lieu du rond presque noir) quand la couleur n'est pas imposée
+    final ios = iosLook && color == const Color(0xFF0B0D12);
+    return Semantics(
+      label: label.isEmpty ? null : label,
+      button: true,
+      child: FocusCard(
+        onTap: onTap ?? () {},
+        radius: size / 2,
+        child: Container(width: size, height: size, alignment: Alignment.center, decoration: BoxDecoration(color: ios ? const Color(0x5C787880) : color, shape: BoxShape.circle, border: Border.all(color: ios ? const Color(0x14FFFFFF) : const Color(0x2EFFFFFF), width: 0.6)), child: child),
+      ),
+    );
+  }
 }
 
 /// bouton pilule : blanc (principal) ou verre
@@ -1244,25 +1269,30 @@ class TitleLogo extends StatelessWidget {
   final String url, title;
   final bool big, wide;
   final bool ready;      // faux tant que la fiche charge : on réserve la place sans afficher de titre provisoire
-  const TitleLogo({super.key, required this.url, required this.title, this.big = false, this.wide = false, this.ready = true});
+  final bool center;     // iPhone / iPad : titre centré sous l'image de la fiche
+  const TitleLogo({super.key, required this.url, required this.title, this.big = false, this.wide = false, this.ready = true, this.center = false});
+
+  double get _h => center ? 84 : (big ? 96 : 64);
 
   @override
   Widget build(BuildContext context) {
-    final txt = Text(title.toUpperCase(), maxLines: 3, overflow: TextOverflow.ellipsis, style: T(big ? (wide ? 54 : 44) : 28, w: 900, ls: -0.03, h: 0.98).copyWith(shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 14, offset: Offset(0, 2))]));
-    if (!ready) return SizedBox(height: big ? 96 : 64);
+    final txt = Text(title.toUpperCase(), maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: center ? TextAlign.center : null, style: T(center ? 34 : (big ? (wide ? 54 : 44) : 28), w: 900, ls: -0.03, h: 0.98).copyWith(shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 14, offset: Offset(0, 2))]));
+    if (!ready) return SizedBox(height: _h);
+    final a = center ? Alignment.center : Alignment.centerLeft;
     // le fondu garde les deux versions du titre alignées à gauche (par défaut elles étaient centrées, d'où le titre qui glissait vers la gauche à la fin du fondu)
-    Widget left(Widget? cur, List<Widget> prev) => Stack(alignment: Alignment.centerLeft, children: [...prev, if (cur != null) cur]);
+    Widget left(Widget? cur, List<Widget> prev) => Stack(alignment: a, children: [...prev, if (cur != null) cur]);
     if (url.isEmpty) return AnimatedSwitcher(duration: const Duration(milliseconds: 350), layoutBuilder: left, child: KeyedSubtree(key: const ValueKey('txt'), child: txt));
     return AnimatedSwitcher(duration: const Duration(milliseconds: 350), layoutBuilder: left, child: KeyedSubtree(key: ValueKey(url), child: _logo(context, txt)));
   }
 
   Widget _logo(BuildContext context, Widget txt) {
+    final a = center ? Alignment.center : Alignment.centerLeft;
     return FutureBuilder<bool>(
       future: isDarkLogo(url),
       builder: (_, s) {
-        Widget im = CachedNetworkImage(imageUrl: url, height: big ? 96 : 64, fit: BoxFit.contain, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => txt);
+        Widget im = CachedNetworkImage(imageUrl: url, height: _h, fit: BoxFit.contain, alignment: a, errorWidget: (_, __, ___) => txt);
         if (s.data == true) im = ColorFiltered(colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn), child: im);
-        return Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.7), child: im));
+        return Align(alignment: a, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (center ? 0.72 : 0.7)), child: im));
       },
     );
   }
@@ -1586,15 +1616,81 @@ class ContinueCard extends StatelessWidget {
   final VoidCallback onTap, onRemove;
   final FocusNode? focusNode;      // télé : après un retrait, la sélection va sur la carte suivante
   final VoidCallback? onFocus;
-  const ContinueCard({super.key, required this.p, required this.onTap, required this.onRemove, this.focusNode, this.onFocus});
+  final Item? item;      // le film ou la série du catalogue (iPhone / iPad : son image de fond TMDB sur la carte)
+  const ContinueCard({super.key, required this.p, required this.onTap, required this.onRemove, this.focusNode, this.onFocus, this.item});
+
+  /// largeur de la carte large (iPhone / iPad) ; sa hauteur totale avec le titre dessous
+  static double iosW(BuildContext c) => isWide(c) ? 300.0 : 262.0;
+  static double iosH(BuildContext c) => iosW(c) * 9 / 16 + 60;      // marge pour les grands textes (taille du système)
 
   String _dur(int ms) {
     final m = ms ~/ 60000;
     return m >= 60 ? '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}' : '$m min';
   }
 
+  /// iPhone / iPad : carte 16:9 avec l'image du film (comme « À suivre » sur l'app TV d'Apple), barre d'avancement dans l'image, titre dessous
+  Widget _ios(BuildContext context) {
+    final w = iosW(context);
+    final ih = w * 9 / 16;
+    final left = p.dur > 0 && !p.nextUp ? '${_dur(p.dur - p.pos)} restantes' : '';
+    final v = p.nextUp || p.dur <= 0 ? 0.0 : (p.pos / p.dur).clamp(0.0, 1.0);
+    final it = item;
+    Widget poster() => netImage(p.icon, p.name, alignment: const Alignment(0, -0.45), w: 560);
+    final img = it == null
+        ? poster()
+        : FutureBuilder<Fiche?>(
+            future: Tmdb.fiche(it),
+            builder: (_, s) {
+              final bg = s.data?.bg ?? '';
+              if (bg.isNotEmpty) return netImage(tmImg(bg, 'w780'), p.name, w: 640);
+              return s.connectionState == ConnectionState.done ? poster() : const ColoredBox(color: kBg3);
+            },
+          );
+    return SizedBox(
+      width: w,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FocusCard(
+          focusNode: focusNode,
+          onFocus: onFocus,
+          onTap: onTap,
+          onLong: onRemove,
+          radius: 14,
+          child: SizedBox(
+            width: w,
+            height: ih,
+            child: Stack(fit: StackFit.expand, children: [
+              img,
+              const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.42, 1], colors: [Color(0x00000000), Color(0xC7000000)]))),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 10,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  if (p.nextUp)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: const ShapeDecoration(color: Color(0xE6FFFFFF), shape: StadiumBorder()),
+                      child: Text('Épisode suivant', style: T(11.5, w: 700, color: const Color(0xFF0A0A0C))),
+                    )
+                  else if (left.isNotEmpty)
+                    Text(left, style: T(12.5, w: 600, color: const Color(0xEBFFFFFF))),
+                  if (v > 0) ...[const SizedBox(height: 7), IosBar(value: v, height: 4)],
+                ]),
+              ),
+              Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x1AFFFFFF), width: 0.6))))),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(p.sname.isEmpty ? p.name : p.sname, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(15, w: 650, ls: -0.01)),
+        if (p.sname.isNotEmpty) Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(13, w: 500, color: kMut)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (iosLook) return _ios(context);
     final left = p.dur > 0 ? '${_dur(p.dur - p.pos)} restantes' : '';
     return SizedBox(
       width: 300,
@@ -1756,8 +1852,23 @@ class EmptyState extends StatelessWidget {
   final bool compact;     // dans une rangée de l'accueil
   const EmptyState({super.key, required this.icon, required this.title, this.sub = '', this.action, this.onAction, this.compact = false});
 
+  /// iPhone / iPad : grande icône sans cadre, titre affirmé, texte secondaire, bouton plein (comme les écrans vides d'iOS)
+  Widget _ios() => Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 54, color: const Color(0xFF6F7888)),
+            const SizedBox(height: 16),
+            Text(title, textAlign: TextAlign.center, style: T(21, w: 700, h: 1.2)),
+            if (sub.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text(sub, textAlign: TextAlign.center, style: T(15, color: kMut, h: 1.38))),
+            if (action != null && onAction != null) ...[const SizedBox(height: 22), IosActionButton(label: action!, onTap: onAction, height: 46)],
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (iosLook && !compact) return _ios();
     final box = Container(
       width: compact ? 56 : 76,
       height: compact ? 56 : 76,
@@ -2054,8 +2165,101 @@ class AppDialog extends StatelessWidget {
   final Color? backgroundColor;
   const AppDialog({super.key, this.title, this.content, this.actions = const [], this.backgroundColor});
 
+  /// iPhone / iPad (iOS 26) : panneau aux coins continus, titre et texte centrés, boutons en capsules côte à côte
+  /// (le dernier, l'action principale, en blanc) ; verre dépoli (la fenêtre apparaît en fondu : le verre liquide clignoterait)
+  Widget _ios(BuildContext context) {
+    final th = Theme.of(context);
+    final n = actions.length;
+    ButtonStyle style(int i) {
+      final main = i == n - 1;
+      return TextButton.styleFrom(
+        foregroundColor: main ? const Color(0xFF0A0A0C) : Colors.white,
+        backgroundColor: main ? Colors.white : const Color(0x2EFFFFFF),
+        minimumSize: const Size.fromHeight(48),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: const StadiumBorder(),
+        textStyle: T(16.5, w: 650),
+      );
+    }
+
+    Widget cell(int i) => Theme(data: th.copyWith(textButtonTheme: TextButtonThemeData(style: style(i))), child: actions[i]);
+    final buttons = n <= 2
+        ? Row(children: [
+            for (var i = 0; i < n; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(child: cell(i)),
+            ],
+          ])
+        : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < n; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              cell(i),
+            ],
+          ]);
+    const r = 32.0;
+    final br = BorderRadius.circular(r);
+    final panel = Padding(
+      padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Flexible(
+          child: SingleChildScrollView(
+            child: Theme(
+              data: th.copyWith(
+                inputDecorationTheme: InputDecorationTheme(
+                  filled: true,
+                  fillColor: const Color(0x3D767680),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  hintStyle: T(16, color: kMut),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kAccent, width: 1.2)),
+                ),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (title != null) DefaultTextStyle.merge(style: T(18, w: 700), textAlign: TextAlign.center, child: title!),
+                if (title != null && content != null) const SizedBox(height: 10),
+                if (content != null) DefaultTextStyle.merge(style: T(15, color: const Color(0xFFC3CAD6), h: 1.38), textAlign: TextAlign.center, child: content!),
+              ]),
+            ),
+          ),
+        ),
+        if (n > 0) ...[const SizedBox(height: 20), buttons],
+      ]),
+    );
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 330),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 380),
+            curve: const IosSpring(0.8),
+            builder: (_, v, c) => Opacity(opacity: v.clamp(0.0, 1.0), child: Transform.scale(scale: 1.1 - .1 * v, child: c)),
+            child: DecoratedBox(
+              decoration: ShapeDecoration(shape: RoundedSuperellipseBorder(borderRadius: br), shadows: const [BoxShadow(color: Color(0x66000000), blurRadius: 40, offset: Offset(0, 18))]),
+              child: ClipRSuperellipse(
+                borderRadius: br,
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 34, sigmaY: 34),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(color: const Color(0xE21E212A), shape: RoundedSuperellipseBorder(borderRadius: br, side: const BorderSide(color: Color(0x29FFFFFF), width: .6))),
+                    child: panel,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (iosLook) return _ios(context);
     final tv = Device.tv, lite = Perf.lite;
     final th = Theme.of(context);
     const line = Color(0x2EFFFFFF);
@@ -2198,7 +2402,7 @@ Future<T?> _appSheet<T>({required BuildContext context, required WidgetBuilder b
       useRootNavigator: false,      // dans la fenêtre des réglages, les feuilles restent dans la fenêtre
       isScrollControlled: isScrollControlled,
       backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x99000000),
+      barrierColor: iosLook ? const Color(0x80000000) : const Color(0x99000000),
       elevation: 0,
       builder: (c) => _SheetFrame(child: builder(c)),
     );
@@ -2209,35 +2413,82 @@ class _SheetFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final th = Theme.of(context);
+    final themed = Theme(
+      data: th.copyWith(
+        listTileTheme: ListTileThemeData(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+          minVerticalPadding: 12,
+          horizontalTitleGap: 14,
+          titleTextStyle: T(16, w: 500),
+          subtitleTextStyle: T(13, color: kMut),
+          iconColor: kText,
+          textColor: kText,
+        ),
+      ),
+      child: child,
+    );
+    // 23/12 : iPhone / iPad : feuille flottante en verre, avec un fond toujours assez sombre pour lire (avant : fond transparent sans verre)
+    if (iosLook) return _IosSheet(child: themed);
     final panel = DecoratedBox(
       decoration: BoxDecoration(
-        color: liquidOn ? const Color(0x001B1F2A) : (Perf.lite ? const Color(0xFF1B1F2A) : const Color(0xE61B1F2A)),
+        color: Perf.lite ? const Color(0xFF1B1F2A) : const Color(0xE61B1F2A),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         border: const Border(top: BorderSide(color: Color(0x24FFFFFF), width: .6)),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 6),      // 09/12 : plus de petite barre grise (on ne savait pas à quoi elle servait) : les fenêtres ont un titre et une croix
-        Flexible(
-          child: Theme(
-            data: th.copyWith(
-              listTileTheme: ListTileThemeData(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                minVerticalPadding: 12,
-                horizontalTitleGap: 14,
-                titleTextStyle: T(16, w: 500),
-                subtitleTextStyle: T(13, color: kMut),
-                iconColor: kText,
-                textColor: kText,
-              ),
-            ),
-            child: child,
-          ),
-        ),
+        Flexible(child: themed),
       ]),
     );
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
       child: Perf.lite ? panel : BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: panel),
+    );
+  }
+}
+
+/// iPhone / iPad (iOS 26) : la feuille flotte, décollée des bords, coins continus ; verre liquide avec un voile sombre dessous
+/// (le texte reste lisible même au-dessus d'une affiche claire), sinon verre dépoli bien teinté
+class _IosSheet extends StatelessWidget {
+  final Widget child;
+  const _IosSheet({required this.child});
+
+  static final LiquidGlassSettings _glass = LiquidGlassSettings.ios27Dark.copyWith(backerColor: const Color(0xD10E1015), blur: 6);
+  static const _r = 34.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final view = MediaQueryData.fromView(View.of(context));      // la feuille ne reçoit plus la marge du haut : on la relit sur l'écran
+    final tablet = mq.size.width >= 700;
+    final gap = view.padding.bottom > 0 ? 6.0 : 10.0;
+    final br = BorderRadius.circular(_r);
+    final inner = MediaQuery(
+      // le contenu garde juste ce qu'il faut sous lui pour la barre d'accueil de l'iPhone
+      data: mq.copyWith(padding: mq.padding.copyWith(bottom: math.max(0.0, mq.padding.bottom - gap - 12))),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [const SizedBox(height: 8), Flexible(child: child)]),
+    );
+    final Widget panel = liquidOn
+        ? GlassContainer(useOwnLayer: true, shape: const LiquidRoundedSuperellipse(borderRadius: _r), settings: _glass, child: ClipRSuperellipse(borderRadius: br, child: inner))
+        : ClipRSuperellipse(
+            borderRadius: br,
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+              child: DecoratedBox(
+                decoration: ShapeDecoration(color: const Color(0xEB1B1E26), shape: RoundedSuperellipseBorder(borderRadius: br, side: const BorderSide(color: Color(0x2EFFFFFF), width: .6))),
+                child: inner,
+              ),
+            ),
+          );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(8, 0, 8, gap),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: tablet ? 560 : double.infinity, maxHeight: math.max(200.0, mq.size.height - view.padding.top - 14)),
+          child: panel,
+        ),
+      ),
     );
   }
 }
@@ -2581,9 +2832,30 @@ class SheetHead extends StatelessWidget {
   const SheetHead({super.key, required this.title, this.onBack});
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-        if (onBack != null) ...[RoundButton(size: 40, label: 'Retour', onTap: onBack!, child: const Ic('back', size: 18)), const SizedBox(width: 12)],
-        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(21, w: 800, ls: -0.02))),
-        RoundButton(size: 40, label: 'Fermer', onTap: () => Navigator.of(context).maybePop(), child: const Icon(Icons.close_rounded, size: 20)),
-      ]);
+  Widget build(BuildContext context) {
+    if (iosLook) {
+      // iPhone / iPad : petits ronds pleins (pas de verre dans le verre de la feuille), titre au centre comme les feuilles d'iOS
+      Widget btn(IconData ic, String lab, VoidCallback f) => IosPress(
+            onTap: f,
+            label: lab,
+            scale: 0.88,
+            child: Container(width: 36, height: 36, decoration: const ShapeDecoration(color: Color(0x2EFFFFFF), shape: CircleBorder()), child: Icon(ic, size: 17, color: kText)),
+          );
+      return SizedBox(
+        height: 40,
+        child: Row(children: [
+          if (onBack != null) btn(CupertinoIcons.chevron_back, 'Retour', onBack!) else const SizedBox(width: 36),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: T(18, w: 700, ls: -0.01))),
+          const SizedBox(width: 10),
+          btn(CupertinoIcons.xmark, 'Fermer', () => Navigator.of(context).maybePop()),
+        ]),
+      );
+    }
+    return Row(children: [
+      if (onBack != null) ...[RoundButton(size: 40, label: 'Retour', onTap: onBack!, child: const Ic('back', size: 18)), const SizedBox(width: 12)],
+      Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(21, w: 800, ls: -0.02))),
+      RoundButton(size: 40, label: 'Fermer', onTap: () => Navigator.of(context).maybePop(), child: const Icon(Icons.close_rounded, size: 20)),
+    ]);
+  }
 }
