@@ -632,9 +632,29 @@ class Store {
 
   static bool isSeen(String k) => (seenMap[k] ?? 0) > 0;
 
-  static Future<void> setSeen(String k, bool v) async {
+  /// coche d'un épisode : entre la sienne (« ep:ID ») et celle de la série, la plus récente gagne
+  static bool epSeen(int ep, int sid) {
     final m = seenMap;
-    m[k] = (v ? 1 : -1) * (DateTime.now().millisecondsSinceEpoch ~/ 1000);
+    final e = m['ep:$ep'] ?? 0, s = m['series:$sid'] ?? 0;
+    if (e == 0 || s.abs() > e.abs()) return s > 0;
+    return e > 0;
+  }
+
+  /// tous les épisodes cochés un à un : la série passe « Déjà vu »
+  static Future<void> checkSeries(int sid, Iterable<int> eps) async {
+    if (eps.isEmpty || isSeen('series:$sid')) return;
+    final m = seenMap;
+    final since = (m['series:$sid'] ?? 0).abs();
+    if (eps.every((e) => (m['ep:$e'] ?? 0) > 0) && eps.any((e) => m['ep:$e']! >= since)) await setSeen('series:$sid', true);
+  }
+
+  static Future<void> setSeen(String k, bool v) => setSeenAll([k], v);
+
+  static Future<void> setSeenAll(Iterable<String> keys, bool v) async {
+    final m = seenMap;
+    for (final k in keys) {
+      m[k] = (v ? 1 : -1) * (DateTime.now().millisecondsSinceEpoch ~/ 1000);
+    }
     await _p.setString('${ppre}seen', jsonEncode(m));
     await _p.setInt('settings_t', DateTime.now().millisecondsSinceEpoch);
     markDirty();
@@ -705,7 +725,13 @@ class Store {
       return [];
     }
   }
-  static Future<void> setAllProg(List<Prog> l) => _p.setString('${ppre}prog', jsonEncode([for (final x in l.take(40)) x.toJson()]));
+  static Future<void> setAllProg(List<Prog> l) => _p.setString('${ppre}prog', jsonEncode([for (final x in trimProg(l)) x.toJson()]));
+
+  /// les titres terminés ou retirés ne prennent plus la place de ceux en cours
+  static List<Prog> trimProg(List<Prog> l) {
+    var on = 0, off = 0;
+    return [for (final p in l) if (p.hidden ? ++off <= 60 : ++on <= 40) p];
+  }
 
   // ---- continuer à regarder
   static List<Prog> progress() {
@@ -727,7 +753,7 @@ class Store {
     } catch (_) {}
     l.removeWhere((x) => x.key == p.key);
     l.insert(0, p);
-    await _p.setString('${ppre}prog', jsonEncode([for (final x in l.take(40)) x.toJson()]));
+    await _p.setString('${ppre}prog', jsonEncode([for (final x in trimProg(l)) x.toJson()]));
   }
 
   static Future<void> hideProg(String key) async {

@@ -778,6 +778,11 @@ const Map<String, String> kEn = {
   'Voix plus nettes, musique et bruitages en retrait. Quand les dialogues sont difficiles à comprendre.': 'Clearer voices, music and effects pushed back. When dialogue is hard to understand.',
   // 23/12 : habillage iPhone / iPad (fiche, lecteur, menus)
   'Bande-annonce': 'Trailer',
+  'Marquer toute la série comme vue ?': 'Mark the whole series as watched?',
+  'Marquer toute la série comme non vue ?': 'Mark the whole series as not watched?',
+  'Tous les épisodes seront cochés.': 'All episodes will be ticked.',
+  'Tous les épisodes seront décochés.': 'All episodes will be unticked.',
+  'Continuer à regarder ?': 'Continue watching?',
   'Déjà vu': 'Watched',
   'Lire': 'Play',
   'Pause': 'Pause',

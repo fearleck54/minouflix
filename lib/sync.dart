@@ -128,7 +128,7 @@ class Sync {
         }
         final all = loc.values.toList()..sort((a, b) => b.t.compareTo(a.t));
         if (changed) await Store.setAllProg(all);
-        ctxMine['prog'] = [for (final p in all.take(40)) p.toJson()];
+        ctxMine['prog'] = [for (final p in Store.trimProg(all)) p.toJson()];
         if (await Store.mergeSeen(ctxMine['seen'] is Map ? (ctxMine['seen'] as Map).cast<String, dynamic>() : <String, dynamic>{})) changed = true;
         ctxMine['seen'] = Store.seenMap;
       }

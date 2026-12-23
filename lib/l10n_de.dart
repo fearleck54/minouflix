@@ -778,6 +778,11 @@ const Map<String, String> kDe = {
   'Voix plus nettes, musique et bruitages en retrait. Quand les dialogues sont difficiles à comprendre.': 'Klarere Stimmen, Musik und Effekte im Hintergrund. Wenn Dialoge schwer zu verstehen sind.',
   // 23/12 : habillage iPhone / iPad (fiche, lecteur, menus)
   'Bande-annonce': 'Trailer',
+  'Marquer toute la série comme vue ?': 'Die ganze Serie als gesehen markieren?',
+  'Marquer toute la série comme non vue ?': 'Die ganze Serie als nicht gesehen markieren?',
+  'Tous les épisodes seront cochés.': 'Alle Folgen werden abgehakt.',
+  'Tous les épisodes seront décochés.': 'Alle Häkchen werden entfernt.',
+  'Continuer à regarder ?': 'Weiterschauen?',
   'Déjà vu': 'Gesehen',
   'Lire': 'Abspielen',
   'Pause': 'Pause',

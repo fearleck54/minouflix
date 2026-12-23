@@ -13,6 +13,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show PointerDownEvent, PointerEvent, PointerHoverEvent;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'about.dart';
 import 'epg.dart';
@@ -1172,9 +1173,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await x.authenticate().catchError((_) => '');
     if (!mounted) return;
     final url = p.kind == 'ep' ? x.episodeUrl(p.id, p.ext) : x.vodUrl(p.id, p.ext);
-    if (!await exoPlay(url, p.name, prog: p)) {
+    var next = const <(String, String, Prog)>[];
+    if (p.kind == 'ep' && p.sid > 0) {
+      try {
+        final r = await x.seriesDetail(p.sid).timeout(const Duration(seconds: 8));
+        next = nextEpisodes(x, r.$2, p.id, sid: p.sid, title: p.sname, icon: p.icon);
+      } catch (_) {}      // liste indisponible : l'épisode se lit quand même
       if (!mounted) return;
-      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: p.name, prog: p)));
+    }
+    if (!await exoPlay(url, p.name, prog: p, next: next)) {
+      if (!mounted) return;
+      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: p.name, prog: p, next: next)));
     }
     unawaited(_sync());
     if (mounted) setState(() {});
@@ -1643,6 +1652,7 @@ Future<void> posterMenu(BuildContext context, Item it, {required VoidCallback op
       await Store.toggleFav(key);
       unawaited(Sync.run());
     case 'seen':
+      if (it.kind == Kind.series && !await confirmSeries(context, seen)) return;
       await Store.setSeen(key, !seen);
       unawaited(Sync.run());
     case 'trailer':
@@ -3725,6 +3735,7 @@ class _DetailScreenState extends State<DetailScreen> {
       width: 248,
       child: IosPress(
         onTap: () => _playEp(e),
+        onLong: () => _toggleEp(e),
         scale: 0.97,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ClipRRect(
@@ -3740,6 +3751,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [hue.$1, hue.$2])),
                     child: Center(child: Text('${e.number}', style: T(46, w: 800, color: const Color(0x59FFFFFF)))),
                   ),
+                if (Store.epSeen(e.id, _sid)) const Positioned(right: 10, top: 10, child: Icon(CupertinoIcons.checkmark_circle_fill, size: 24, color: kAccent)),
                 if (v > 0) ...[
                   const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.55, 1], colors: [Color(0x00000000), Color(0xA6000000)]))),
                   Positioned(left: 10, right: 10, bottom: 9, child: IosBar(value: v, height: 4)),
@@ -3815,6 +3827,7 @@ class _DetailScreenState extends State<DetailScreen> {
       if (!mounted) return;
       await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: title, prog: prog, next: next, tmdb: Tmdb.fiche(widget.item), vers: vers.length > 1 ? vers : const [], verAt: verAt < 0 ? 0 : verAt)));
     }
+    if (widget.item.kind == Kind.series) await Store.checkSeries(_sid, [for (final e in eps) e.id]);
     if (mounted) setState(() {});
   }
 
@@ -3822,6 +3835,7 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _seenNow(Item it) => Store.isSeen('${it.kind.name}:${it.id}');
 
   Future<void> _toggleSeen(Item it) async {
+    if (it.kind == Kind.series && !await confirmSeries(context, _seenNow(it))) return;
     await Store.setSeen('${it.kind.name}:${it.id}', !_seenNow(it));
     unawaited(Sync.run());
     if (mounted) setState(() {});
@@ -3849,7 +3863,20 @@ class _DetailScreenState extends State<DetailScreen> {
     return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:${c.toString().padLeft(2, '0')}' : '$m:${c.toString().padLeft(2, '0')}';
   }
 
-  Prog _epProg(Episode x) => Prog(kind: 'ep', id: x.id, sid: _sid, ext: x.ext, name: 'S${x.season} · É${x.number}${x.title.isEmpty ? '' : ' · ${x.title}'}', icon: widget.item.icon, sname: widget.item.title);
+  Prog _epProg(Episode x) => episodeProg(x, sid: _sid, title: widget.item.title, icon: widget.item.icon);
+
+  /// appui long sur un épisode : coche ou décoche « vu »
+  Future<void> _toggleEp(Episode e) async {
+    final v = !Store.epSeen(e.id, _sid);
+    if (!v && Store.isSeen('series:$_sid')) {
+      await Store.setSeenAll([for (final x in eps) 'ep:${x.id}'], true);
+      await Store.setSeen('series:$_sid', false);
+    }
+    await Store.setSeen('ep:${e.id}', v);
+    if (v) await Store.checkSeries(_sid, [for (final x in eps) x.id]);
+    unawaited(Sync.run());
+    if (mounted) setState(() {});
+  }
 
   /// MinouFlix Connect : lance ce titre (à la position de reprise) sur la télé du même compte
   Future<void> _sendTv(Prog? p) async {
@@ -3860,9 +3887,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   void _playEp(Episode e, {Prog? prog}) {
     final it = widget.item;
-    final all = [...eps]..sort((a, b) => a.season != b.season ? a.season.compareTo(b.season) : a.number.compareTo(b.number));
-    final at = all.indexWhere((x) => x.id == e.id);
-    final nx = [for (final x in all.skip(at + 1).take(8)) ('${it.title} S${x.season}E${x.number}', widget.x.episodeUrl(x.id, x.ext), _epProg(x))];
+    final nx = nextEpisodes(widget.x, eps, e.id, sid: _sid, title: it.title, icon: it.icon);
     final saved = Store.allProg().where((p) => p.key == 'ep:${e.id}' && p.pos > 20000 && (p.dur == 0 || p.pos < p.dur * 0.95)).firstOrNull;
     _play(widget.x.episodeUrl(e.id, e.ext), '${it.title} S${e.season}E${e.number}', prog: prog ?? saved ?? _epProg(e), next: nx);
   }
@@ -4511,6 +4536,7 @@ class _DetailScreenState extends State<DetailScreen> {
                   radius: 14,
                   focusScale: Device.tv ? 1.0 : 1.06,
                   onTap: () => _playEp(e),
+                  onLong: () => _toggleEp(e),
                   child: Container(
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0x14FFFFFF), width: 0.6))),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -4533,7 +4559,7 @@ class _DetailScreenState extends State<DetailScreen> {
                           ]),
                         ),
                         const SizedBox(width: 10),
-                        const Ic('play', size: 20, color: kMut),
+                        if (Store.epSeen(e.id, _sid)) const Icon(CupertinoIcons.checkmark_circle_fill, size: 22, color: kAccent) else const Ic('play', size: 20, color: kMut),
                       ]);
                     }),
                   ),
@@ -4582,7 +4608,7 @@ Future<bool> exoPlay(String url, String title, {Prog? prog, List<(String, String
     for (final e in log) {
       final i = ((e as Map)['i'] as num).toInt();
       final p = i == 0 ? prog : (i - 1 < next.length ? next[i - 1].$3 : null);
-      if (p != null) _exoSave(p, (((e['pos']) as num) * 1000).toInt(), (((e['dur']) as num) * 1000).toInt(), last: i >= next.length, nx: i < next.length ? next[i].$3 : null);
+      if (p != null) _exoSave(p, (((e['pos']) as num) * 1000).toInt(), (((e['dur']) as num) * 1000).toInt(), nx: i < next.length ? next[i].$3 : null);
     }
     return r['fallback'] != true;
   } catch (_) {
@@ -4606,12 +4632,48 @@ Future<bool> exoLive(String url, String title, List<Zap> zap, int at) async {
   }
 }
 
+Prog episodeProg(Episode x, {required int sid, required String title, required String icon}) => Prog(kind: 'ep', id: x.id, sid: sid, ext: x.ext, name: 'S${x.season} · É${x.number}${x.title.isEmpty ? '' : ' · ${x.title}'}', icon: icon, sname: title);
+
+/// tous les épisodes qui suivent [epId], dans l'ordre (titre, adresse, suivi de lecture)
+List<(String, String, Prog)> nextEpisodes(Xtream x, List<Episode> eps, int epId, {required int sid, required String title, required String icon}) {
+  final all = [...eps]..sort((a, b) => a.season != b.season ? a.season.compareTo(b.season) : a.number.compareTo(b.number));
+  final at = all.indexWhere((e) => e.id == epId);
+  if (at < 0) return const [];
+  return [for (final e in all.skip(at + 1)) ('$title S${e.season}E${e.number}', x.episodeUrl(e.id, e.ext), episodeProg(e, sid: sid, title: title, icon: icon))];
+}
+
+/// bouton « Déjà vu » d'une série : il coche tout, on demande avant
+Future<bool> confirmSeries(BuildContext context, bool seen) async =>
+    await appDialog<bool>(
+      context: context,
+      builder: (c) => AppDialog(
+        title: Text(seen ? 'Marquer toute la série comme non vue ?' : 'Marquer toute la série comme vue ?', style: T(18, w: 700)),
+        content: Text(seen ? 'Tous les épisodes seront décochés.' : 'Tous les épisodes seront cochés.'),
+        actions: [
+          TextButton(autofocus: true, onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Confirmer')),
+        ],
+      ),
+    ) ??
+    false;
+
+/// film ou épisode terminé : coché « vu » (la série, elle, seulement quand tous ses épisodes le sont)
+void _markDone(Prog p) {
+  if (p.kind == 'vod' && (Store.seenMap['vod:${p.id}'] ?? 0) == 0) unawaited(Store.setSeen('vod:${p.id}', true));
+  if (p.kind == 'ep' && !Store.epSeen(p.id, p.sid)) unawaited(Store.setSeen('ep:${p.id}', true));
+}
+
 /// épisode terminé : il quitte « Continuer à regarder » et le suivant y prend sa place (mention « Épisode suivant »)
 void _offerNext(Prog done, Prog? nx) {
   if (nx == null || nx.kind != 'ep' || nx.key == done.key) return;
   done.hidden = true;
-  final seen = Store.allProg().any((x) => x.key == nx.key && x.pos > 20000);      // déjà commencé : on garde sa reprise
-  if (seen) return;
+  final old = Store.allProg().where((x) => x.key == nx.key).firstOrNull;
+  if (old != null && old.pos > 20000 && (old.dur == 0 || old.pos < old.dur * 0.9)) {      // commencé et pas fini : on garde sa reprise
+    old.hidden = false;
+    old.t = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 1;
+    unawaited(Store.saveProg(old));
+    return;
+  }
   nx.nextUp = true;
   nx.pos = 0;
   nx.dur = 0;
@@ -4621,7 +4683,7 @@ void _offerNext(Prog done, Prog? nx) {
 }
 
 /// même enregistrement que le lecteur mpv (_save) : reprise, rangée « Continuer » de la télé, « Déjà vu »
-void _exoSave(Prog p, int pos, int dur, {bool last = true, Prog? nx}) {
+void _exoSave(Prog p, int pos, int dur, {Prog? nx}) {
   if (pos <= 20000) return;
   p.nextUp = false;
   p.pos = pos;
@@ -4633,8 +4695,7 @@ void _exoSave(Prog p, int pos, int dur, {bool last = true, Prog? nx}) {
   Store.saveProg(p);
   unawaited(fini ? WatchNext.remove(p.key) : WatchNext.set(p));
   if (fini) {
-    final k = p.kind == 'vod' ? 'vod:${p.id}' : (p.kind == 'ep' && last && p.sid > 0 ? 'series:${p.sid}' : '');
-    if (k.isNotEmpty && (Store.seenMap[k] ?? 0) == 0) unawaited(Store.setSeen(k, true));
+    _markDone(p);
   }
 }
 
@@ -5427,6 +5488,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _save();
     _nextT?.cancel();
     if (_nextIn > 0) _nextIn = 0;
+    _stillAsk = false;
     final nx = widget.next[_n++];
     try {
       (player.platform as dynamic).setProperty('start', 'none');      // le temps de reprise ne s'applique qu'au premier fichier
@@ -5515,10 +5577,28 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   int _nextIn = 0;
   Timer? _nextT;
   final _nextNode = FocusNode();
+  int _auto = 0;      // épisodes enchaînés sans qu'on touche à rien
+  bool _stillAsk = false;
+  final _stillNode = FocusNode(), _stopNode = FocusNode();
+
+  bool _touched(KeyEvent _) {
+    _auto = 0;
+    return false;
+  }
+
+  void _pointed(PointerEvent e) {
+    if (e is PointerDownEvent || e is PointerHoverEvent) _auto = 0;
+  }
 
   /// fin d'épisode : compte à rebours visible (5 s) avant le suivant, annulable
   void _autoNext() {
-    if (!mounted || _nextIn > 0) return;
+    if (!mounted || _nextIn > 0 || _stillAsk || _n >= widget.next.length) return;
+    if (_auto >= 2) {
+      // 3 épisodes sans toucher à rien : on attend une réponse, rien ne se lance tout seul
+      setState(() => _stillAsk = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted && _stillAsk ? _stillNode.requestFocus() : null);
+      return;
+    }
     setState(() => _nextIn = 5);
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted && _nextIn > 0 ? _nextNode.requestFocus() : null);
     _nextT = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -5526,6 +5606,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (_nextIn <= 1) {
         t.cancel();
         setState(() => _nextIn = 0);
+        _auto++;
         _playNext();
       } else {
         setState(() => _nextIn--);
@@ -6001,7 +6082,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (mounted) _open(widget.url);
     });
     _enterFull();
-    if (widget.next.isNotEmpty && Store.flag('autonext')) _done = player.stream.completed.listen((c) { if (c) _autoNext(); });
+    if (widget.next.isNotEmpty && Store.flag('autonext')) {
+      _done = player.stream.completed.listen((c) { if (c) _autoNext(); });
+      HardwareKeyboard.instance.addHandler(_touched);
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_pointed);
+    }
     final p = _prog;
     if (p != null) {
       if (p.pos > 20000) {
@@ -6167,11 +6252,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       } else {
         unawaited(WatchNext.set(p));
       }
-      // film terminé, ou dernier épisode d'une série terminé : « Déjà vu »
-      if (dur > 0 && pos >= dur * 0.9) {
-        final k = p.kind == 'vod' ? 'vod:${p.id}' : (p.kind == 'ep' && widget.next.isEmpty && p.sid > 0 ? 'series:${p.sid}' : '');
-        if (k.isNotEmpty && (Store.seenMap[k] ?? 0) == 0) unawaited(Store.setSeen(k, true));
-      }
+      if (dur > 0 && pos >= dur * 0.9) _markDone(p);
     }
   }
 
@@ -6186,6 +6267,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     Connect.player.removeListener(_remoteCtl);
     Connect.unwatchKick();
     _nextT?.cancel();
+    HardwareKeyboard.instance.removeHandler(_touched);
+    if (widget.next.isNotEmpty && _done != null) GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointed);
     _backT?.cancel();
     _stableT?.cancel();
     _noteT?.cancel();
@@ -6200,6 +6283,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _leaveFull();
     _ap?.cancel();
     _nextNode.dispose();
+    _stillNode.dispose();
+    _stopNode.dispose();
     _skipNode.dispose();
     if (!kIsWeb && Platform.isAndroid && Device.tv && _fpsFor != 0) _fpsCh.invokeMethod('set', 0.0).catchError((_) {});
     _save();
@@ -6300,6 +6385,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       } else if (e is KeyDownEvent) {
         _syncClose();
       }
+      return KeyEventResult.handled;
+    }
+    if (_stillAsk && (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.arrowDown)) {
+      (_stillNode.hasFocus ? _stopNode : _stillNode).requestFocus();
       return KeyEventResult.handled;
     }
     if (_fail != null) {
@@ -6978,7 +7067,23 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 _OvBtn(node: _nextNode, label: 'Annuler', onTap: _cancelNext),
               ]),
             ),
-          if (_skipLabel != null && _fail == null && _nextIn == 0)
+          if (_stillAsk)
+            Positioned(
+              right: MediaQuery.paddingOf(context).right + 28,
+              bottom: 110,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  decoration: BoxDecoration(color: const Color(0xCC000000), borderRadius: BorderRadius.circular(99)),
+                  child: Text('Continuer à regarder ?', style: T(16, w: 700)),
+                ),
+                const SizedBox(width: 10),
+                _OvBtn(node: _stillNode, label: 'Continuer', primary: true, onTap: _playNext),
+                const SizedBox(width: 10),
+                _OvBtn(node: _stopNode, label: 'Arrêter', onTap: () => Navigator.maybePop(context)),
+              ]),
+            ),
+          if (_skipLabel != null && _fail == null && _nextIn == 0 && !_stillAsk)
             Positioned(right: MediaQuery.paddingOf(context).right + 28, bottom: 110, child: _OvBtn(node: _skipNode, label: _skipLabel!, primary: true, onTap: _doSkip)),
           // titre, affiché quelques secondes au démarrage
           Positioned(

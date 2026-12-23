@@ -778,6 +778,11 @@ const Map<String, String> kEs = {
   'Voix plus nettes, musique et bruitages en retrait. Quand les dialogues sont difficiles à comprendre.': 'Voces más nítidas, música y efectos en segundo plano. Cuando los diálogos cuestan de entender.',
   // 23/12 : habillage iPhone / iPad (fiche, lecteur, menus)
   'Bande-annonce': 'Tráiler',
+  'Marquer toute la série comme vue ?': '¿Marcar toda la serie como vista?',
+  'Marquer toute la série comme non vue ?': '¿Marcar toda la serie como no vista?',
+  'Tous les épisodes seront cochés.': 'Se marcarán todos los episodios.',
+  'Tous les épisodes seront décochés.': 'Se desmarcarán todos los episodios.',
+  'Continuer à regarder ?': '¿Seguir viendo?',
   'Déjà vu': 'Visto',
   'Lire': 'Reproducir',
   'Pause': 'Pausa',

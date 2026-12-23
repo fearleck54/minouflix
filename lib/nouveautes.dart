@@ -1,6 +1,12 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 403', [
+    'Séries : chaque épisode a sa coche « vu » (automatique à la fin, ou appui long). « Déjà vu » sur la série demande confirmation avant de tout cocher.',
+    'Séries : après 3 épisodes sans toucher à rien, « Continuer à regarder ? » s’affiche et la lecture attend ta réponse. Sinon l’enchaînement va jusqu’au bout de la série.',
+    'Séries : l’épisode suivant est aussi proposé en revisionnage et après une reprise depuis l’accueil de la télé.',
+    'Les titres terminés ne chassent plus les films en cours de « Continuer à regarder ».',
+  ]),
   ('Version 402', [
     'Séries : la fiche propose l’épisode suivant (celui de « Continuer à regarder ») et ouvre la bonne saison, au lieu de revenir à l’épisode 1.',
   ]),
