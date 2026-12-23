@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
 import 'package:http/http.dart' as http;
 import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoSlidingSegmentedControl, CupertinoActionSheet, CupertinoActionSheetAction, CupertinoTheme, CupertinoThemeData, showCupertinoModalPopup;
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/material.dart' as mat show Text;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassContextMenuAction, GlassContextMenuIconPosition, GlassMaterialize, showGlassContextMenu;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6259,6 +6261,211 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:${x.toString().padLeft(2, '0')}' : '$m:${x.toString().padLeft(2, '0')}';
   }
 
+  // ---------- iPhone / iPad : commandes façon lecteur d'iOS 26 ----------
+  /// fermer, titre et réglages en haut ; reculer / lecture / avancer au centre ; barre de progression fine en bas (épaissie sous le doigt,
+  /// la lecture saute au relâchement) ; direct : badge EN DIRECT et avancement du programme. Le verre apparaît et disparaît avec l'effet
+  /// « matérialisation » du verre liquide (un fondu ordinaire le ferait clignoter) et n'existe plus du tout quand les commandes sont masquées.
+  bool get _iosUi => _touch && iosLook;
+  Duration? _scrub;      // position visée pendant que le doigt glisse sur la barre
+
+  void _iosSkip(int s) {
+    HapticFeedback.selectionClick();
+    final recent = DateTime.now().difference(_seekAt) < const Duration(milliseconds: 900) && _seekTgt != null;
+    final Duration base = recent ? _seekTgt! : player.state.position;
+    final Duration d = player.state.duration;
+    var t = base + Duration(seconds: s);
+    if (t < Duration.zero) t = Duration.zero;
+    if (d > Duration.zero && t > d) t = d;
+    _seekTo(t);
+  }
+
+  Widget _iosOverlay() {
+    final pad = MediaQuery.paddingOf(context);
+    final side = math.max(18.0, math.max(pad.left, pad.right) + 10);
+    final on = _tvUi;
+    Widget fade(Widget child) => AnimatedOpacity(opacity: on ? 1 : 0, duration: Duration(milliseconds: on ? 200 : 260), curve: Curves.easeOut, child: child);
+    Widget glass(Widget child) => liquidOn ? GlassMaterialize(visible: on, maintainState: false, scaleFrom: 1.08, child: child) : fade(child);
+    final playing = player.state.playing == true;
+    final zap = widget.zap.length > 1;
+    String? q;
+    if (_alts.length > 1) {
+      q = _alts[_alt].$1;
+    } else if (!_live && widget.vers.length > 1) {
+      q = widget.vers[_ver].$1.split(' · ').first;
+    }
+    return Positioned.fill(
+      child: IgnorePointer(
+        ignoring: !on,
+        child: Stack(children: [
+          // léger voile sur toute l'image (comme le lecteur d'iOS) et voiles du haut et du bas : ils ne captent pas les touchers (toucher l'image masque les commandes)
+          Positioned.fill(child: IgnorePointer(child: fade(const ColoredBox(color: Color(0x29000000))))),
+          Positioned(left: 0, right: 0, top: 0, height: pad.top + 130, child: IgnorePointer(child: fade(const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x8C000000), Color(0x00000000)])))))),
+          Positioned(left: 0, right: 0, bottom: 0, height: pad.bottom + 190, child: IgnorePointer(child: fade(const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xC2000000)])))))),
+          Positioned(
+            top: pad.top + 8,
+            left: side,
+            right: side,
+            child: Row(children: [
+              glass(IosGlassButton(icon: CupertinoIcons.xmark, label: 'Fermer', iconSize: 17, onTap: () => Navigator.pop(context))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: fade(Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(16.5, w: 700)),
+                  if (!_live && _epgLine.isNotEmpty) Text(_epgLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(13, w: 500, color: const Color(0xCCFFFFFF))),
+                ])),
+              ),
+              const SizedBox(width: 8),
+              // qualité, son, plus : une seule capsule de verre
+              glass(IosGlassBar(children: [
+                if (q != null)
+                  IosPress(
+                    onTap: _qualityMenu,
+                    scale: 0.9,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 12, right: 2),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(q, maxLines: 1, style: T(14, w: 700)),
+                        const Icon(Icons.expand_more_rounded, size: 18, color: Colors.white),
+                      ]),
+                    ),
+                  ),
+                IosIconButton(icon: CupertinoIcons.speaker_2_fill, label: 'Son et sous-titres', onTap: _tracks),
+                IosIconButton(icon: CupertinoIcons.ellipsis, label: 'Plus', onTap: _moreMenu),
+              ])),
+            ]),
+          ),
+          Center(
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              // ±10 s (ou chaîne précédente / suivante) : simples icônes ombrées ; seul le bouton lecture est en verre
+              if (!_live)
+                fade(IosIconButton(icon: CupertinoIcons.gobackward_10, label: 'Reculer de 10 secondes', size: 34, box: 64, shadow: true, onTap: () => _iosSkip(-10)))
+              else if (zap)
+                fade(IosIconButton(icon: CupertinoIcons.backward_end_fill, label: 'Chaîne précédente', size: 30, box: 64, shadow: true, onTap: () => _zapBy(-1))),
+              if (!_live || zap) const SizedBox(width: 30),
+              glass(IosGlassButton(
+                icon: playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
+                label: playing ? 'Pause' : 'Lecture',
+                size: 78,
+                iconSize: 34,
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  player.playOrPause();
+                  _tvShow();
+                },
+              )),
+              if (!_live || zap) const SizedBox(width: 30),
+              if (!_live)
+                fade(IosIconButton(icon: CupertinoIcons.goforward_10, label: 'Avancer de 10 secondes', size: 34, box: 64, shadow: true, onTap: () => _iosSkip(10)))
+              else if (zap)
+                fade(IosIconButton(icon: CupertinoIcons.forward_end_fill, label: 'Chaîne suivante', size: 30, box: 64, shadow: true, onTap: () => _zapBy(1))),
+            ]),
+          ),
+          Positioned(left: side, right: side, bottom: math.max(pad.bottom, 12.0) + 4, child: fade(_live ? _iosLiveBar() : _iosScrubber())),
+        ]),
+      ),
+    );
+  }
+
+  Widget _iosScrubber() => StreamBuilder<Duration>(
+        stream: player.stream.position.distinct((a, b) => a.inMilliseconds ~/ 250 == b.inMilliseconds ~/ 250),
+        initialData: player.state.position,
+        builder: (_, sn) {
+          final Duration d = player.state.duration;
+          final seeking = DateTime.now().difference(_seekAt) < const Duration(milliseconds: 900) && _seekTgt != null;
+          final Duration p = _scrub ?? (seeking ? _seekTgt! : (sn.data ?? Duration.zero));
+          final ok = d.inMilliseconds > 0;
+          final v = ok ? (p.inMilliseconds / d.inMilliseconds).clamp(0.0, 1.0) : 0.0;
+          final Duration buf = player.state.buffer;
+          final bv = ok ? (buf.inMilliseconds / d.inMilliseconds).clamp(0.0, 1.0) : 0.0;
+          final active = _scrub != null;
+          final timeStyle = T(12.5, w: 600, color: active ? Colors.white : const Color(0xD9FFFFFF)).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+          return LayoutBuilder(builder: (_, c) {
+            Duration at(double dx) => d * (dx / c.maxWidth).clamp(0.0, 1.0);
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragStart: !ok
+                  ? null
+                  : (e) {
+                      HapticFeedback.selectionClick();
+                      _tvT?.cancel();
+                      setState(() => _scrub = at(e.localPosition.dx));
+                    },
+              onHorizontalDragUpdate: !ok ? null : (e) => setState(() => _scrub = at(e.localPosition.dx)),
+              onHorizontalDragEnd: !ok
+                  ? null
+                  : (_) {
+                      final t = _scrub;
+                      setState(() => _scrub = null);
+                      if (t != null) {
+                        HapticFeedback.lightImpact();
+                        _seekTo(t);
+                      } else {
+                        _tvShow();
+                      }
+                    },
+              onHorizontalDragCancel: !ok
+                  ? null
+                  : () {
+                      setState(() => _scrub = null);
+                      _tvShow();
+                    },
+              onTapUp: !ok
+                  ? null
+                  : (e) {
+                      HapticFeedback.selectionClick();
+                      _seekTo(at(e.localPosition.dx));
+                    },
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(
+                  height: 28,
+                  child: Center(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      height: active ? 12 : 6,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Stack(fit: StackFit.expand, children: [
+                          const ColoredBox(color: Color(0x40FFFFFF)),
+                          FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: bv, child: const ColoredBox(color: Color(0x33FFFFFF))),
+                          FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: v, child: const ColoredBox(color: Colors.white)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Row(children: [
+                  Text(_clock(p), style: timeStyle),
+                  const Spacer(),
+                  Text('-${_clock(d - p)}', style: timeStyle),
+                ]),
+              ]),
+            );
+          });
+        },
+      );
+
+  /// direct : badge EN DIRECT, programme en cours et son avancement (guide du fournisseur)
+  Widget _iosLiveBar() {
+    final z = _zi < widget.zap.length ? widget.zap[_zi] : null;
+    final e = z == null || z.epg.isEmpty ? null : Epg.now(z.epg);
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: ShapeDecoration(color: kAccent, shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(6))),
+          child: Text('EN DIRECT', style: T(11.5, w: 800, ls: 0.04)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(e?.title ?? _epgLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(14, w: 600, color: const Color(0xE6FFFFFF)))),
+        if (e != null) ...[const SizedBox(width: 10), Text('jusqu\'à ${e.until}', style: T(12.5, w: 600, color: const Color(0xB3FFFFFF)))],
+      ]),
+      if (e != null) ...[const SizedBox(height: 10), IosBar(value: e.progress, height: 5)],
+      const SizedBox(height: 4),
+    ]);
+  }
+
   Widget _tvBtn(IconData ic, String label, VoidCallback f, {FocusNode? node, bool big = false}) {
     final nd = node ?? _tvPool[_tvBtns.length];
     _tvBtns.add(nd);
@@ -6500,7 +6707,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             _gMode = 0;
           }, onScaleUpdate: _gUpdate)),
           if (_gHint.isNotEmpty) Positioned(top: 70, left: 0, right: 0, child: IgnorePointer(child: Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9), decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(99)), child: Text(_gHint, style: T(15, w: 700)))))),
-          if ((Device.tv || _touch) && _tvUi) Positioned(left: 0, right: 0, bottom: 0, height: 34, child: _bufBar()),      // jamais par-dessus le film : seulement avec la barre de commandes
+          if ((Device.tv || _touch) && _tvUi && !_iosUi) Positioned(left: 0, right: 0, bottom: 0, height: 34, child: _bufBar()),      // jamais par-dessus le film : seulement avec la barre de commandes (iPhone / iPad : la barre de progression montre déjà la partie chargée)
           if (_statsOn) _statsPanel(),
           _bufPill(),
           // double tape à gauche / à droite : -10 s / +10 s (films et épisodes)
@@ -6512,6 +6719,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
                       onDoubleTap: () {
+                        if (_iosUi) HapticFeedback.selectionClick();
                         final t = player.state.position + Duration(seconds: d);
                         player.seek(t < Duration.zero ? Duration.zero : t);
                         setState(() => _hint = d);
@@ -6519,7 +6727,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           if (mounted) setState(() => _hint = 0);
                         });
                       },
-                      child: Center(child: AnimatedOpacity(opacity: _hint == d ? 1 : 0, duration: const Duration(milliseconds: 150), child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(99)), child: Text(d < 0 ? '⏪ 10 s' : '10 s ⏩', style: T(15, w: 700))))),
+                      child: Center(
+                        child: AnimatedOpacity(
+                          opacity: _hint == d ? 1 : 0,
+                          duration: const Duration(milliseconds: 150),
+                          child: _iosUi
+                              ? Container(width: 92, height: 92, decoration: const BoxDecoration(color: Color(0x73000000), shape: BoxShape.circle), child: Icon(d < 0 ? CupertinoIcons.gobackward_10 : CupertinoIcons.goforward_10, size: 38, color: Colors.white))
+                              : Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(99)), child: Text(d < 0 ? '⏪ 10 s' : '10 s ⏩', style: T(15, w: 700))),
+                        ),
+                      ),
                     ),
                   ),
               ]),
@@ -6638,7 +6854,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               ),
             ),
           ),
-          if ((Device.tv || _touch) && _tvUi && !_syncMode) _tvOverlay(),
+          if (_iosUi && !_syncMode) _iosOverlay() else if ((Device.tv || _touch) && _tvUi && !_syncMode) _tvOverlay(),
           if (!Device.tv && !_touch && !_syncMode) Positioned(
             top: MediaQuery.paddingOf(context).top + 8,
             left: 12,
