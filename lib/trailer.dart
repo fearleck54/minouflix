@@ -16,6 +16,7 @@ class _Relay {
 
   static Future<String> serve(String key, String url, String ua) async {
     _targets[key] = (url, ua);
+    if (_targets.length > 40) _targets.remove(_targets.keys.first);      // les plus anciennes adresses sont oubliées
     _srv ??= await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
       ..listen((req) async {
         final t = _targets[req.uri.path.substring(1)];
@@ -81,15 +82,20 @@ class _Relay {
 
 /// bande-annonce lue dans le lecteur de l'appli : adresse du flux YouTube (image, et son à part si besoin)
 class Trailer {
+  /// chaque bande-annonce a ses propres adresses de relais : celle de la fiche (muette) et celle du lecteur ne se marchent plus dessus
+  static int _n = 0;
+
   /// (image, son) ; son nul quand le flux contient déjà les deux. Nul si YouTube ne donne rien (l'appelant ouvre alors la page web).
-  static Future<(String, String?, String)?> resolve(String id) async {
+  /// [muted] : image seule (aperçu muet de la fiche), sans vérifier ni relayer le son ; [maxH] : hauteur d'image maximale.
+  static Future<(String, String?, String)?> resolve(String id, {int maxH = 1080, bool muted = false}) async {
+    final k = '${++_n}';
     final yt = YoutubeExplode();
     try {
       final client = YoutubeApiClient.androidSdkless;
       final ua = client.payload['context']['client']['userAgent'] as String;      // les adresses YouTube ne se lisent qu'avec le même agent que celui qui les a demandées
       final m = await yt.videos.streamsClient.getManifest(id, ytClients: [client]).timeout(const Duration(seconds: 25));
       // image H.264 jusqu'en 1080p + son AAC : bien plus net que le flux « tout en un » (360p)
-      final v = m.videoOnly.where((s) => s.container == StreamContainer.mp4 && s.videoResolution.height <= 1080).toList()
+      final v = m.videoOnly.where((s) => s.container == StreamContainer.mp4 && s.videoResolution.height <= maxH).toList()
         ..sort((a, b) => a.videoResolution.height.compareTo(b.videoResolution.height));
       final a = m.audioOnly.where((s) => s.container == StreamContainer.mp4).toList();
       // chaque flux est essayé comme le fera le relais (tranche de 1 Mo) : YouTube en refuse certains sans le dire, on prend le premier qui répond
@@ -103,14 +109,18 @@ class Trailer {
         }
       }
 
-      if (v.isNotEmpty && a.isNotEmpty) {
+      if (muted) {
+        for (final x in v.reversed.take(3)) {
+          if (await ok(x.url.toString())) return (await _Relay.serve('v$k', x.url.toString(), ua), null, ua);
+        }
+      } else if (v.isNotEmpty && a.isNotEmpty) {
         final au = a.withHighestBitrate().url.toString();
         for (final x in v.reversed.take(3)) {
-          if (await ok(x.url.toString()) && await ok(au)) return (await _Relay.serve('v', x.url.toString(), ua), await _Relay.serve('a', au, ua), ua);
+          if (await ok(x.url.toString()) && await ok(au)) return (await _Relay.serve('v$k', x.url.toString(), ua), await _Relay.serve('a$k', au, ua), ua);
         }
       }
       for (final x in (m.muxed.toList()..sort((p, q) => q.videoResolution.height.compareTo(p.videoResolution.height)))) {
-        if (await ok(x.url.toString())) return (await _Relay.serve('v', x.url.toString(), ua), null, ua);
+        if (await ok(x.url.toString())) return (await _Relay.serve('v$k', x.url.toString(), ua), null, ua);
       }
     } catch (e) {
       Journal.add('Bande-annonce : flux YouTube non obtenu', e);
