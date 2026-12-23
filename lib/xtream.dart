@@ -645,8 +645,9 @@ Map<String, (List<Item>, String)> encodeBulk(Map<String, List<Item>> by) => {for
     if (line.isEmpty) continue;
     if (line.startsWith('#EXTINF')) {
       cur = {for (final m in attr.allMatches(line)) m.group(1)!.toLowerCase(): m.group(2)!};
-      final i = line.lastIndexOf(',');
-      name = i >= 0 ? line.substring(i + 1).trim() : '';
+      final bare = line.replaceAll(attr, '');      // le titre suit la première virgule hors attributs et peut en contenir d'autres
+      final i = bare.indexOf(',');
+      name = i >= 0 ? bare.substring(i + 1).trim() : '';
       if (name.isEmpty) name = cur['tvg-name'] ?? '';
       continue;
     }

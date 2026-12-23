@@ -1788,6 +1788,9 @@ class StudioTile extends StatelessWidget {
 
 
 /// transition douce entre écrans (fondu + léger glissement)
+/// remplace l'écran courant ; celui qui l'avait ouvert n'est prévenu qu'à la fermeture du remplaçant
+void replaceRoute(BuildContext context, Route<dynamic> route) => Navigator.pushReplacement(context, route, result: route.popped);
+
 Route<T> softRoute<T>(WidgetBuilder builder) => !Device.tv ? CupertinoPageRoute<T>(builder: builder) : PageRouteBuilder<T>(
       pageBuilder: (c, _, __) => builder(c),
       transitionDuration: const Duration(milliseconds: 260),

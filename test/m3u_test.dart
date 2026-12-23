@@ -22,6 +22,14 @@ void main() {
     expect(parseM3u(Uint8List.fromList(utf8.encode('pas une playlist'))), isNull);
   });
 
+  test('titre avec des virgules, attribut avec virgule', () {
+    const txt = '#EXTM3U\n'
+        '#EXTINF:-1 tvg-name="a,b" group-title="Films, VF",Big Buck Bunny (2008, Blender, CC-BY)\n'
+        'http://srv/a.mp4\n';
+    final r = parseM3u(Uint8List.fromList(utf8.encode(txt)))!;
+    expect(r.$1[Kind.vod.index]!['Films, VF']!.single.name, 'Big Buck Bunny (2008, Blender, CC-BY)');
+  });
+
   test('classification française', () {
     expect(certAge('U'), 0);
     expect(certAge('12'), 12);

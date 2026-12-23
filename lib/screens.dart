@@ -4569,7 +4569,6 @@ class _DetailScreenState extends State<DetailScreen> {
                   child: Builder(builder: (_) {
                     final list = eps.where((e) => e.season == season).toList();
                     return EpisodeRow(
-                      key: ValueKey('eps $season'),
                       resume: list.indexWhere((e) => e.id == lastEp?.id),
                       items: [for (final e in list) _epCard(e)],
                       onPlay: (i) => _playEp(list[i]),
@@ -4808,7 +4807,8 @@ class PlayerScreen extends StatefulWidget {
   final int verAt;                            // version en cours de lecture
   final String? audioUrl;                     // bande-annonce : son à part de l'image
   final bool debug;
-  const PlayerScreen({super.key, this.audioUrl, this.debug = false, required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.prev = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0});
+  final int auto;                             // épisodes déjà enchaînés sans qu'on touche à rien (conservé si le lecteur change)
+  const PlayerScreen({super.key, this.audioUrl, this.debug = false, required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.prev = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0, this.auto = 0});
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
@@ -5425,7 +5425,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     } catch (_) {}
     if (!mounted) return;
     final nx = (url == null && _n > 0 && _n <= widget.next.length) ? widget.next[_n - 1] : null;
-    Navigator.pushReplacement(context, softRoute((_) => PlayerScreen(url: nx?.$2 ?? target, title: nx?.$1 ?? _title, prog: _prog, next: widget.next.sublist(_n.clamp(0, widget.next.length)), prev: _allEps.sublist(0, (widget.prev.length + _n).clamp(0, _allEps.length)), tmdb: widget.tmdb, x: widget.x, vers: widget.vers, verAt: _ver)));
+    replaceRoute(context, softRoute((_) => PlayerScreen(auto: _auto, url: nx?.$2 ?? target, title: nx?.$1 ?? _title, prog: _prog, next: widget.next.sublist(_n.clamp(0, widget.next.length)), prev: _allEps.sublist(0, (widget.prev.length + _n).clamp(0, _allEps.length)), tmdb: widget.tmdb, x: widget.x, vers: widget.vers, verAt: _ver)));
   }
 
   bool _kicked = false;
@@ -5568,19 +5568,35 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   /// télé : ↓ ouvre la liste des épisodes par-dessus la vidéo
   Future<void> _episodes() async {
     final all = _allEps, at = widget.prev.length + _n;
+    _panel = true;
     final i = await episodePanel(context, [for (final e in all) (e.$3.name, Store.epSeen(e.$3.id, e.$3.sid))], at);
+    _panel = false;
+    final ended = _endedInPanel;
+    _endedInPanel = false;
     final now = widget.prev.length + _n;      // l'épisode a pu changer pendant que la liste était ouverte
-    if (i == null || i == now || !mounted) return;
+    if (!mounted) return;
+    if (i == null || i == now || _switching) {
+      if (ended) _autoNext();
+      return;
+    }
+    _switching = true;
     _save();
     final e = all[i];
-    final saved = Store.allProg().where((p) => p.key == e.$3.key && p.pos > 20000 && (p.dur == 0 || p.pos < p.dur * 0.9)).firstOrNull;
-    if (_useExo) {
-      try {
-        await (player as ExoEngine).dispose();      // une seule connexion à la fois chez la plupart des abonnements
-      } catch (_) {}
-      if (!mounted) return;
-    }
-    Navigator.pushReplacement(context, softRoute((_) => PlayerScreen(url: e.$2, title: e.$1, prog: saved ?? e.$3, next: all.sublist(i + 1), prev: all.sublist(0, i), tmdb: widget.tmdb, x: widget.x)));
+    final start = startProg(e.$3, Store.allProg());
+    _nextT?.cancel();
+    _watch?.cancel();
+    _exoWatch?.cancel();
+    _slowT?.cancel();
+    try {
+      // l'ancien flux est fermé avant d'ouvrir le suivant : une seule connexion à la fois chez la plupart des abonnements
+      if (_useExo) {
+        await (player as ExoEngine).dispose();
+      } else {
+        await player.stop();
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    replaceRoute(context, softRoute((_) => PlayerScreen(url: e.$2, title: e.$1, prog: start, next: all.sublist(i + 1), prev: all.sublist(0, i), tmdb: widget.tmdb, x: widget.x)));
   }
 
   /// zapping : +1 chaîne suivante, -1 précédente
@@ -5658,7 +5674,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   int _nextIn = 0;
   Timer? _nextT;
   final _nextNode = FocusNode();
-  int _auto = 0;      // épisodes enchaînés sans qu'on touche à rien
+  late int _auto = widget.auto;      // épisodes enchaînés sans qu'on touche à rien
+  bool _panel = false, _endedInPanel = false;      // liste des épisodes ouverte : la fin d'épisode attend sa fermeture
   bool _stillAsk = false;
   final _stillNode = FocusNode(), _stopNode = FocusNode();
 
@@ -5674,6 +5691,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   /// fin d'épisode : compte à rebours visible (5 s) avant le suivant, annulable
   void _autoNext() {
     if (!mounted || _nextIn > 0 || _stillAsk || _n >= widget.next.length) return;
+    if (_panel) {
+      _endedInPanel = true;
+      return;
+    }
     if (_auto >= 2) {
       // 3 épisodes sans toucher à rien : on attend une réponse, rien ne se lance tout seul
       setState(() => _stillAsk = true);

@@ -1099,6 +1099,11 @@ Map<String, (int, List<Item>)> _readCatsRaw((String, Kind, List<String>) a) {
 }
 
 /// position de lecture d'un film ou d'un épisode
+/// reprise d'un épisode choisi dans la liste : celle enregistrée s'il n'est pas fini, sinon depuis le début
+Prog startProg(Prog e, Iterable<Prog> saved) =>
+    saved.where((p) => p.key == e.key && p.pos > 20000 && (p.dur == 0 || p.pos < p.dur * 0.9)).firstOrNull ??
+    Prog(kind: e.kind, id: e.id, sid: e.sid, ext: e.ext, name: e.name, icon: e.icon, sname: e.sname);
+
 class Prog {
   final String kind;          // 'vod' ou 'ep'
   final int id, sid;          // sid : série (épisodes)

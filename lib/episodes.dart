@@ -33,8 +33,9 @@ class _EpisodeRowState extends State<EpisodeRow> {
   void didUpdateWidget(EpisodeRow old) {
     super.didUpdateWidget(old);
     // retour du lecteur : si le curseur était dans la rangée, il passe à l'épisode à reprendre
-    if (widget.resume != old.resume && widget.resume >= 0 && _nodes.values.any((n) => n.hasFocus)) {
-      final id = widget.items[widget.resume].id;
+    final changed = widget.resume != old.resume || widget.items.firstOrNull?.id != old.items.firstOrNull?.id;      // autre épisode ou autre saison
+    if (changed && widget.items.isNotEmpty && _nodes.values.any((n) => n.hasFocus)) {
+      final id = widget.items[widget.resume < 0 ? 0 : widget.resume].id;
       WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && _nodes[id]?.context != null) _nodes[id]!.requestFocus();
           }));
@@ -55,6 +56,7 @@ class _EpisodeRowState extends State<EpisodeRow> {
         SizedBox(
           height: 176,
           child: HRail(
+            key: ValueKey(widget.items.firstOrNull?.id),      // nouvelle saison : la rangée repart de son épisode
             gap: _gap,
             offset: widget.resume < 0 ? 0 : (widget.resume * (_w + _gap) - 40).clamp(0.0, double.infinity).toDouble(),
             cacheExtent: 1200,

@@ -1,6 +1,11 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 405', [
+    'Playlist M3U : les titres qui contiennent des virgules ne sont plus coupés.',
+    'Séries : un épisode terminé choisi dans la liste repart du début, et la fiche reste à jour après un changement d’épisode.',
+    'Télé : le curseur ne se perd plus au retour d’une série ni à la fin d’un épisode.',
+  ]),
   ('Version 404', [
     'Télé : fiche série avec les épisodes en rangée ; en descendant, le curseur est déjà sur l’épisode à reprendre.',
     'Télé : pendant un épisode, la touche ↓ ouvre la liste des épisodes sans quitter la vidéo.',

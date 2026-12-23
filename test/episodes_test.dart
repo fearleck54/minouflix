@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minouflix/episodes.dart';
 import 'package:minouflix/perf.dart';
+import 'package:minouflix/store.dart';
 import 'package:minouflix/ui.dart';
 
 List<EpCard> _eps(int n) => [for (var i = 1; i <= n; i++) EpCard(id: i, number: i, name: 'Titre $i', overview: 'Résumé $i')];
@@ -49,6 +50,59 @@ void main() {
     set(() => resume = 12);
     await t.pumpAndSettle();
     expect(_focus(), 'épisode 13');
+  });
+
+  testWidgets('fiche : le curseur reste dans la rangée quand la saison change au retour', (t) async {
+    _tvScreen(t);
+    var first = 1, resume = 4;
+    late StateSetter set;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(builder: (_, s) {
+          set = s;
+          return EpisodeRow(items: [for (var i = first; i < first + 5; i++) EpCard(id: i, number: i, name: 'Titre $i')], resume: resume, onPlay: (_) {}, onLong: (_) {});
+        }),
+      ),
+    ));
+    await t.pumpAndSettle();
+    await _press(t, LogicalKeyboardKey.arrowDown);
+    expect(_focus(), 'épisode 5');
+    set(() {
+      first = 101;
+      resume = 0;
+    });
+    await t.pumpAndSettle();
+    expect(_focus(), 'épisode 101');
+  });
+
+  test('liste du lecteur : un épisode fini repart du début, un épisode commencé reprend', () {
+    Prog p(int pos, [int dur = 100000]) => Prog(kind: 'ep', id: 7, sid: 1, ext: 'mp4', name: 'É7', icon: '', pos: pos, dur: dur);
+    expect(startProg(p(95000), [p(95000)]).pos, 0);
+    expect(startProg(p(95000), const []).pos, 0);
+    expect(startProg(p(0), [p(40000)]).pos, 40000);
+  });
+
+  testWidgets('lecteur remplacé : l’écran d’origine n’est prévenu qu’à la fermeture du dernier', (t) async {
+    late BuildContext home, player;
+    await t.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+      home = c;
+      return const Scaffold();
+    })));
+    var closed = false;
+    Widget page() => Builder(builder: (c) {
+          player = c;
+          return const Scaffold();
+        });
+    Navigator.push(home, softRoute((_) => page())).then((_) => closed = true);
+    await t.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      replaceRoute(player, softRoute((_) => page()));
+      await t.pumpAndSettle();
+      expect(closed, false);
+    }
+    Navigator.pop(player);
+    await t.pumpAndSettle();
+    expect(closed, true);
   });
 
   testWidgets('lecteur : la liste s’ouvre sur l’épisode en cours, ↓ puis OK choisit le suivant, Retour ferme', (t) async {
