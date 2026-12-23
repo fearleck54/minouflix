@@ -13,7 +13,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/gestures.dart' show PointerDownEvent, PointerEvent, PointerHoverEvent;
+import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, PointerEvent, PointerHoverEvent;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'about.dart';
 import 'epg.dart';
