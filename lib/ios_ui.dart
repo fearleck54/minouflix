@@ -93,13 +93,15 @@ class IosGlass extends StatelessWidget {
   final bool circle;
   /// voile sombre sous le verre : reste lisible sur une image claire ou sur la vidéo
   final bool dim;
-  const IosGlass({super.key, required this.child, this.radius = 22, this.circle = false, this.dim = false});
+  /// faux : toujours le verre dépoli (sous un fondu, le verre liquide apparaîtrait d'un coup)
+  final bool liquid;
+  const IosGlass({super.key, required this.child, this.radius = 22, this.circle = false, this.dim = false, this.liquid = true});
 
   static final LiquidGlassSettings _dimmed = LiquidGlassSettings.ios27Dark.copyWith(backerColor: const Color(0x4D000000));
 
   @override
   Widget build(BuildContext context) {
-    if (liquidOn) {
+    if (liquidOn && liquid) {
       return GlassContainer(
         useOwnLayer: true,
         shape: circle ? const LiquidOval() : LiquidRoundedSuperellipse(borderRadius: radius),
@@ -127,8 +129,8 @@ class IosGlassButton extends StatelessWidget {
   final VoidCallback onTap;
   final String label;
   final double size, iconSize;
-  final bool dim;
-  const IosGlassButton({super.key, this.icon, this.glyph, required this.onTap, required this.label, this.size = 44, this.iconSize = 19, this.dim = true});
+  final bool dim, liquid;
+  const IosGlassButton({super.key, this.icon, this.glyph, required this.onTap, required this.label, this.size = 44, this.iconSize = 19, this.dim = true, this.liquid = true});
 
   @override
   Widget build(BuildContext context) => IosPress(
@@ -138,6 +140,7 @@ class IosGlassButton extends StatelessWidget {
         child: IosGlass(
           circle: true,
           dim: dim,
+          liquid: liquid,
           child: SizedBox(width: size, height: size, child: Center(child: glyph ?? Icon(icon, size: iconSize, color: Colors.white))),
         ),
       );

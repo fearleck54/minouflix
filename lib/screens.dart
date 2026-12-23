@@ -4175,7 +4175,8 @@ class _DetailScreenState extends State<DetailScreen> {
           child: Row(children: [
             if (!widget.popup) IosGlassButton(icon: CupertinoIcons.chevron_back, label: 'Retour', onTap: () => Navigator.pop(context)),
             const Spacer(),
-            if (widget.popup) IosGlassButton(icon: CupertinoIcons.xmark, label: 'Fermer', iconSize: 17, onTap: () => Navigator.pop(context)),
+            // iPad : la fiche apparaît en fondu, la croix est donc en verre dépoli (le verre liquide surgirait avant la carte)
+            if (widget.popup) IosGlassButton(icon: CupertinoIcons.xmark, label: 'Fermer', iconSize: 17, liquid: !tablet, onTap: () => Navigator.pop(context)),
           ]),
         ),
       ]),
