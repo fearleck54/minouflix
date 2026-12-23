@@ -1272,7 +1272,7 @@ class TitleLogo extends StatelessWidget {
   final bool center;     // iPhone / iPad : titre centré sous l'image de la fiche
   const TitleLogo({super.key, required this.url, required this.title, this.big = false, this.wide = false, this.ready = true, this.center = false});
 
-  double get _h => center ? 84 : (big ? 96 : 64);
+  double get _h => center ? 84.0 : (big ? 96.0 : 64.0);
 
   @override
   Widget build(BuildContext context) {
