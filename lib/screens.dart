@@ -1714,9 +1714,48 @@ class HomeTab extends StatelessWidget {
           if (kIsWeb || isPc || !isWide(c) || big.isEmpty) return _build(c);
           return CinemaTouchHome(items: big, onOpen: onInfo, child: _build(c));
         }
-        final first = [...?libs[Kind.vod]?.recent.take(1), ...?libs[Kind.series]?.recent.take(1)];
-        return TvCinemaHome(initial: first.isEmpty ? null : first.first, builder: (pw) => Builder(builder: (cc) => _build(cc, tvPw: pw)));
+        return TvCinemaHome(initial: _lead().$1, builder: (pw) => Builder(builder: (cc) => _build(cc, tvPw: pw)));
       });
+
+  /// visuel à l'arrivée = premier titre de la première rangée affichée ; (null, rangée) si elle se remplit plus tard (Top 10, À l'affiche)
+  (Item?, String?) _lead() {
+    final vl = libs[Kind.vod], sl = libs[Kind.series];
+    final rows = [...?vl?.rows, ...?sl?.rows];
+    Item? find(String key) => rows.where((i) => '${i.kind.name}:${i.id}' == key).firstOrNull;
+    final hid = Store.homeHidden();
+    for (final id in Store.homeOrder()) {
+      if (hid.contains(id)) continue;
+      Item? it;
+      switch (id) {
+        case 'continue':
+          final cont = Store.kid ? <Prog>[] : dedupCont(Store.progress());
+          if (cont.isNotEmpty) it = find(_contItemKey(cont.first));
+        case 'seen':
+          final seen = [for (final e in Store.seenMap.entries) if (e.value > 0) e]..sort((a, b) => b.value.compareTo(a.value));
+          it = seen.map((e) => find(e.key)).whereType<Item>().firstOrNull;
+        case 'mylist':
+          final favs = Store.favs;
+          it = rows.where((i) => favs.contains('${i.kind.name}:${i.id}')).firstOrNull;
+        case 'top10' || 'affiche':
+          return (null, id);
+        case 'recent':
+          it = vl?.recent.firstOrNull;
+        case 'recentS':
+          it = sl?.recent.firstOrNull;
+      }
+      if (it != null) return (it, null);
+    }
+    return (vl?.recent.firstOrNull ?? sl?.recent.firstOrNull, null);
+  }
+
+  /// rangée de tête arrivée après coup : son premier titre prend le visuel, sauf si le curseur en a déjà choisi un
+  void _spotLead(BuildContext c, Item? it) {
+    final spot = TvCinema.of(c)?.spot;
+    if (spot == null || it == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (c.mounted) spot.value ??= it;
+    });
+  }
 
   /// carte « Continuer à regarder » sélectionnée : le visuel suit le film ou la série
   void _spotProg(BuildContext c, Prog p) {
@@ -1903,17 +1942,18 @@ class HomeTab extends StatelessWidget {
       'top10': CachedFuture<List<Map>>(
         memKey: 'top10',
         future: Tmdb.trending(),
-        builder: (_, s) {
+        builder: (rc, s) {
           if (!s.hasData && s.connectionState != ConnectionState.done) return HomeSkel(w: pw, h: ph, n: 7);     // trame grisée : pas de liste provisoire qui change une seconde plus tard
           final tr = trendTop(s.data ?? const [], vl, sl);
           final l = tr.isNotEmpty ? tr : top;
+          if (tvPw != null && _lead().$2 == 'top10') _spotLead(rc, l.firstOrNull);
           return Rail(title: 'Top 10 cette semaine', height: ph, count: l.length, moreLabel: '', builder: (_, i) => Top10Card(rank: i + 1, item: l[i], width: pw, onTap: () => onOpen(l[i])));
         },
       ),
       'affiche': CachedFuture<List<Map>>(
         memKey: 'affiche',
         future: Tmdb.nowPlaying(),
-        builder: (_, s) {
+        builder: (rc, s) {
           if (!s.hasData && s.connectionState != ConnectionState.done && vl != null) return HomeSkel(w: pw, h: ph, n: 7);
           final seen = <int>{};
           final l = <Item>[];
@@ -1923,6 +1963,7 @@ class HomeTab extends StatelessWidget {
             if (hit != null && hit.icon.isNotEmpty && seen.add(hit.id)) l.add(hit);
             if (l.length >= 18) break;
           }
+          if (tvPw != null && _lead().$2 == 'affiche') _spotLead(rc, l.firstOrNull ?? rv.firstOrNull);
           return Rail(title: 'À l\'affiche', height: ph, count: l.length, moreLabel: '', builder: (_, i) => Poster(item: l[i], width: pw, onTap: () => onOpen(l[i])));
         },
       ),

@@ -1,6 +1,9 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 401', [
+    'Télé : à l\'arrivée sur l\'accueil, le grand visuel montre le premier titre de la première rangée (et non plus le dernier ajout du fournisseur).',
+  ]),
   ('Version 400', [
     'iPhone et iPad : nouvel habillage façon iOS 26. Fiche avec grande image qui s\'étire, titre centré, gros bouton Lecture qui montre la reprise, épisodes en cartes et bloc « Infos » ; on la ferme en la tirant vers le bas.',
     'Lecteur : commandes en verre (fermer, son, lecture, ±10 s), barre de progression fine à faire glisser, « En direct » avec l\'avancement du programme.',
