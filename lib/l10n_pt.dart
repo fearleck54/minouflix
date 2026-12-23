@@ -776,4 +776,18 @@ const Map<String, String> kPt = {
   'Dynamique d\'origine, graves et aigus plus présents. Pour un film à volume normal.': 'Dinâmica original, graves e agudos mais presentes. Para um filme em volume normal.',
   'Explosions et combats atténués, grave réduit. Pour regarder à bas volume sans déranger.': 'Explosões e lutas atenuadas, menos graves. Para ver em volume baixo sem incomodar.',
   'Voix plus nettes, musique et bruitages en retrait. Quand les dialogues sont difficiles à comprendre.': 'Vozes mais nítidas, música e efeitos em segundo plano. Quando os diálogos são difíceis de perceber.',
+  // 23/12 : habillage iPhone / iPad (fiche, lecteur, menus)
+  'Bande-annonce': 'Trailer',
+  'Déjà vu': 'Visto',
+  'Lire': 'Reproduzir',
+  'Pause': 'Pausa',
+  'Année': 'Ano',
+  'Durée': 'Duração',
+  'Réalisation': 'Realização',
+  'Distribution': 'Elenco',
+  'Classification': 'Classificação',
+  'Saisons': 'Temporadas',
+  '{} saisons': '{} temporadas',
+  'Son et sous-titres': 'Áudio e legendas',
+  'jusqu\'à {}': 'até às {}',
 };

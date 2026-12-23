@@ -776,4 +776,18 @@ const Map<String, String> kDe = {
   'Dynamique d\'origine, graves et aigus plus présents. Pour un film à volume normal.': 'Originale Dynamik, kräftigere Bässe und Höhen. Für einen Film bei normaler Lautstärke.',
   'Explosions et combats atténués, grave réduit. Pour regarder à bas volume sans déranger.': 'Explosionen und Kämpfe gedämpft, weniger Bass. Zum Schauen bei niedriger Lautstärke, ohne zu stören.',
   'Voix plus nettes, musique et bruitages en retrait. Quand les dialogues sont difficiles à comprendre.': 'Klarere Stimmen, Musik und Effekte im Hintergrund. Wenn Dialoge schwer zu verstehen sind.',
+  // 23/12 : habillage iPhone / iPad (fiche, lecteur, menus)
+  'Bande-annonce': 'Trailer',
+  'Déjà vu': 'Gesehen',
+  'Lire': 'Abspielen',
+  'Pause': 'Pause',
+  'Année': 'Jahr',
+  'Durée': 'Dauer',
+  'Réalisation': 'Regie',
+  'Distribution': 'Besetzung',
+  'Classification': 'Altersfreigabe',
+  'Saisons': 'Staffeln',
+  '{} saisons': '{} Staffeln',
+  'Son et sous-titres': 'Ton und Untertitel',
+  'jusqu\'à {}': 'bis {}',
 };

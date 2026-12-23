@@ -1,6 +1,12 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 400', [
+    'iPhone et iPad : nouvel habillage façon iOS 26. Fiche avec grande image qui s\'étire, titre centré, gros bouton Lecture qui montre la reprise, épisodes en cartes et bloc « Infos » ; on la ferme en la tirant vers le bas.',
+    'Lecteur : commandes en verre (fermer, son, lecture, ±10 s), barre de progression fine à faire glisser, « En direct » avec l\'avancement du programme.',
+    'Accueil : grand titre sur un bord flou, « Continuer à regarder » en grandes cartes avec l\'image du film, appui long sur une affiche : menu en verre avec aperçu. Fenêtres du bas flottantes et lisibles.',
+    'Bande-annonce animée de la fiche : ne coupe plus ta musique, se joue une fois, en pause quand l\'appli passe en arrière-plan.',
+  ]),
   ('Version 399', [
     'Films et épisodes : démarrage en 2 s et reprise bien plus rapide après une coupure ; débit et temps restant affichés pendant le chargement.',
     'Lecteur : pincer pour remplir l\'écran, glisser de haut en bas pour le volume, son qui continue écran verrouillé.',

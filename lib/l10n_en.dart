@@ -776,4 +776,18 @@ const Map<String, String> kEn = {
   'Dynamique d\'origine, graves et aigus plus présents. Pour un film à volume normal.': 'Original dynamics, fuller bass and treble. For a movie at normal volume.',
   'Explosions et combats atténués, grave réduit. Pour regarder à bas volume sans déranger.': 'Explosions and fights softened, less bass. To watch at low volume without disturbing anyone.',
   'Voix plus nettes, musique et bruitages en retrait. Quand les dialogues sont difficiles à comprendre.': 'Clearer voices, music and effects pushed back. When dialogue is hard to understand.',
+  // 23/12 : habillage iPhone / iPad (fiche, lecteur, menus)
+  'Bande-annonce': 'Trailer',
+  'Déjà vu': 'Watched',
+  'Lire': 'Play',
+  'Pause': 'Pause',
+  'Année': 'Year',
+  'Durée': 'Duration',
+  'Réalisation': 'Director',
+  'Distribution': 'Cast',
+  'Classification': 'Rating',
+  'Saisons': 'Seasons',
+  '{} saisons': '{} seasons',
+  'Son et sous-titres': 'Audio and subtitles',
+  'jusqu\'à {}': 'until {}',
 };
