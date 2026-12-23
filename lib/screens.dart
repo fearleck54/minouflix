@@ -658,6 +658,9 @@ FocusNode _contNode(int i) {
   return _contNodes[i];
 }
 
+/// titre du catalogue d'une reprise : le film, ou la série d'un épisode
+String _contItemKey(Prog p) => p.kind == 'ep' ? 'series:${p.sid}' : 'vod:${p.id}';
+
 class HomeScreen extends StatefulWidget {
   final Creds creds;
   final VoidCallback onReset, onChangeSelection;
@@ -1419,14 +1422,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           top: 0,
           left: 0,
           right: 0,
-          child: Container(
-            padding: EdgeInsets.fromLTRB(20 + pad.left, pad.top + 8, 20 + pad.right, 12),
-            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kBg.withOpacity(wide || !heroTab ? 0.97 : 0.72), kBg.withOpacity(0.0)])),
-            child: Row(children: [
-              if (wide) ...[SvgPicture.asset('assets/logo.svg', height: 46), const Spacer(), nav, const Spacer()] else Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(28, w: 750, ls: -0.035))),
-              _SettingsButton(onTap: _settings),
-            ]),
-          ),
+          // iPhone : grand titre sur un bord flou (le contenu se fond dessous en défilant), réglages dans un rond de verre
+          child: iosLook && !wide
+              ? SizedBox(
+                  height: pad.top + 66,
+                  child: Stack(fit: StackFit.expand, children: [
+                    const IosScrollEdge(shade: .82),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(20 + pad.left, pad.top + 6, 14 + pad.right, 8),
+                      child: Row(children: [
+                        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(31, w: 800, ls: -0.03))),
+                        const SizedBox(width: 10),
+                        IosGlassButton(glyph: const Ic('gear', size: 21), label: 'Réglages', onTap: _settings, size: 42, dim: false),
+                      ]),
+                    ),
+                  ]),
+                )
+              : Container(
+                  padding: EdgeInsets.fromLTRB(20 + pad.left, pad.top + 8, 20 + pad.right, 12),
+                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [kBg.withOpacity(wide || !heroTab ? 0.97 : 0.72), kBg.withOpacity(0.0)])),
+                  child: Row(children: [
+                    if (wide) ...[SvgPicture.asset('assets/logo.svg', height: 46), const Spacer(), nav, const Spacer()] else Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(28, w: 750, ls: -0.035))),
+                    if (iosLook) IosGlassButton(glyph: const Ic('gear', size: 21), label: 'Réglages', onTap: _settings, size: 42, dim: false) else _SettingsButton(onTap: _settings),
+                  ]),
+                ),
         ),
         // hors ligne : bannière sous l'en-tête (le cache et les téléchargements restent utilisables)
         Positioned(
@@ -1591,24 +1610,29 @@ T _memo<T>(String key, String sig, T Function() f) {
 Future<void> posterMenu(BuildContext context, Item it, {required VoidCallback open, required VoidCallback play}) async {
   final key = '${it.kind.name}:${it.id}';
   final fav = Store.isFav(key), seen = Store.isSeen(key);
-  CupertinoActionSheetAction act(BuildContext c, String label, String v) => CupertinoActionSheetAction(onPressed: () => Navigator.pop(c, v), child: Text(label));
-  final v = await showCupertinoModalPopup<String>(
-    context: context,
-    builder: (c) => CupertinoTheme(
-      data: const CupertinoThemeData(brightness: Brightness.dark),
-      child: CupertinoActionSheet(
-        title: mat.Text(it.title),
-        actions: [
-          if (it.kind == Kind.vod) act(c, 'Lire', 'play'),
-          act(c, 'Voir la fiche', 'open'),
-          act(c, fav ? 'Retirer de ma liste' : 'Ajouter à ma liste', 'fav'),
-          act(c, 'Bande-annonce', 'trailer'),
-          act(c, seen ? 'Marquer comme pas vu' : 'Déjà vu', 'seen'),
-        ],
-        cancelButton: act(c, 'Annuler', ''),
+  final String? v;
+  if (iosLook && liquidOn) {
+    v = await _glassPosterMenu(context, it, fav: fav, seen: seen);
+  } else {
+    CupertinoActionSheetAction act(BuildContext c, String label, String v) => CupertinoActionSheetAction(onPressed: () => Navigator.pop(c, v), child: Text(label));
+    v = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (c) => CupertinoTheme(
+        data: const CupertinoThemeData(brightness: Brightness.dark),
+        child: CupertinoActionSheet(
+          title: mat.Text(it.title),
+          actions: [
+            if (it.kind == Kind.vod) act(c, 'Lire', 'play'),
+            act(c, 'Voir la fiche', 'open'),
+            act(c, fav ? 'Retirer de ma liste' : 'Ajouter à ma liste', 'fav'),
+            act(c, 'Bande-annonce', 'trailer'),
+            act(c, seen ? 'Marquer comme pas vu' : 'Déjà vu', 'seen'),
+          ],
+          cancelButton: act(c, 'Annuler', ''),
+        ),
       ),
-    ),
-  );
+    );
+  }
   if (!context.mounted) return;
   switch (v) {
     case 'play':
@@ -1633,6 +1657,40 @@ Future<void> posterMenu(BuildContext context, Item it, {required VoidCallback op
         await nav.push(softRoute((_) => PlayerScreen(url: r.$1, audioUrl: r.$2, debug: true, title: '${it.title} · Bande-annonce')));
       }
   }
+}
+
+/// iPhone / iPad (verre liquide) : menu contextuel d'iOS 26 — l'affiche se soulève, grandit au centre de l'écran, les actions apparaissent dessous dans un plateau de verre
+Future<String?> _glassPosterMenu(BuildContext context, Item it, {required bool fav, required bool seen}) async {
+  final box = context.findRenderObject();
+  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+  final o = box.localToGlobal(Offset.zero);
+  final w = box.size.width;
+  final rect = Rect.fromLTWH(o.dx, o.dy, w, math.min(box.size.height, w * 1.5));      // l'image de l'affiche (sans le titre dessous)
+  final pw = math.min(230.0, MediaQuery.sizeOf(context).width * 0.56);
+  String? picked;
+  GlassContextMenuAction act(String label, IconData icon, String v) => GlassContextMenuAction(
+        icon: Icon(icon, size: 19),
+        iconPosition: GlassContextMenuIconPosition.trailing,
+        onPressed: () => picked = v,
+        child: Text(label),
+      );
+  await showGlassContextMenu<void>(
+    context: context,
+    targetRect: rect,
+    previewChild: netImage(it.icon, it.title, item: it, w: 600),
+    previewBuilder: (_) => SizedBox(width: pw, height: pw * 1.5, child: netImage(it.icon, it.title, item: it, w: 600)),
+    previewBorderRadius: 20,
+    rowBorderRadius: 15,
+    backgroundColor: kBg3,
+    actions: [
+      if (it.kind == Kind.vod) act('Lire', CupertinoIcons.play_fill, 'play'),
+      act('Voir la fiche', CupertinoIcons.info_circle, 'open'),
+      act(fav ? 'Retirer de ma liste' : 'Ajouter à ma liste', fav ? CupertinoIcons.checkmark_circle : CupertinoIcons.plus_circle, 'fav'),
+      act('Bande-annonce', CupertinoIcons.film, 'trailer'),
+      act(seen ? 'Marquer comme pas vu' : 'Déjà vu', seen ? CupertinoIcons.eye_slash : CupertinoIcons.eye, 'seen'),
+    ],
+  );
+  return picked;
 }
 
 class HomeTab extends StatelessWidget {
@@ -1704,11 +1762,25 @@ class HomeTab extends StatelessWidget {
     final sw = Device.tv ? 320.0 : (wide ? 330.0 : 256.0);
     final kid = Store.kid;
     final cont = kid ? <Prog>[] : dedupCont(Store.progress());     // mode enfant : pas de reprise ni de téléchargements des adultes
+    // iPhone / iPad : la carte « Continuer » montre l'image du film ou de la série, retrouvé dans le catalogue (jamais de recherche TMDB à l'aveugle)
+    final contItems = !iosLook || cont.isEmpty
+        ? const <String, Item>{}
+        : _memo('contItems', '${sig(vl)}#${sig(sl)}#${cont.map(_contItemKey).join(',')}', () {
+            final want = {for (final p in cont) _contItemKey(p)};
+            final m = <String, Item>{};
+            for (final i in vl?.rows ?? const <Item>[]) {
+              if (want.contains('vod:${i.id}')) m['vod:${i.id}'] = i;
+            }
+            for (final i in sl?.rows ?? const <Item>[]) {
+              if (want.contains('series:${i.id}')) m['series:${i.id}'] = i;
+            }
+            return m;
+          });
     final favs = Store.favs;
     final mylist = _memo('mylist', '${sig(vl)}#${sig(sl)}', () => [...?vl?.rows.where((i) => favs.contains('vod:${i.id}')), ...?sl?.rows.where((i) => favs.contains('series:${i.id}'))]);
     final secs = <String, Widget>{
       'hero': feat.isNotEmpty ? HeroBanner(items: feat.take(7).toList(), detailFor: detailFor, onPlay: onPlay, onInfo: onInfo) : SizedBox(height: pad.top + 70),
-      'continue': Builder(builder: (ctx) => Rail(title: 'Continuer à regarder', height: 150, count: cont.length, moreLabel: '', builder: (_, i) => ContinueCard(focusNode: _contNode(i), p: cont[i], onFocus: () => _spotProg(ctx, cont[i]), onTap: () => onResume(cont[i]), onRemove: () async {
+      'continue': Builder(builder: (ctx) => Rail(title: 'Continuer à regarder', height: iosLook ? ContinueCard.iosH(ctx) : 150, count: cont.length, moreLabel: '', builder: (_, i) => ContinueCard(focusNode: _contNode(i), p: cont[i], item: contItems[_contItemKey(cont[i])], onFocus: () => _spotProg(ctx, cont[i]), onTap: () => onResume(cont[i]), onRemove: () async {
             // appui long : confirmation avant de retirer (la position de lecture est conservée côté fiche tant qu'on ne relance pas)
             final ok = await appDialog<bool>(
               context: ctx,
@@ -2077,7 +2149,9 @@ class LibTab extends StatelessWidget {
       for (final t in themes) rail(t.value.$1, uniqueTitles(lb.inCats(t.value.$2.map((c) => c.id)).take(60)).take(16).toList(), more: () => _grid(context, t.value.$1, uniqueTitles(lb.inCats(t.value.$2.map((c) => c.id))))),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
-        child: PillButton(label: 'Tout parcourir', onTap: () => Navigator.push(context, softRoute((_) => BrowseScreen(lib: lb, onOpen: onOpen)))),
+        child: iosLook
+            ? IosActionButton(label: 'Tout parcourir', icon: CupertinoIcons.square_grid_2x2_fill, onTap: () => Navigator.push(context, softRoute((_) => BrowseScreen(lib: lb, onOpen: onOpen))))
+            : PillButton(label: 'Tout parcourir', onTap: () => Navigator.push(context, softRoute((_) => BrowseScreen(lib: lb, onOpen: onOpen)))),
       ),
     ]);
   }
@@ -2350,15 +2424,16 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Row(children: [
             RoundButton(size: 44, label: 'Retour', onTap: () => Navigator.pop(context), child: const Ic('back', size: 20)),
             const SizedBox(width: 14),
-            Text('Recherche', style: T(28, w: 750, ls: -0.035)),
+            Text('Recherche', style: iosLook ? T(32, w: 800, ls: -0.03) : T(28, w: 750, ls: -0.035)),
           ]),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: Container(
-            height: Device.tv ? null : 50,
+            height: Device.tv ? null : (iosLook ? 46 : 50),
             padding: Device.tv ? null : const EdgeInsets.symmetric(horizontal: 14),
-            decoration: Device.tv ? null : BoxDecoration(color: kGlass, borderRadius: BorderRadius.circular(16), border: Border.all(color: kEdge, width: 0.8)),
+            // iPhone / iPad : champ en capsule grise, comme la recherche d'iOS
+            decoration: Device.tv ? null : (iosLook ? const ShapeDecoration(color: Color(0x3D767680), shape: StadiumBorder()) : BoxDecoration(color: kGlass, borderRadius: BorderRadius.circular(16), border: Border.all(color: kEdge, width: 0.8))),
             child: Row(children: [
               if (!Device.tv) const Ic('search', size: 20, color: kMut),
               if (!Device.tv) const SizedBox(width: 10),
@@ -2433,6 +2508,28 @@ class _SearchScreenState extends State<SearchScreen> {
                                             if (mounted) setState(() {});
                                           }, child: const Text('Effacer')),
                                   ]),
+                                  if (iosLook)
+                                    for (final r in Store.recentSearches())
+                                      IosPress(
+                                        scale: 0.98,
+                                        onTap: () {
+                                          _tc.text = r;
+                                          _tc.selection = TextSelection.collapsed(offset: r.length);
+                                          setState(() => q = r);
+                                          _askPerson(r);
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(vertical: 13),
+                                          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0x1AFFFFFF), width: .5))),
+                                          child: Row(children: [
+                                            const Icon(CupertinoIcons.clock, size: 18, color: kMut),
+                                            const SizedBox(width: 12),
+                                            Expanded(child: Text(r, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(17, w: 450))),
+                                            const Icon(CupertinoIcons.chevron_forward, size: 15, color: kMut),
+                                          ]),
+                                        ),
+                                      )
+                                  else
                                   Wrap(spacing: 10, runSpacing: 10, children: [
                                     for (final r in Store.recentSearches())
                                       Device.tv
@@ -2540,7 +2637,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _group(String t) => _SubHead(t);
   /// interrupteur purement visuel : c'est toute la ligne qui bascule (un seul arrêt à la télécommande)
-  Widget _sw(bool v) => ExcludeFocus(child: IgnorePointer(child: Switch(value: v, activeColor: Colors.white, activeTrackColor: kAccent, onChanged: (_) {})));
+  Widget _sw(bool v) => ExcludeFocus(child: IgnorePointer(child: iosLook ? Switch.adaptive(value: v, activeColor: Colors.white, activeTrackColor: kAccent, onChanged: (_) {}) : Switch(value: v, activeColor: Colors.white, activeTrackColor: kAccent, onChanged: (_) {})));      // iPhone / iPad : l'interrupteur d'iOS
 
   Future<bool> _confirm(String title, String body, String action, {bool danger = false}) async {
     final v = await appDialog<bool>(
@@ -3229,12 +3326,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// groupe de lignes dans un cadre arrondi, séparées par un filet décalé
   Widget _box(List<Widget> rows) {
     final r = rows;
+    final rad = iosLook ? 20.0 : 14.0;      // iPhone / iPad : coins plus ronds, comme les listes groupées d'iOS 26
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(rad),
         child: Container(
-          decoration: BoxDecoration(color: kGlass, borderRadius: BorderRadius.circular(14), border: Border.all(color: kEdge, width: 0.8)),
+          decoration: BoxDecoration(color: kGlass, borderRadius: BorderRadius.circular(rad), border: Border.all(color: kEdge, width: 0.8)),
           child: Column(children: [
             for (var i = 0; i < r.length; i++) ...[
               if (i > 0) Divider(height: 0.5, thickness: 0.5, indent: 56, color: kEdge),
