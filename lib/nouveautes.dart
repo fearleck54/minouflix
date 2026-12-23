@@ -6,6 +6,7 @@ const kNews = <(String, List<String>)>[
     'Lecteur : commandes en verre (fermer, son, lecture, ±10 s), barre de progression fine à faire glisser, « En direct » avec l\'avancement du programme.',
     'Accueil : grand titre sur un bord flou, « Continuer à regarder » en grandes cartes avec l\'image du film, appui long sur une affiche : menu en verre avec aperçu. Fenêtres du bas flottantes et lisibles.',
     'Bande-annonce animée de la fiche : ne coupe plus ta musique, se joue une fois, en pause quand l\'appli passe en arrière-plan.',
+    'Réglages : les interrupteurs des sous-pages bougent bien quand on les touche (dont la bande-annonce sur la fiche).',
   ]),
   ('Version 399', [
     'Films et épisodes : démarrage en 2 s et reprise bien plus rapide après une coupure ; débit et temps restant affichés pendant le chargement.',
