@@ -780,7 +780,8 @@ class LogoBox extends StatelessWidget {
               color: dark ? null : kBg3,
             ),
             padding: EdgeInsets.symmetric(horizontal: w * .07, vertical: h * .09),
-            child: url.isEmpty ? const Icon(Icons.tv, color: Colors.white38) : netImage(url, '', fit: BoxFit.contain),
+            // décodé à la taille de la case (×3 : écrans denses) et non à 520 px : une liste de chaînes ne remplit plus le cache d'images au détriment des affiches
+            child: url.isEmpty ? const Icon(Icons.tv, color: Colors.white38) : netImage(url, '', fit: BoxFit.contain, w: (w * 3).round()),
           );
         },
       );

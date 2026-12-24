@@ -316,7 +316,7 @@ class _PauseScreenState extends State<PauseScreen> {
                         initialData: knownDarkLogo(logo),
                         builder: (_, d) {
                           if (!d.hasData) return SizedBox(height: tv ? 90 : 64);
-                          Widget im = CachedNetworkImage(imageUrl: logo, height: tv ? 90 : 64, fit: BoxFit.contain, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => big);
+                          Widget im = CachedNetworkImage(imageUrl: logo, height: tv ? 90 : 64, memCacheHeight: ((tv ? 90 : 64) * MediaQuery.devicePixelRatioOf(context)).round(), fit: BoxFit.contain, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => big);
                           if (d.data == true) im = ColorFiltered(colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn), child: im);
                           return im;
                         },

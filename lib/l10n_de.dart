@@ -1169,4 +1169,7 @@ const Map<String, String> kDe = {
   'Identifiants refusés par le fournisseur (code {}).': 'Zugangsdaten vom Anbieter abgelehnt (Code {}).',
   'Serveur injoignable ({}) : vérifie l\'adresse du serveur et ta connexion Internet.': 'Server nicht erreichbar ({}): Prüfe die Serveradresse und deine Internetverbindung.',
   '{} (matériel)': '{} (Hardware)',
+  'Pas encore de films ni de séries': 'Noch keine Filme oder Serien',
+  'Ta source ne propose que des chaînes en direct pour l\'instant. Pour ajouter des films et des séries, coche leurs catégories dans Réglages › Catégories.': 'Deine Quelle bietet vorerst nur Live-Sender. Um Filme und Serien hinzuzufügen, hake ihre Kategorien unter Einstellungen › Kategorien an.',
+  'Voir les chaînes': 'Sender ansehen',
 };

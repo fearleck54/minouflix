@@ -6,7 +6,7 @@ import 'package:minouflix/perf.dart';
 import 'package:minouflix/screens.dart' show GridScreen, LoginScreen;
 import 'package:minouflix/store.dart';
 import 'package:minouflix/ui.dart';
-import 'package:minouflix/xtream.dart' show Creds;
+import 'package:minouflix/xtream.dart' show Cat, Creds, Kind, smallSourcePick;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// passe de finition (24/12) : sélection visible sur les boutons blancs, cases de chargement
@@ -65,6 +65,14 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(find.text('Cette sélection est vide chez ton fournisseur.'), findsOneWidget);
     expect(find.textContaining('Collection'), findsNothing);
+  });
+
+  test('petite playlist (groupes sans langue) : les catégories du type voulu sont cochées, jamais les adultes', () {
+    const cats = [Cat('1', 'Films libres de droits'), Cat('2', 'Films du domaine public'), Cat('3', 'XXX adultes')];
+    expect(smallSourcePick(Kind.vod, cats, ['films', 'live']), {'1', '2'});
+    expect(smallSourcePick(Kind.vod, cats, ['live']), isEmpty, reason: 'films non demandés');
+    expect(smallSourcePick(Kind.vod, cats, const []), {'1', '2'}, reason: 'sans goûts : tout ce qui est permis');
+    expect(smallSourcePick(Kind.vod, [for (var i = 0; i < 13; i++) Cat('$i', 'Groupe $i')], ['films']), isEmpty, reason: 'grande source : la règle habituelle décide');
   });
 
   testWidgets('retour sur l\'écran de la source (depuis les questions de configuration) : la playlist déjà validée est reprise, rien à retaper', (t) async {

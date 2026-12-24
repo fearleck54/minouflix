@@ -1169,4 +1169,7 @@ const Map<String, String> kPt = {
   'Identifiants refusés par le fournisseur (code {}).': 'Credenciais recusadas pelo fornecedor (código {}).',
   'Serveur injoignable ({}) : vérifie l\'adresse du serveur et ta connexion Internet.': 'Servidor inacessível ({}): verifica o endereço do servidor e a tua ligação à Internet.',
   '{} (matériel)': '{} (hardware)',
+  'Pas encore de films ni de séries': 'Ainda não há filmes nem séries',
+  'Ta source ne propose que des chaînes en direct pour l\'instant. Pour ajouter des films et des séries, coche leurs catégories dans Réglages › Catégories.': 'Por agora a tua fonte só oferece canais em direto. Para adicionar filmes e séries, marca as categorias deles em Definições › Categorias.',
+  'Voir les chaînes': 'Ver os canais',
 };

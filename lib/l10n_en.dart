@@ -1169,4 +1169,7 @@ const Map<String, String> kEn = {
   'Identifiants refusés par le fournisseur (code {}).': 'Credentials rejected by the provider (code {}).',
   'Serveur injoignable ({}) : vérifie l\'adresse du serveur et ta connexion Internet.': 'Server unreachable ({}): check the server address and your internet connection.',
   '{} (matériel)': '{} (hardware)',
+  'Pas encore de films ni de séries': 'No movies or series yet',
+  'Ta source ne propose que des chaînes en direct pour l\'instant. Pour ajouter des films et des séries, coche leurs catégories dans Réglages › Catégories.': 'Your source only offers live channels for now. To add movies and series, tick their categories in Settings › Categories.',
+  'Voir les chaînes': 'See channels',
 };

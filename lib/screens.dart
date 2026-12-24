@@ -235,6 +235,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         // sélection actuelle si elle existe, sinon pré-cochage resserré (français, sans VOSTFR, vieilles années, décalé…)
         final cur = Store.selection(k);
         picked[k] = cur != null && cur.isNotEmpty ? {for (final c in l) if (cur.contains(c.id)) c.id} : {for (final c in l) if (suggested(k, c.name)) c.id};
+        // petite playlist dont les groupes ne disent pas leur langue (« Films libres de droits ») : sans cela, les films voulus restaient décochés et l'accueil vide
+        if ((cur == null || cur.isEmpty) && picked[k]!.isEmpty) picked[k] = {...smallSourcePick(k, l, OnbPrefs.tastes)};
         if (mounted) setState(() {});
       }
       // on commence par le type que l'utilisateur a mis en premier au parcours de configuration
@@ -2006,9 +2008,23 @@ class HomeTab extends StatelessWidget {
     };
     // sections choisies dans Réglages › Écran d'accueil (ordre et affichage) ; la grande affiche reste en tête
     final hid = Store.homeHidden();
+    // source sans films ni séries (que du direct) et rien à reprendre : l'accueil n'était qu'un écran vide ; il explique et mène aux chaînes
+    final liveOnly = (vl?.rows.isEmpty ?? true) && (sl?.rows.isEmpty ?? true) && !busy.contains(Kind.vod) && !busy.contains(Kind.series) && mine.isEmpty && cont.isEmpty && chans.isNotEmpty;
+    final liveTab = Store.tabsVisible(kid: kid).contains(1);
     return ListView(cacheExtent: Device.tv ? 1100 : (isPc ? 1400 : 2600), padding: EdgeInsets.only(bottom: Device.tv ? 400 : (wide ? 40 : 110)), children: [      // téléphone : les rangées voisines restent construites (pas de saut de page en remontant)
       // plus de grande affiche nulle part ; l'ordre est celui choisi dans Réglages › Personnaliser › Écran d'accueil (Top 10 en tête par défaut)
       if (Device.tv) const SizedBox.shrink() else if (wide) const SizedBox(height: 8) else SizedBox(height: pad.top + 70),
+      if (liveOnly)
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 8),
+          child: EmptyState(
+            icon: Icons.live_tv_rounded,
+            title: 'Pas encore de films ni de séries',
+            sub: 'Ta source ne propose que des chaînes en direct pour l\'instant. Pour ajouter des films et des séries, coche leurs catégories dans Réglages › Catégories.',
+            action: liveTab ? 'Voir les chaînes' : null,
+            onAction: liveTab ? () => onTab(1) : null,
+          ),
+        ),
       for (final id in Store.homeOrder())
         if (id != 'hero' && !hid.contains(id)) secs[id] ?? const SizedBox.shrink(),
     ]);

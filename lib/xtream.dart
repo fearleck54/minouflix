@@ -680,9 +680,25 @@ bool looksFrenchStrict(String name) => _frStrictRx.hasMatch(name);
 
 /// pré-cochage resserré : français (ou anglais si choisi au parcours de configuration), sans les rayons rarement regardés (VOSTFR, caméra, vieilles années, décalé, outre-mer, adultes)
 /// Avec les goûts du parcours de configuration : seuls les types voulus sont cochés ; enfants et documentaires ajoutent leurs catégories.
+/// catégorie pour adultes : jamais cochée d'office
+bool adultCat(String name) => RegExp(r'adult|xxx|\+18|18\+|porn|erotique').hasMatch(norm(catLabel(name)));
+
+/// petite source (playlist M3U de quelques groupes) : un type voulu dont aucune catégorie n'a été retenue (noms sans langue reconnaissable)
+/// reçoit toutes ses catégories, hors adultes ; au-delà de 12 catégories, la règle habituelle reste seule juge
+Set<String> smallSourcePick(Kind k, List<Cat> cats, List<String> tastes) {
+  if (cats.isEmpty || cats.length > 12) return const {};
+  final wanted = tastes.isEmpty ||
+      switch (k) {
+        Kind.vod => tastes.any(const {'films', 'kids', 'docs'}.contains),
+        Kind.series => tastes.any(const {'series', 'kids', 'docs'}.contains),
+        Kind.live => tastes.any(const {'live', 'sport'}.contains),
+      };
+  return wanted ? {for (final c in cats) if (!adultCat(c.name)) c.id} : const {};
+}
+
 bool suggested(Kind k, String name) {
   final n = norm(catLabel(name));
-  if (RegExp(r'adult|xxx|\+18|18\+|porn|erotique').hasMatch(n)) return false;
+  if (adultCat(name)) return false;
   final pr = OnbPrefs.active ? OnbPrefs.tastes : const <String>[];
   final ver = pr.isEmpty ? const <String>[] : OnbPrefs.ver;
   final okLang = pr.isEmpty ? looksFrenchStrict(name) : looksLang(L.lang, name, looksFrenchStrict);

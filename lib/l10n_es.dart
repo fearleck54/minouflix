@@ -1169,4 +1169,7 @@ const Map<String, String> kEs = {
   'Identifiants refusés par le fournisseur (code {}).': 'Credenciales rechazadas por el proveedor (código {}).',
   'Serveur injoignable ({}) : vérifie l\'adresse du serveur et ta connexion Internet.': 'Servidor inaccesible ({}): comprueba la dirección del servidor y tu conexión a Internet.',
   '{} (matériel)': '{} (hardware)',
+  'Pas encore de films ni de séries': 'Aún no hay películas ni series',
+  'Ta source ne propose que des chaînes en direct pour l\'instant. Pour ajouter des films et des séries, coche leurs catégories dans Réglages › Catégories.': 'Por ahora tu fuente solo ofrece canales en directo. Para añadir películas y series, marca sus categorías en Ajustes › Categorías.',
+  'Voir les chaînes': 'Ver los canales',
 };
