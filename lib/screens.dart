@@ -1729,8 +1729,9 @@ class HomeTab extends StatelessWidget {
         return TvCinemaHome(initial: _lead().$1, builder: (pw) => Builder(builder: (cc) => _build(cc, tvPw: pw)));
       });
 
-  /// visuel à l'arrivée = premier titre de la première rangée affichée ; (null, rangée) si elle se remplit plus tard (Top 10, À l'affiche)
-  (Item?, String?) _lead() {
+  /// visuel à l'arrivée = premier titre de la première rangée affichée ; (null, rangée) tant qu'elle n'est pas remplie (Top 10, À l'affiche).
+  /// [tetes] : premier titre de ces rangées une fois remplies, null si elle reste vide (on passe alors à la suivante)
+  (Item?, String?) _lead([Map<String, Item?> tetes = const {}]) {
     final vl = libs[Kind.vod], sl = libs[Kind.series];
     final rows = [...?vl?.rows, ...?sl?.rows];
     Item? find(String key) => rows.where((i) => '${i.kind.name}:${i.id}' == key).firstOrNull;
@@ -1749,7 +1750,8 @@ class HomeTab extends StatelessWidget {
           final favs = Store.favs;
           it = rows.where((i) => favs.contains('${i.kind.name}:${i.id}')).firstOrNull;
         case 'top10' || 'affiche':
-          return (null, id);
+          if (!tetes.containsKey(id)) return (null, id);
+          it = tetes[id];
         case 'recent':
           it = vl?.recent.firstOrNull;
         case 'recentS':
@@ -1780,6 +1782,7 @@ class HomeTab extends StatelessWidget {
     final vl = libs[Kind.vod], sl = libs[Kind.series];
     if ((vl?.rows.isEmpty ?? true) && (sl?.rows.isEmpty ?? true) && chans.isEmpty) return busy.isNotEmpty ? const Center(child: SkeletonPage()) : const EmptyState(icon: Icons.inbox_rounded, title: 'Rien à afficher pour l\'instant', sub: 'Aucun titre reçu du fournisseur. Vérifie ta connexion, ou change les catégories à charger dans les réglages.');
     final rv = vl?.recent ?? <Item>[], rs = sl?.recent ?? <Item>[];
+    final tetes = <String, Item?>{};
     // grande affiche : récents bien notés, films et séries en alternance
     final feat = <Item>[];
     final a = rv.where((i) => i.rating >= 6).take(4).toList(), b = rs.where((i) => i.rating >= 6).take(3).toList();
@@ -1958,7 +1961,8 @@ class HomeTab extends StatelessWidget {
           if (!s.hasData && s.connectionState != ConnectionState.done) return HomeSkel(w: pw, h: ph, n: 7);     // trame grisée : pas de liste provisoire qui change une seconde plus tard
           final tr = trendTop(s.data ?? const [], vl, sl);
           final l = tr.isNotEmpty ? tr : top;
-          if (tvPw != null && _lead().$2 == 'top10') _spotLead(rc, l.firstOrNull);
+          tetes['top10'] = l.firstOrNull;
+          if (tvPw != null) _spotLead(rc, _lead(tetes).$1);
           return Rail(title: 'Top 10 cette semaine', height: ph, count: l.length, moreLabel: '', builder: (_, i) => Top10Card(rank: i + 1, item: l[i], width: pw, onTap: () => onOpen(l[i])));
         },
       ),
@@ -1975,7 +1979,8 @@ class HomeTab extends StatelessWidget {
             if (hit != null && hit.icon.isNotEmpty && seen.add(hit.id)) l.add(hit);
             if (l.length >= 18) break;
           }
-          if (tvPw != null && _lead().$2 == 'affiche') _spotLead(rc, l.firstOrNull ?? rv.firstOrNull);
+          tetes['affiche'] = l.firstOrNull;
+          if (tvPw != null) _spotLead(rc, _lead(tetes).$1);
           return Rail(title: 'À l\'affiche', height: ph, count: l.length, moreLabel: '', builder: (_, i) => Poster(item: l[i], width: pw, onTap: () => onOpen(l[i])));
         },
       ),
