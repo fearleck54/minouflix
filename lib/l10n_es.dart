@@ -970,4 +970,11 @@ const Map<String, String> kEs = {
   'Ton appareil a {} Go de mémoire · modifiable plus tard dans Réglages': 'Tu dispositivo tiene {} GB de memoria · puedes cambiarlo luego en Ajustes',
   'Modifiable plus tard dans Réglages': 'Puedes cambiarlo luego en Ajustes',
   'Base quasi noire, grandes lueurs douces et bords assombris. Avec « Fond animé », les lueurs dérivent très lentement.': 'Base casi negra, grandes resplandores suaves y bordes oscurecidos. Con « Fondo animado » se mueven muy despacio.',
+  'Accueil : logo du titre, lueur et fondus enchaînés': 'Inicio: logo del título, resplandor y fundidos',
+  'Halo et reflet sur l\'affiche sélectionnée': 'Halo y reflejo en el póster seleccionado',
+  'Transitions cinéma, fiches et épisodes en cascade': 'Transiciones de cine, fichas y episodios en cascada',
+  'Image du haut en profondeur au défilement': 'Imagen superior con profundidad al desplazar',
+  'Écran de pause avec le titre et le résumé': 'Pantalla de pausa con título y sinopsis',
+  'Tu regardes': 'Estás viendo',
+  'En pause': 'En pausa',
 };

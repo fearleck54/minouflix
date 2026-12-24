@@ -4,6 +4,9 @@ const kNews = <(String, List<String>)>[
   ('Version 411', [
     'Android : la qualité d’affichage se choisit au premier lancement ; à la télé, les 3 niveaux sont côte à côte.',
     'Fond de l’appli sans grain.',
+    'Premium : écran de pause avec le titre et le résumé, quelques secondes après une pause.',
+    'Premium à la télé : à l’accueil, logo du titre, lueur à la couleur de l’image et fondu d’un titre à l’autre ; reflet de lumière sur l’affiche sélectionnée ; fiche qui apparaît en cascade.',
+    'Premium au téléphone : l’image du haut défile en profondeur.',
   ]),
   ('Version 410', [
     'Android : nouveau réglage « Qualité d’affichage » (Léger, Standard, Premium), avec le niveau recommandé pour ton appareil.',

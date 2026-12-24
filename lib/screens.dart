@@ -38,6 +38,7 @@ import 'subs.dart';
 import 'perso.dart';
 import 'ouvoir.dart';
 import 'cinema.dart';
+import 'effects.dart' show PauseScreen, Rise, ScrollParallax;
 import 'episodes.dart';
 import 'store.dart';
 import 'account_ui.dart';
@@ -4292,6 +4293,12 @@ class _DetailScreenState extends State<DetailScreen> {
       if (vs.length > 1 && !wide) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: _verButton(vs, cur)),
       ];
 
+  /// Premium (téléphone) : l'image du haut défile moins vite que la fiche
+  Widget _depth(bool wide, Widget w) => Perf.rich && !wide && !widget.popup ? ScrollParallax(child: w) : w;
+
+  /// Premium (télé) : apparition en cascade ; autres niveaux : inchangé
+  Widget _rise(int step, Widget w) => Perf.rich && !MediaQuery.of(context).disableAnimations ? Rise(on: _fReady, step: step, child: w) : w;
+
   @override
   Widget build(BuildContext context) {
     // mode enfant : un contenu classé -12 ou plus (TMDB) n'est pas montré
@@ -4435,9 +4442,9 @@ class _DetailScreenState extends State<DetailScreen> {
             height: wide ? (it.kind == Kind.series ? (MediaQuery.sizeOf(context).height * 0.58).clamp(310.0, 620.0) : (MediaQuery.sizeOf(context).height * 0.78).clamp(420.0, 760.0)) : (widget.popup && MediaQuery.sizeOf(context).width >= 700 ? MediaQuery.sizeOf(context).height * 0.44 : 300 + top),
             child: Stack(fit: StackFit.expand, children: [
               if (_hero == null)
-                fadeBackdrop(bd, _fReady ? it.icon : '')
+                _depth(wide, fadeBackdrop(bd, _fReady ? it.icon : ''))
               else
-                Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: fadeBackdrop(bd, _fReady ? it.icon : '')),
+                Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: _depth(wide, fadeBackdrop(bd, _fReady ? it.icon : ''))),
               DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .3, .72, 1], colors: widget.popup ? const [Color(0x8006080D), Color(0x0006080D), Color(0x7006080D), Color(0x2206080D)] : const [Color(0x8006080D), Color(0x0006080D), Color(0xB306080D), kBg]))),
               if (wide)
                 Positioned(
@@ -4451,13 +4458,14 @@ class _DetailScreenState extends State<DetailScreen> {
                       child: AnimatedOpacity(
                         opacity: _fReady ? 1 : 0,
                         duration: const Duration(milliseconds: 260),
+                        // Premium : titre, informations, résumé et boutons arrivent en cascade une fois la fiche prête (structure fixe : la sélection ne bouge pas)
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        TitleLogo(ready: _fReady, url: fi != null && fi.logo.isNotEmpty ? tmImg(fi.logo, 'w500') : '', title: fi != null && fi.title.isNotEmpty ? fi.title : it.title, big: true, wide: true),
+                        _rise(0, TitleLogo(ready: _fReady, url: fi != null && fi.logo.isNotEmpty ? tmImg(fi.logo, 'w500') : '', title: fi != null && fi.title.isNotEmpty ? fi.title : it.title, big: true, wide: true)),
                         const SizedBox(height: 12),
-                        Text([...meta, if (fi != null && fi.cert.isNotEmpty) fi.cert == 'U' ? 'Tout public' : '-${fi.cert}'].join('  ·  '), style: T(16, w: 600, color: const Color(0xFFC4CBD9))),
-                        if (plotText.isNotEmpty) ...[const SizedBox(height: 10), Text(plotText, maxLines: it.kind == Kind.series ? 2 : 4, overflow: TextOverflow.ellipsis, style: T(16.5, w: 400, color: const Color(0xFFDFE5F0), h: 1.4))],
+                        _rise(1, Text([...meta, if (fi != null && fi.cert.isNotEmpty) fi.cert == 'U' ? 'Tout public' : '-${fi.cert}'].join('  ·  '), style: T(16, w: 600, color: const Color(0xFFC4CBD9)))),
+                        if (plotText.isNotEmpty) ...[const SizedBox(height: 10), _rise(2, Text(plotText, maxLines: it.kind == Kind.series ? 2 : 4, overflow: TextOverflow.ellipsis, style: T(16.5, w: 400, color: const Color(0xFFDFE5F0), h: 1.4)))],
                         const SizedBox(height: 22),
-                        wideActions,
+                        _rise(3, wideActions),
                       ]),
                       ),
                     ),
@@ -7240,6 +7248,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               ),
             ),
           ),
+          // Premium : écran de pause (titre et résumé sur l'image assombrie), seulement quand rien d'autre n'est affiché
+          if (Perf.rich && !_live && (Device.tv || _touch))
+            Positioned.fill(
+              child: PauseScreen(
+                playing: player.stream.playing as Stream<bool>,
+                initial: player.state.playing == true,
+                idle: !_tvUi && !_syncMode && _fail == null && _nextIn == 0 && !_stillAsk && !_statsOn && _skipLabel == null && _gHint.isEmpty,
+                ready: () => player.state.position > const Duration(seconds: 3) && player.state.buffering != true,
+                title: _title,
+                fiche: widget.tmdb,
+              ),
+            ),
           if (_iosUi && !_syncMode) _iosOverlay() else if ((Device.tv || _touch) && _tvUi && !_syncMode) _tvOverlay(),
           if (!Device.tv && !_touch && !_syncMode) Positioned(
             top: MediaQuery.paddingOf(context).top + 8,

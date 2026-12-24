@@ -6,9 +6,10 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'effects.dart';
+import 'l10n.dart' show L;
 import 'perf.dart';
 import 'tmdb.dart';
-import 'ui.dart' show FocusCard, T, kBg, kMut;
+import 'ui.dart' show FocusCard, T, kAccent, kBg, kMut, isDarkLogo;
 import 'xtream.dart';
 
 class TvCinema extends InheritedWidget {
@@ -165,6 +166,32 @@ class _PanelState extends State<_Panel> {
   Widget build(BuildContext context) {
     final it = shown;
     if (it == null) return const SizedBox.shrink();
+    final rich = Perf.rich && !MediaQuery.of(context).disableAnimations;
+    final body = _body(it, rich);
+    if (!rich) return body;
+    // Premium : fondu enchaîné d'un titre à l'autre, et lueur à la couleur de l'image (elle glisse d'une couleur à l'autre)
+    return Stack(fit: StackFit.expand, children: [
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 450),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, if (cur != null) cur]),
+        child: KeyedSubtree(key: ValueKey('${it.kind.name}:${it.id}'), child: body),
+      ),
+      FutureBuilder<Fiche?>(
+        future: fiche,
+        builder: (_, s) {
+          final f = s.connectionState == ConnectionState.done ? s.data : null;
+          return AmbientWash(url: f != null && f.bg.isNotEmpty ? tmImg(f.bg, 'w780') : it.icon, strength: 0.32);
+        },
+      ),
+    ]);
+  }
+
+  /// Premium : le texte du nouveau titre monte doucement en apparaissant
+  Widget _rise(bool rich, Widget w) => rich ? Appear(step: 0, child: w) : w;
+
+  Widget _body(Item it, bool rich) {
     return FutureBuilder<Fiche?>(
       future: fiche,
       builder: (_, s) {
@@ -175,6 +202,7 @@ class _PanelState extends State<_Panel> {
           if (it.rating >= 1 && it.rating < 9.5) '★ ${it.rating.toStringAsFixed(1)}',
           if (f != null && f.genres.isNotEmpty) f.genres.take(2).join(', '),
         ].join('  ·  ');
+        final title = Text(f != null && f.title.isNotEmpty ? f.title : it.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(30, w: 850, ls: -0.03, h: 1.05));
         return Stack(fit: StackFit.expand, children: [
           if (bg.isNotEmpty)
             Align(
@@ -195,16 +223,39 @@ class _PanelState extends State<_Panel> {
             height: widget.textH,
             width: MediaQuery.sizeOf(context).width * 0.46,
             child: ClipRect(
-              child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Flexible(child: Text(f != null && f.title.isNotEmpty ? f.title : it.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(30, w: 850, ls: -0.03, h: 1.05))),
+              child: _rise(rich, Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (rich && it.isNew) ...[
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(6)), child: Text(L.tr(it.kind == Kind.series ? 'Nouvel épisode' : 'Nouveau'), style: T(11.5, w: 750, ls: 0.02))),
+                  const SizedBox(height: 8),
+                ],
+                Flexible(child: rich && f != null && f.logo.isNotEmpty ? _Logo(url: tmImg(f.logo, 'w500'), h: widget.textH < 170 ? 52 : 68, fallback: title) : title),
                 if (meta.isNotEmpty) ...[const SizedBox(height: 6), Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(14, w: 550, color: kMut))],
                 if (f != null && f.plot.isNotEmpty) ...[const SizedBox(height: 6), Text(f.plot, maxLines: widget.textH < 170 ? 2 : 3, overflow: TextOverflow.ellipsis, style: T(14.5, w: 400, color: const Color(0xFFDFE5F0), h: 1.35))],
                 const SizedBox(height: 4),
-              ]),
+              ])),
             ),
           ),
         ]);
       },
     );
   }
+}
+
+/// Premium : logo du titre (TMDB) à la place du texte, comme sur les grands services ; logo sombre passé en blanc, texte si l'image manque
+class _Logo extends StatelessWidget {
+  final String url;
+  final double h;
+  final Widget fallback;
+  const _Logo({required this.url, required this.h, required this.fallback});
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+        future: isDarkLogo(url),
+        builder: (_, d) {
+          if (d.connectionState != ConnectionState.done) return SizedBox(height: h);
+          Widget im = CachedNetworkImage(imageUrl: url, height: h, memCacheHeight: (h * MediaQuery.devicePixelRatioOf(context)).round(), fit: BoxFit.contain, alignment: Alignment.centerLeft, fadeInDuration: const Duration(milliseconds: 250), errorWidget: (_, __, ___) => fallback);
+          if (d.data == true) im = ColorFiltered(colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn), child: im);
+          return Align(alignment: Alignment.bottomLeft, child: im);
+        },
+      );
 }

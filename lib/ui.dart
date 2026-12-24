@@ -103,6 +103,8 @@ class FocusCard extends StatefulWidget {
 class _FocusCardState extends State<FocusCard> {
   bool focused = false, pressed = false, _long = false, _down = false;
   Color? _halo;
+  int _sweeps = 0;      // Premium (télé) : reflet qui traverse l'affiche à chaque arrivée de la sélection
+  bool get _sweep => Perf.rich && Device.tv && widget.glow.isNotEmpty && widget.ring;
   @override
   void didUpdateWidget(FocusCard old) {
     super.didUpdateWidget(old);
@@ -393,7 +395,10 @@ class _FocusCardState extends State<FocusCard> {
         focusNode: _node,
         autofocus: widget.autofocus,
         onFocusChange: (f) {
-          setState(() => focused = f);
+          setState(() {
+            focused = f;
+            if (f && _sweep) _sweeps++;
+          });
           if (f) {
             _current = this;
             _loadHalo();
@@ -473,6 +478,8 @@ class _FocusCardState extends State<FocusCard> {
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: cine && focused ? Border.all(color: const Color(0x4DFFFFFF), width: 4, strokeAlign: BorderSide.strokeAlignOutside) : null, boxShadow: Perf.rich && focused && widget.glow.isNotEmpty ? [BoxShadow(color: (_halo ?? Colors.white).withOpacity(0.75), blurRadius: 30, spreadRadius: 2), const BoxShadow(color: Color(0xCC000000), blurRadius: 24, offset: Offset(0, 16))] : null),
               child: Stack(fit: StackFit.passthrough, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(widget.radius), clipBehavior: Perf.lite ? Clip.hardEdge : Clip.antiAlias, child: RepaintBoundary(child: widget.child)),
+                if (focused && _sweep && !MediaQuery.of(context).disableAnimations)
+                  Positioned.fill(child: IgnorePointer(child: ClipRRect(borderRadius: BorderRadius.circular(widget.radius), child: Sheen(key: ValueKey(_sweeps))))),
                 if (widget.ring && focused)
                   Positioned.fill(
                     child: IgnorePointer(
@@ -1258,7 +1265,8 @@ class _Slide extends StatelessWidget {
           final meta = [item.kind == Kind.series ? 'Série' : 'Film', if (d != null && d.year.isNotEmpty) d.year else if (item.year.isNotEmpty) item.year, if (item.rating >= 1) '★ ${item.rating.toStringAsFixed(1)}'].join('  ·  ');
           final plot = f != null && f.plot.isNotEmpty ? f.plot : (d?.plot ?? '');
           return Stack(fit: StackFit.expand, children: [
-            Perf.lite || Perf.rich ? fadeBackdrop(img, item.icon) : Opacity(opacity: 0.92, child: fadeBackdrop(img, item.icon)),
+            // Premium (téléphone) : l'image défile moins vite que la page
+            Perf.lite ? fadeBackdrop(img, item.icon) : (Perf.rich ? (Device.tv ? fadeBackdrop(img, item.icon) : ScrollParallax(child: fadeBackdrop(img, item.icon))) : Opacity(opacity: 0.92, child: fadeBackdrop(img, item.icon))),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .22, .42, .97], colors: [Color(0x6606080D), Color(0x0006080D), Color(0x0006080D), kBg]))),
             Padding(
               padding: EdgeInsets.fromLTRB(20, 0, wide ? 400 : 20, 34),

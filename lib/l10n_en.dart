@@ -970,4 +970,11 @@ const Map<String, String> kEn = {
   'Ton appareil a {} Go de mémoire · modifiable plus tard dans Réglages': 'Your device has {} GB of memory · you can change this later in Settings',
   'Modifiable plus tard dans Réglages': 'You can change this later in Settings',
   'Base quasi noire, grandes lueurs douces et bords assombris. Avec « Fond animé », les lueurs dérivent très lentement.': 'Near-black base, large soft glows and darkened edges. With “Animated background” the glows drift very slowly.',
+  'Accueil : logo du titre, lueur et fondus enchaînés': 'Home: title logo, glow and crossfades',
+  'Halo et reflet sur l\'affiche sélectionnée': 'Glow and light sweep on the selected poster',
+  'Transitions cinéma, fiches et épisodes en cascade': 'Cinema transitions, cascading details and episodes',
+  'Image du haut en profondeur au défilement': 'Header image with depth when scrolling',
+  'Écran de pause avec le titre et le résumé': 'Pause screen with title and synopsis',
+  'Tu regardes': 'You\'re watching',
+  'En pause': 'Paused',
 };

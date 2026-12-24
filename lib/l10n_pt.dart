@@ -970,4 +970,11 @@ const Map<String, String> kPt = {
   'Ton appareil a {} Go de mémoire · modifiable plus tard dans Réglages': 'O seu aparelho tem {} GB de memória · pode mudar depois nas Definições',
   'Modifiable plus tard dans Réglages': 'Pode mudar depois nas Definições',
   'Base quasi noire, grandes lueurs douces et bords assombris. Avec « Fond animé », les lueurs dérivent très lentement.': 'Base quase preta, grandes brilhos suaves e bordas escurecidas. Com « Fundo animado » os brilhos movem-se bem devagar.',
+  'Accueil : logo du titre, lueur et fondus enchaînés': 'Início: logo do título, brilho e transições suaves',
+  'Halo et reflet sur l\'affiche sélectionnée': 'Halo e reflexo no pôster selecionado',
+  'Transitions cinéma, fiches et épisodes en cascade': 'Transições de cinema, fichas e episódios em cascata',
+  'Image du haut en profondeur au défilement': 'Imagem do topo com profundidade ao rolar',
+  'Écran de pause avec le titre et le résumé': 'Ecrã de pausa com título e sinopse',
+  'Tu regardes': 'Estás a ver',
+  'En pause': 'Em pausa',
 };

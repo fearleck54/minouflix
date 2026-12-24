@@ -970,4 +970,11 @@ const Map<String, String> kDe = {
   'Ton appareil a {} Go de mémoire · modifiable plus tard dans Réglages': 'Dein Gerät hat {} GB Speicher · später in den Einstellungen änderbar',
   'Modifiable plus tard dans Réglages': 'Später in den Einstellungen änderbar',
   'Base quasi noire, grandes lueurs douces et bords assombris. Avec « Fond animé », les lueurs dérivent très lentement.': 'Fast schwarzer Grund, große weiche Lichter und dunkle Ränder. Mit „Animierter Hintergrund“ wandern sie sehr langsam.',
+  'Accueil : logo du titre, lueur et fondus enchaînés': 'Start: Titellogo, Leuchten und Überblendungen',
+  'Halo et reflet sur l\'affiche sélectionnée': 'Leuchten und Lichtreflex auf dem gewählten Poster',
+  'Transitions cinéma, fiches et épisodes en cascade': 'Kino-Übergänge, Details und Folgen in Kaskade',
+  'Image du haut en profondeur au défilement': 'Kopfbild mit Tiefe beim Scrollen',
+  'Écran de pause avec le titre et le résumé': 'Pausenbildschirm mit Titel und Inhalt',
+  'Tu regardes': 'Du schaust',
+  'En pause': 'Pausiert',
 };
