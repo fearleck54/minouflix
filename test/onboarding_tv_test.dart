@@ -116,7 +116,7 @@ void main() {
   });
 
   testWidgets('premier lancement Android télé : la qualité d\'affichage se choisit après la langue', (t) async {
-    t.view.physicalSize = const Size(960, 540);
+    t.view.physicalSize = const Size(1920, 1080);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     Perf.android = true;
