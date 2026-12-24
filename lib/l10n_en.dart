@@ -1143,4 +1143,7 @@ const Map<String, String> kEn = {
   'Interface soignée : sombre, lisible à trois mètres, animations douces.': 'Polished interface: dark, readable from three meters, smooth animations.',
   'Respect de ta vie privée : tes identifiants restent chiffrés avec ton mot de passe, illisibles par le serveur.': 'Your privacy respected: your credentials stay encrypted with your password, unreadable by the server.',
   'Tu gardes la main : tout se règle dans l\'appli, et tu peux supprimer ton compte et tes données à tout moment.': 'You stay in control: everything is set in the app, and you can delete your account and data at any time.',
+  'Aucun titre avec ces filtres': 'No titles match these filters',
+  'Change ou réinitialise les filtres.': 'Change or reset the filters.',
+  'Cette sélection est vide chez ton fournisseur.': 'This selection is empty at your provider.',
 };

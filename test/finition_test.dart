@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minouflix/l10n.dart';
 import 'package:minouflix/perf.dart';
+import 'package:minouflix/screens.dart' show GridScreen;
+import 'package:minouflix/store.dart';
 import 'package:minouflix/ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// passe de finition (24/12) : sélection visible sur les boutons blancs, cases de chargement
 void main() {
@@ -51,5 +54,14 @@ void main() {
     expect(find.byType(ShaderMask), findsNothing);
     expect(find.descendant(of: find.byType(SkelPaint), matching: find.byType(FadeTransition)), findsOneWidget);
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('grille vide (genre, plateforme) : message adapté, plus d\'invitation hors sujet à « Collection »', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.init();
+    await t.pumpWidget(MaterialApp(home: GridScreen(title: 'Genre', items: const [], onOpen: (_) {})));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Cette sélection est vide chez ton fournisseur.'), findsOneWidget);
+    expect(find.textContaining('Collection'), findsNothing);
   });
 }

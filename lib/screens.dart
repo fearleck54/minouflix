@@ -2262,7 +2262,7 @@ class _GridScreenState extends State<GridScreen> {
         SliverToBoxAdapter(child: Chips(labels: const ['Récents', 'Mieux notés', 'A–Z', 'Année'], selected: const ['new', 'note', 'az', 'year'].indexOf(sort), onSelect: (v) => setState(() => sort = const ['new', 'note', 'az', 'year'][v]))),
         SliverToBoxAdapter(child: FilterBar(filter: filter, base: widget.items, onChanged: () => setState(() {}))),
         SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 2, 20, 6), child: Text('${_n(l.length)} ${l.length > 1 ? 'titres' : 'titre'}', style: T(12.5, color: kMut)))),
-        if (l.isEmpty) const SliverToBoxAdapter(child: EmptyState(icon: Icons.collections_bookmark_outlined, title: 'Rien ici pour l\'instant', sub: 'Depuis la fiche d\'un film ou d\'une série : « Collection » pour l\'ajouter.')),
+        if (l.isEmpty) SliverToBoxAdapter(child: _noMatch(filter, () => setState(() {}))),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
           sliver: SliverGrid(
@@ -2330,6 +2330,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
         SliverToBoxAdapter(child: Chips(labels: const ['Récents', 'Mieux notés', 'A–Z', 'Année'], selected: const ['new', 'note', 'az', 'year'].indexOf(sort), onSelect: (v) => setState(() => sort = const ['new', 'note', 'az', 'year'][v]))),
         SliverToBoxAdapter(child: FilterBar(filter: filter, base: base, onChanged: () => setState(() {}))),
         SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 2, 20, 6), child: Text('${_n(l.length)} ${l.length > 1 ? 'titres' : 'titre'}', style: T(12.5, color: kMut)))),
+        if (l.isEmpty) SliverToBoxAdapter(child: _noMatch(filter, () => setState(() {}))),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
           sliver: SliverGrid(
@@ -2341,6 +2342,14 @@ class _BrowseScreenState extends State<BrowseScreen> {
     ));
   }
 }
+
+/// grille vide : à cause des filtres (bouton pour les retirer, sélectionnable à la télécommande), ou sélection vide chez le fournisseur
+Widget _noMatch(ItemFilter f, VoidCallback changed) => f.active
+    ? EmptyState(icon: Icons.filter_alt_off_rounded, title: 'Aucun titre avec ces filtres', sub: 'Change ou réinitialise les filtres.', action: 'Réinitialiser', onAction: () {
+        f.reset();
+        changed();
+      })
+    : const EmptyState(icon: Icons.collections_bookmark_outlined, title: 'Rien ici pour l\'instant', sub: 'Cette sélection est vide chez ton fournisseur.');
 
 /// ---------- recherche ----------
 /// catalogue films + séries pour la recherche ouverte depuis une fiche (renseigné par l'accueil)

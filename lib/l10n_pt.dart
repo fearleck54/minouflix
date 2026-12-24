@@ -1143,4 +1143,7 @@ const Map<String, String> kPt = {
   'Interface soignée : sombre, lisible à trois mètres, animations douces.': 'Interface cuidada: escura, legível a três metros, animações suaves.',
   'Respect de ta vie privée : tes identifiants restent chiffrés avec ton mot de passe, illisibles par le serveur.': 'Respeito pela tua privacidade: as tuas credenciais ficam cifradas com a tua palavra-passe, ilegíveis para o servidor.',
   'Tu gardes la main : tout se règle dans l\'appli, et tu peux supprimer ton compte et tes données à tout moment.': 'Tu manténs o controlo: tudo se ajusta na app e podes eliminar a tua conta e os teus dados a qualquer momento.',
+  'Aucun titre avec ces filtres': 'Nenhum título com estes filtros',
+  'Change ou réinitialise les filtres.': 'Altera ou repõe os filtros.',
+  'Cette sélection est vide chez ton fournisseur.': 'Esta seleção está vazia no teu fornecedor.',
 };

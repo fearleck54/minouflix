@@ -1143,4 +1143,7 @@ const Map<String, String> kDe = {
   'Interface soignée : sombre, lisible à trois mètres, animations douces.': 'Gepflegte Oberfläche: dunkel, aus drei Metern lesbar, sanfte Animationen.',
   'Respect de ta vie privée : tes identifiants restent chiffrés avec ton mot de passe, illisibles par le serveur.': 'Deine Privatsphäre zählt: Deine Zugangsdaten bleiben mit deinem Passwort verschlüsselt und für den Server unlesbar.',
   'Tu gardes la main : tout se règle dans l\'appli, et tu peux supprimer ton compte et tes données à tout moment.': 'Du behältst die Kontrolle: Alles wird in der App eingestellt, und du kannst dein Konto und deine Daten jederzeit löschen.',
+  'Aucun titre avec ces filtres': 'Keine Titel mit diesen Filtern',
+  'Change ou réinitialise les filtres.': 'Ändere die Filter oder setze sie zurück.',
+  'Cette sélection est vide chez ton fournisseur.': 'Diese Auswahl ist bei deinem Anbieter leer.',
 };

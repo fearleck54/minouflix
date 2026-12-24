@@ -1143,4 +1143,7 @@ const Map<String, String> kEs = {
   'Interface soignée : sombre, lisible à trois mètres, animations douces.': 'Interfaz cuidada: oscura, legible a tres metros, animaciones suaves.',
   'Respect de ta vie privée : tes identifiants restent chiffrés avec ton mot de passe, illisibles par le serveur.': 'Respeto de tu privacidad: tus credenciales siguen cifradas con tu contraseña, ilegibles para el servidor.',
   'Tu gardes la main : tout se règle dans l\'appli, et tu peux supprimer ton compte et tes données à tout moment.': 'Tú tienes el control: todo se ajusta en la app y puedes eliminar tu cuenta y tus datos en cualquier momento.',
+  'Aucun titre avec ces filtres': 'Ningún título con estos filtros',
+  'Change ou réinitialise les filtres.': 'Cambia o restablece los filtros.',
+  'Cette sélection est vide chez ton fournisseur.': 'Esta selección está vacía en tu proveedor.',
 };
