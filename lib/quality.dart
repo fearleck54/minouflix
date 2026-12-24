@@ -49,6 +49,27 @@ class QualityScreen extends StatefulWidget {
 }
 
 class _QualityScreenState extends State<QualityScreen> {
+  final _nodes = [for (final q in Quality.values) FocusNode(debugLabel: q.name)];
+
+  @override
+  void initState() {
+    super.initState();
+    // télécommande : la sélection arrive sur le niveau actuel (après le focus automatique de la page, qui prend la 1re ligne)
+    if (Device.tv) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _nodes[Perf.level.index].requestFocus();
+          }));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final n in _nodes) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
   Future<void> _pick(Quality q) async {
     final v = q == Perf.recommended && q != Quality.premium ? '' : q.name;      // Premium choisi à la main active aussi la bande-annonce
     await Store.setStr('fx', v);
@@ -71,7 +92,7 @@ class _QualityScreenState extends State<QualityScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: FocusCard(
-                autofocus: tv && q == cur,
+                focusNode: _nodes[q.index],
                 radius: 18,
                 focusScale: 1,
                 onTap: () => _pick(q),

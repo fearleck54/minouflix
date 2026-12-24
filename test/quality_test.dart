@@ -54,6 +54,8 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(const MaterialApp(home: QualityScreen()));
     await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'standard');
     for (final name in ['Léger', 'Standard', 'Premium', 'Recommandé']) {
       expect(find.text(name), findsOneWidget);
     }
