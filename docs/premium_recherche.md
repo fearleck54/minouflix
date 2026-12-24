@@ -74,3 +74,9 @@ Coût sur une télé de 1,9 Go : faible / moyen / élevé.
 - Heure de fin dans le lecteur : utile à tous les niveaux, donc pas une option Premium.
 - Sons de navigation à la télé : seulement si Romain le souhaite.
 - Générique rétréci : à tester sur une vraie télé avant d'y toucher (vue vidéo native).
+
+## À faire (non commencé)
+
+- Squelettes avec reflet qui glisse (Netflix, Disney+) à la place de la pulsation, en Premium.
+- Rangées en fondu au défilement, seulement si `Perf.hd` (mémoire suffisante).
+- Vérifier sur une vraie télé : écran de pause, reflet sur l'affiche, fondu et lueur de l'accueil, cascade de la fiche (Premium sur 1,9 Go).
