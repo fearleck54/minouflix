@@ -4287,15 +4287,17 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
-  EpCard _epCard(Episode e) {
+  EpCard _epCard(Episode e, [String seriesImg = '']) {
     final m = _epMeta[season]?[e.number];
-    final name = (m != null && m.name.isNotEmpty) ? m.name : e.title;
+    var name = epName(m?.name ?? '');
+    if (name.isEmpty) name = epName(e.title);
     return EpCard(
       id: e.id,
       number: e.number,
-      name: name.isEmpty ? 'Épisode ${e.number}' : name,
+      name: name.isEmpty ? epFallback(e.season, e.number) : name,
+      named: name.isNotEmpty,
       sub: [if (m != null && m.runtime > 0) '${m.runtime} min', if (m != null && m.date.isNotEmpty) _epDate(m.date)].join(' · '),
-      still: m != null && m.still.isNotEmpty ? tmImg(m.still, 'w300') : '',
+      still: m != null && m.still.isNotEmpty ? tmImg(m.still, 'w300') : seriesImg,
       overview: m?.overview ?? '',
       seen: Store.epSeen(e.id, _sid),
     );
@@ -4570,7 +4572,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     final list = eps.where((e) => e.season == season).toList();
                     return EpisodeRow(
                       resume: list.indexWhere((e) => e.id == lastEp?.id),
-                      items: [for (final e in list) _epCard(e)],
+                      items: [for (final e in list) _epCard(e, bd.isNotEmpty ? bd : it.icon)],
                       onPlay: (i) => _playEp(list[i]),
                       onLong: (i) => _toggleEp(list[i]),
                     );
@@ -5585,38 +5587,61 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final r = RegExp(r'^S(\d+) · É(\d+)(?: · (.*))?$').firstMatch(p.name);
     final season = int.tryParse(r?[1] ?? '') ?? 0, number = int.tryParse(r?[2] ?? '') ?? i + 1;
     final m = _stripMeta[season]?[number];
-    final name = (m != null && m.name.isNotEmpty) ? m.name : (r == null ? p.name : r[3] ?? '');
+    var name = epName(m?.name ?? '');
+    if (name.isEmpty) name = epName(r == null ? p.name : r[3] ?? '');
     return EpCard(
       id: p.id,
       number: number,
       season: season,
-      name: name.isEmpty ? 'Épisode $number' : name,
+      name: name.isEmpty ? epFallback(season, number) : name,
+      named: name.isNotEmpty,
       sub: m != null && m.runtime > 0 ? '${m.runtime} min' : '',
-      still: m != null && m.still.isNotEmpty ? tmImg(m.still, 'w300') : '',
+      still: m != null && m.still.isNotEmpty ? tmImg(m.still, 'w300') : (_stripBg.isNotEmpty ? _stripBg : p.icon),
       seen: Store.epSeen(p.id, p.sid),
     );
+  }
+
+  String _stripBg = '';      // image de la série, pour les épisodes sans image
+  final _strip = ValueNotifier<List<EpCard>>(const []);
+
+  List<EpCard> _stripCards([int from = 0, int? count]) {
+    final all = _allEps;
+    return [for (var k = from; k < all.length && (count == null || k < from + count); k++) _stripCard(k, all[k].$3)];
+  }
+
+  /// images et noms d'une saison (TMDB), une fois par saison
+  Future<void> _loadStrip(int season) async {
+    if (season <= 0 || !_stripAsked.add(season)) return;
+    try {
+      final p = _allEps.first.$3;
+      final f = await (widget.tmdb ?? Tmdb.fiche(Item(p.sid, p.sname, p.icon, '', '', Kind.series)));
+      if (f == null || f.tmdbId == 0) return;
+      if (f.bg.isNotEmpty) _stripBg = tmImg(f.bg, 'w300');
+      _stripMeta[season] = await _seasonMeta(f.tmdbId, season);
+    } catch (_) {
+      Timer(const Duration(seconds: 30), () => _stripAsked.remove(season));      // réseau absent : on réessaiera, sans boucler
+      return;
+    }
+    if (!mounted) return;
+    if (_panel) _strip.value = _stripCards();
+    if (_tvUi) setState(() {});
+  }
+
+  bool get _hasStrip => widget.prog?.kind == 'ep' && widget.prev.length + widget.next.length > 0;
+
+  Widget _peek() {
+    final at = widget.prev.length + _n;
+    final cards = _stripCards(at, 7);
+    if (cards.isNotEmpty) unawaited(_loadStrip(cards.first.season));
+    return EpisodePeek(items: cards);
   }
 
   /// télé : ↓ ouvre la rangée des épisodes par-dessus la vidéo
   Future<void> _episodes() async {
     final all = _allEps, at = widget.prev.length + _n;
     _panel = true;
-    List<EpCard> cards() => [for (var k = 0; k < all.length; k++) _stripCard(k, all[k].$3)];
-    final eps = ValueNotifier(cards());
-    Future<void> meta(int season) async {
-      if (season <= 0 || !_stripAsked.add(season)) return;
-      try {
-        final p = all.first.$3;
-        final f = await (widget.tmdb ?? Tmdb.fiche(Item(p.sid, p.sname, p.icon, '', '', Kind.series)));
-        if (f == null || f.tmdbId == 0) return;
-        _stripMeta[season] = await _seasonMeta(f.tmdbId, season);
-        if (mounted && _panel) eps.value = cards();
-      } catch (_) {
-        _stripAsked.remove(season);      // réseau absent : on réessaiera à la prochaine ouverture
-      }
-    }
-
-    final i = await episodeStrip(context, eps, at, onSeason: (s) => unawaited(meta(s)));
+    _strip.value = _stripCards();
+    final i = await episodeStrip(context, _strip, at, onSeason: (s) => unawaited(_loadStrip(s)));
     _panel = false;
     final ended = _endedInPanel;
     _endedInPanel = false;
@@ -6602,6 +6627,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         }
         return KeyEventResult.ignored;
       }
+      if (k == LogicalKeyboardKey.arrowDown && _hasStrip) {
+        if (down) {
+          _tvHide();
+          unawaited(_episodes());
+        }
+        return KeyEventResult.handled;
+      }
       if (k == LogicalKeyboardKey.arrowUp) {
         if (down) {
           if (!_live && _tvBar.canRequestFocus && _tvBar.context != null) _tvBar.requestFocus();      // ↑ depuis les boutons : on monte sur la barre d'avancement ; direct : rien au-dessus, la barre et la sélection restent
@@ -6628,7 +6660,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       }
       return KeyEventResult.handled;
     }
-    if (k == LogicalKeyboardKey.arrowDown && widget.prog?.kind == 'ep' && widget.prev.length + widget.next.length > 0) {
+    if (k == LogicalKeyboardKey.arrowDown && _hasStrip) {
       if (down) unawaited(_episodes());
       return KeyEventResult.handled;
     }
@@ -6884,8 +6916,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               duration: Duration(milliseconds: Perf.lite ? 0 : 160),
               child: Align(
                 alignment: Alignment.bottomCenter,
-                child: Container(
-                  padding: EdgeInsets.fromLTRB(math.max(_touch ? 28.0 : 64.0, MediaQuery.paddingOf(context).left + 20), 70, math.max(_touch ? 28.0 : 64.0, MediaQuery.paddingOf(context).right + 20), math.max(_touch ? 20.0 : 36.0, MediaQuery.paddingOf(context).bottom + 8)),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  padding: EdgeInsets.fromLTRB(math.max(_touch ? 28.0 : 64.0, MediaQuery.paddingOf(context).left + 20), 70, math.max(_touch ? 28.0 : 64.0, MediaQuery.paddingOf(context).right + 20), Device.tv && _hasStrip ? 8 : math.max(_touch ? 20.0 : 36.0, MediaQuery.paddingOf(context).bottom + 8)),
                   decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xE6000000)])),
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(28, w: 750)),
@@ -6951,6 +6984,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     ),
                   ]),
                 ),
+                if (Device.tv && _hasStrip) Container(color: const Color(0xE6000000), child: _peek()),
+                ]),
               ),
             ),
           ),

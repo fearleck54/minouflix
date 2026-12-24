@@ -359,6 +359,7 @@ const Map<String, String> kEs = {
   'Saga': 'Saga',
   'Sagas': 'Sagas',
   'Saison {}': 'Temporada {}',
+  'Saison {} - Épisode {}': 'Temporada {} - Episodio {}',
   'Samedi': 'Sábado',
   'Sans groupe': 'Sin grupo',
   'Se connecter': 'Iniciar sesión',

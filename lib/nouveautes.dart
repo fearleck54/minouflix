@@ -1,6 +1,10 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 409', [
+    'Télé : sous les commandes du lecteur, les épisodes suivants se devinent ; ↓ les fait monter.',
+    'Épisodes sans titre : « Saison 2 - Épisode 1 » avec l’image de la série.',
+  ]),
   ('Version 408', [
     'Télé : dans le lecteur, les épisodes s’affichent en vignettes en bas de l’écran.',
     'Télé : fiche série, les noms d’épisodes ne sont plus coupés.',

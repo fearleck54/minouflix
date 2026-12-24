@@ -359,6 +359,7 @@ const Map<String, String> kDe = {
   'Saga': 'Filmreihe',
   'Sagas': 'Filmreihen',
   'Saison {}': 'Staffel {}',
+  'Saison {} - Épisode {}': 'Staffel {} - Folge {}',
   'Samedi': 'Samstag',
   'Sans groupe': 'Ohne Gruppe',
   'Se connecter': 'Anmelden',

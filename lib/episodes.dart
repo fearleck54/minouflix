@@ -10,9 +10,15 @@ import 'ui.dart';
 class EpCard {
   final int id, number, season;
   final String name, sub, still, overview;
-  final bool seen;
-  const EpCard({required this.id, required this.number, this.season = 0, required this.name, this.sub = '', this.still = '', this.overview = '', this.seen = false});
+  final bool seen, named;      // named : faux quand personne ne connaît le titre de l'épisode
+  const EpCard({required this.id, required this.number, this.season = 0, required this.name, this.sub = '', this.still = '', this.overview = '', this.seen = false, this.named = true});
+  String get label => named ? '$number · $name' : name;
 }
+
+/// titre réel de l'épisode, '' si le fournisseur ne donne qu'un code (« S02E01 », « Série - S02E01 », « Épisode 1 »)
+String epName(String s) => RegExp(r'(^|[\s._-])S\d{1,2}\s*[._-]?\s*E\d{1,4}$|^(É|E)pisode\s*\d+$', caseSensitive: false).hasMatch(s.trim()) ? '' : s.trim();
+
+String epFallback(int season, int number) => season > 0 ? 'Saison $season - Épisode $number' : 'Épisode $number';
 
 /// l'épisode à reprendre est visible d'emblée et choisi en premier quand on descend sur la rangée
 class EpisodeRow extends StatefulWidget {
@@ -131,11 +137,55 @@ class _EpTile extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text('${e.number} · ${e.name}', maxLines: 2, overflow: TextOverflow.ellipsis, style: T(15, w: 650, h: 1.2)),
+            Text(e.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(15, w: 650, h: 1.2)),
             if (e.sub.isNotEmpty) Text(e.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(12.5, w: 500, color: kMut)),
           ]),
         ),
       ]);
+}
+
+/// le haut des vignettes, estompé, sous les commandes du lecteur : on voit qu'on peut descendre
+class EpisodePeek extends StatelessWidget {
+  final List<EpCard> items;      // à partir de l'épisode en cours
+  const EpisodePeek({super.key, required this.items});
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+        child: IgnorePointer(
+          child: ShaderMask(
+            shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x80000000), Color(0x10000000)]).createShader(r),
+            blendMode: BlendMode.dstIn,
+            child: SizedBox(
+              height: 44,
+              width: double.infinity,
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.topLeft,
+                  maxHeight: _EpisodeStripState._w * 0.56,
+                  maxWidth: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 20),
+                    child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      for (final e in items)
+                        Padding(
+                          padding: const EdgeInsets.only(right: _EpisodeStripState._gap),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: SizedBox(
+                              width: _EpisodeStripState._w,
+                              height: _EpisodeStripState._w * 0.56,
+                              child: e.still.isNotEmpty ? netImage(e.still, '') : const ColoredBox(color: Color(0xFF3A3A44)),
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// rangée de vignettes en bas, par-dessus la vidéo ; renvoie la position choisie, Retour = null

@@ -359,6 +359,7 @@ const Map<String, String> kPt = {
   'Saga': 'Saga',
   'Sagas': 'Sagas',
   'Saison {}': 'Temporada {}',
+  'Saison {} - Épisode {}': 'Temporada {} - Episódio {}',
   'Samedi': 'Sábado',
   'Sans groupe': 'Sem grupo',
   'Se connecter': 'Iniciar sessão',

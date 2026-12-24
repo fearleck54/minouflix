@@ -151,4 +151,30 @@ void main() {
     expect(_focus(), 'épisode 1');
     expect(t.getRect(find.byType(EpisodeRow)).bottom, lessThanOrEqualTo(540));
   });
+
+  test('titre d’épisode : un simple code n’est pas un titre', () {
+    for (final s in ['S02E01', 'Petit Ours Brun - S02E01', 'S2 E1', 'Épisode 4', 'Episode 12', '']) {
+      expect(epName(s), '', reason: s);
+    }
+    expect(epName('Petit Ours Brun se lève'), 'Petit Ours Brun se lève');
+    expect(epName('Les S02E01 du voisin'), 'Les S02E01 du voisin');
+    expect(const EpCard(id: 1, number: 1, name: 'Saison 2 - Épisode 1', named: false).label, 'Saison 2 - Épisode 1');
+  });
+
+  testWidgets('aperçu sous les commandes : visible mais jamais sélectionnable', (t) async {
+    _tvScreen(t);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Column(children: [
+          FocusCard(autofocus: true, focusNode: FocusNode(debugLabel: 'lecture'), onTap: () {}, child: const SizedBox(width: 160, height: 50)),
+          EpisodePeek(items: _eps(7)),
+        ]),
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(t.getSize(find.byType(EpisodePeek)).height, 44);
+    await _press(t, LogicalKeyboardKey.arrowDown);
+    expect(_focus(), 'lecture');
+    expect(t.takeException(), null);
+  });
 }
