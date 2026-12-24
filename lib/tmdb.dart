@@ -23,13 +23,13 @@ class Cast {
 
 class Fiche {
   final int tmdbId;
-  final String trailer, logo, tagline, plot, bg, sagaName, title, cert, poster;     // cert : classification française (U, 10, 12, 16, 18)
+  final String logo, tagline, plot, bg, sagaName, title, cert, poster;     // cert : classification française (U, 10, 12, 16, 18)
   final int runtime;
   final List<String> genres;
   final List<Cast> cast;
   final List<String> simTitles, sagaTitles;
   final List<(String, String)> providers;
-  const Fiche({this.poster = '', this.tmdbId = 0, this.cert = '', this.title = '', this.runtime = 0, this.genres = const [], this.trailer = '', this.logo = '', this.tagline = '', this.plot = '', this.bg = '', this.sagaName = '', this.cast = const [], this.simTitles = const [], this.sagaTitles = const [], this.providers = const []});
+  const Fiche({this.poster = '', this.tmdbId = 0, this.cert = '', this.title = '', this.runtime = 0, this.genres = const [], this.logo = '', this.tagline = '', this.plot = '', this.bg = '', this.sagaName = '', this.cast = const [], this.simTitles = const [], this.sagaTitles = const [], this.providers = const []});
 }
 
 /// âge minimal d'après la classification française : 0 (tout public), 10, 12, 16, 18 ; -1 si inconnue
@@ -77,12 +77,7 @@ class Tmdb {
       }
       hit ??= res.isNotEmpty && RegExp(r'^\d{4}$').hasMatch(y) ? res.first : null;
       if (hit == null) return null;
-      final x = await _get('/$ep/${hit['id']}', {'language': L.tmdb, 'append_to_response': 'credits,videos,watch/providers,images,recommendations,release_dates,content_ratings', 'include_video_language': 'fr,en,null', 'include_image_language': 'fr,en'}) as Map;
-      final vids = (((x['videos'] as Map?)?['results']) as List? ?? []).cast<Map>().where((v) => v['site'] == 'YouTube' && (v['type'] == 'Trailer' || v['type'] == 'Teaser')).toList()
-        ..sort((a, b) {
-          int k(Map v) => (v['type'] != 'Trailer' ? 4 : 0) + (v['iso_639_1'] != 'fr' ? 2 : 0) + (v['official'] == true ? 0 : 1);
-          return k(a) - k(b);
-        });
+      final x = await _get('/$ep/${hit['id']}', {'language': L.tmdb, 'append_to_response': 'credits,watch/providers,images,recommendations,release_dates,content_ratings', 'include_image_language': 'fr,en'}) as Map;
       final cast = [
         for (final m in (((x['credits'] as Map?)?['cast']) as List? ?? []).take(14))
           if (m is Map && m['name'] != null) Cast('${m['name']}', '${m['character'] ?? ''}', '${m['profile_path'] ?? ''}', (m['id'] as num?)?.toInt() ?? 0),
@@ -129,7 +124,6 @@ class Tmdb {
         title: '${x['title'] ?? x['name'] ?? ''}',
         runtime: rt,
         genres: [for (final g in (x['genres'] as List? ?? [])) if (g is Map) '${g['name']}'],
-        trailer: vids.isEmpty ? '' : '${vids.first['key']}',
         logo: lgs.isEmpty ? '' : '${lgs.first['file_path']}',
         tagline: '${x['tagline'] ?? ''}',
         plot: '${x['overview'] ?? ''}',

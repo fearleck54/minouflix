@@ -30,8 +30,6 @@ import 'tmdb.dart';
 import 'sport.dart';
 import 'rights.dart';
 import 'sport_detail.dart';
-import 'trailer.dart';
-import 'peek.dart';
 import 'watchnext.dart';
 import 'nouveautes.dart';
 import 'version.dart';
@@ -1637,7 +1635,6 @@ Future<void> posterMenu(BuildContext context, Item it, {required VoidCallback op
             if (it.kind == Kind.vod) act(c, 'Lire', 'play'),
             act(c, 'Voir la fiche', 'open'),
             act(c, fav ? 'Retirer de ma liste' : 'Ajouter à ma liste', 'fav'),
-            act(c, 'Bande-annonce', 'trailer'),
             act(c, seen ? 'Marquer comme pas vu' : 'Déjà vu', 'seen'),
           ],
           cancelButton: act(c, 'Annuler', ''),
@@ -1658,17 +1655,6 @@ Future<void> posterMenu(BuildContext context, Item it, {required VoidCallback op
       if (it.kind == Kind.series && !await confirmSeries(context, seen)) return;
       await Store.setSeen(key, !seen);
       unawaited(Sync.run());
-    case 'trailer':
-      final messenger = ScaffoldMessenger.of(context), nav = Navigator.of(context);
-      messenger.showSnackBar(const SnackBar(duration: Duration(seconds: 2), content: Text('Chargement de la bande-annonce…')));
-      final f = await Tmdb.fiche(it).catchError((_) => null);
-      final r = f == null || f.trailer.isEmpty ? null : await Trailer.resolve(f.trailer);
-      messenger.hideCurrentSnackBar();
-      if (r == null) {
-        messenger.showSnackBar(const SnackBar(content: Text('Bande-annonce indisponible pour l\'instant.')));
-      } else if (nav.mounted) {
-        await nav.push(softRoute((_) => PlayerScreen(url: r.$1, audioUrl: r.$2, debug: true, title: '${it.title} · Bande-annonce')));
-      }
   }
 }
 
@@ -1699,7 +1685,6 @@ Future<String?> _glassPosterMenu(BuildContext context, Item it, {required bool f
       if (it.kind == Kind.vod) act('Lire', CupertinoIcons.play_fill, 'play'),
       act('Voir la fiche', CupertinoIcons.info_circle, 'open'),
       act(fav ? 'Retirer de ma liste' : 'Ajouter à ma liste', fav ? CupertinoIcons.checkmark_circle : CupertinoIcons.plus_circle, 'fav'),
-      act('Bande-annonce', CupertinoIcons.film, 'trailer'),
       act(seen ? 'Marquer comme pas vu' : 'Déjà vu', seen ? CupertinoIcons.eye_slash : CupertinoIcons.eye, 'seen'),
     ],
   );
@@ -3084,7 +3069,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         sw('Passer l\'intro', CupertinoIcons.forward_fill, const Color(0xFFFF375F), 'skipauto', false),
         sw('Épisode suivant', CupertinoIcons.forward_end_fill, const Color(0xFF64D2FF), 'autonext', true),
         if (!kIsWeb && Platform.isIOS) sw('Son écran verrouillé', CupertinoIcons.lock_fill, const Color(0xFF30D158), 'bg_audio', true),
-        if (Device.touch) sw('Bande-annonce animée sur la fiche', CupertinoIcons.film, const Color(0xFFBF5AF2), 'trailer_auto', Perf.choice == 'premium' && Perf.rich),
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
         if (Device.tv) const _SubHead('Sur cette télé'),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
@@ -3851,7 +3835,6 @@ class _DetailScreenState extends State<DetailScreen> {
     if (mounted) setState(() {});
   }
 
-  /// bande-annonce dans le lecteur de l'appli ; si YouTube ne donne pas le flux, la page web s'ouvre
   bool _seenNow(Item it) => Store.isSeen('${it.kind.name}:${it.id}');
 
   Future<void> _toggleSeen(Item it) async {
@@ -3859,23 +3842,6 @@ class _DetailScreenState extends State<DetailScreen> {
     await Store.setSeen('${it.kind.name}:${it.id}', !_seenNow(it));
     unawaited(Sync.run());
     if (mounted) setState(() {});
-  }
-
-  Future<void> _trailer(String id) async {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(duration: Duration(seconds: 2), content: Text('Chargement de la bande-annonce…')));
-    final r = await Trailer.resolve(id);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    if (r == null) {
-      // télé : jamais d'autre appli (sans YouTube, Android ouvrait Downloader) ; téléphone et PC : la page YouTube en dernier recours
-      if (Device.tv) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bande-annonce indisponible pour l\'instant.')));
-      } else {
-        launchUrl(Uri.parse('https://www.youtube.com/watch?v=$id'), mode: LaunchMode.externalApplication);
-      }
-      return;
-    }
-    Navigator.push(context, softRoute((_) => PlayerScreen(url: r.$1, audioUrl: r.$2, debug: true, title: '${widget.item.title} · Bande-annonce')));
   }
 
   String _mmss(int ms) {
@@ -4058,7 +4024,6 @@ class _DetailScreenState extends State<DetailScreen> {
     final seen = _seenNow(it);
     final small = <Widget>[
       if (it.kind == Kind.vod && old != null) IosIconAction(icon: CupertinoIcons.gobackward, label: 'Depuis le début', onTap: () => _play(vodPath(), it.title, prog: Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon))),
-      if (fi != null && fi.trailer.isNotEmpty) IosIconAction(icon: CupertinoIcons.film, label: 'Bande-annonce', onTap: () => _trailer(fi.trailer)),
       IosIconAction(icon: seen ? CupertinoIcons.eye_fill : CupertinoIcons.eye, label: 'Déjà vu', on: seen, onTap: () => _toggleSeen(it)),
       if (it.kind == Kind.vod)
         ValueListenableBuilder<Map<String, double>>(
@@ -4084,7 +4049,6 @@ class _DetailScreenState extends State<DetailScreen> {
         fadeBackdrop(bd, _fReady ? it.icon : '')
       else
         Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: fadeBackdrop(bd, _fReady ? it.icon : '')),
-      if (Device.touch && !Perf.lite && Store.flag('trailer_auto', Perf.choice == 'premium' && Perf.rich) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer, fade: false),
     ]);
     final header = SizedBox(
       height: headH,
@@ -4402,7 +4366,6 @@ class _DetailScreenState extends State<DetailScreen> {
       if (it.kind == Kind.vod && old != null) PillButton(label: 'Depuis le début', height: 54, onTap: () => _play(vodPath(), it.title, prog: Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon))),
       if (vs.length > 1) _verButton(vs, cur),
       PillButton(label: '+ Ajouter à…', height: 54, onTap: () => collectionSheet(context, fav)),
-      if (fi != null && fi.trailer.isNotEmpty && !Device.tv) PillButton(label: 'Bande-annonce', icon: 'play', height: 54, onTap: () => _trailer(fi.trailer)),
       PillButton(label: _seenNow(it) ? 'Déjà vu ✓' : 'Déjà vu', icon: 'eye', height: 54, onTap: () => _toggleSeen(it)),
       if (it.kind == Kind.vod && !Device.tv)      // pas de téléchargement sur la télé
         ValueListenableBuilder<Map<String, double>>(
@@ -4475,7 +4438,6 @@ class _DetailScreenState extends State<DetailScreen> {
                 fadeBackdrop(bd, _fReady ? it.icon : '')
               else
                 Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: fadeBackdrop(bd, _fReady ? it.icon : '')),
-              if (Device.touch && !Perf.lite && Store.flag('trailer_auto', Perf.choice == 'premium' && Perf.rich) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer),
               DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .3, .72, 1], colors: widget.popup ? const [Color(0x8006080D), Color(0x0006080D), Color(0x7006080D), Color(0x2206080D)] : const [Color(0x8006080D), Color(0x0006080D), Color(0xB306080D), kBg]))),
               if (wide)
                 Positioned(
@@ -4541,7 +4503,6 @@ class _DetailScreenState extends State<DetailScreen> {
                 padding: const EdgeInsets.fromLTRB(8, 16, 8, 2),
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                   if (it.kind == Kind.vod && old != null) _ActIcon(icon: CupertinoIcons.gobackward, label: 'Depuis le début', onTap: () => _play(vodPath(), it.title, prog: Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon))),
-                  if (fi != null && fi.trailer.isNotEmpty && !Device.tv) _ActIcon(icon: CupertinoIcons.film, label: 'Bande-annonce', onTap: () => _trailer(fi.trailer)),
                   _ActIcon(icon: _seenNow(it) ? CupertinoIcons.eye_fill : CupertinoIcons.eye, label: _seenNow(it) ? 'Déjà vu ✓' : 'Déjà vu', onTap: () => _toggleSeen(it)),
                   if (it.kind == Kind.vod)
                     ValueListenableBuilder<Map<String, double>>(
@@ -4812,10 +4773,8 @@ class PlayerScreen extends StatefulWidget {
   final Future<Fiche?>? tmdb;                 // identifiant TMDB : sert à retrouver intro / récap / générique
   final List<(String, String)> vers;          // film : autres versions du même titre (libellé, adresse), pour changer de qualité sans quitter le lecteur
   final int verAt;                            // version en cours de lecture
-  final String? audioUrl;                     // bande-annonce : son à part de l'image
-  final bool debug;
   final int auto;                             // épisodes déjà enchaînés sans qu'on touche à rien (conservé si le lecteur change)
-  const PlayerScreen({super.key, this.audioUrl, this.debug = false, required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.prev = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0, this.auto = 0});
+  const PlayerScreen({super.key, required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.prev = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0, this.auto = 0});
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
@@ -5313,22 +5272,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (!mounted || _fail != null) return;
       if (player.state.position == Duration.zero && player.state.duration == Duration.zero) _failed('Le flux ne démarre pas.');
     });
-    if (widget.debug && _dbg == null) {
-      _dbg = [
-        player.stream.error.listen((e) => Journal.add('Bande-annonce : erreur du lecteur', e)),
-      ];
-    }
     // le filtre du mode son est posé AVANT l'ouverture du flux
-    Future<void>.value().then((_) => _applyNight()).then((_) => player.open(Media(url))).then((_) async {
-      final a = widget.audioUrl;
-      if (a == null) return;
-      try {
-        await (player.platform as dynamic).command(['audio-add', a, 'select']);
-      } catch (_) {}
-    });
+    Future<void>.value().then((_) => _applyNight()).then((_) => player.open(Media(url)));
   }
 
-  List<StreamSubscription>? _dbg;
 
   // direct : si une chaîne ne repart pas, on passe seul à une autre version (HD → SD, doublon…), puis on revient à la meilleure plus tard
   int _altTried = 0, _backMin = 3, _vTried = 0;
@@ -5455,7 +5402,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (_useExo && ExoEngine.warmUrl == widget.url) return true;      // la connexion ouverte vient de nous (préchauffage depuis la fiche)
     final x = _xt;
     final mx = x?.info['max'] ?? '';
-    if (x == null || widget.audioUrl != null || !widget.url.startsWith('http') || (mx.isNotEmpty && mx != '1')) return true;      // seulement les sources à un écran (ou état pas encore connu)
+    if (x == null || !widget.url.startsWith('http') || (mx.isNotEmpty && mx != '1')) return true;      // seulement les sources à un écran (ou état pas encore connu)
     var busy = false;
     try {
       await x.refreshInfo().timeout(const Duration(seconds: 6));
@@ -6134,7 +6081,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     });
     _errSub = player.stream.error.listen((e) {
       Journal.add('Lecteur', e);
-      if (e.contains('Failed to open') && _openFails < 3 && widget.audioUrl == null && !widget.debug) {
+      if (e.contains('Failed to open') && _openFails < 3) {
         // le serveur refuse ou coupe : on réessaie seul (autre identité de lecteur IPTV, puis pauses plus longues pour laisser le serveur libérer l'ancienne connexion)
         _openFails++;
         if (_uaTries < kIptvUas.length - 1) {
@@ -6491,9 +6438,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _banner?.cancel();
     _first.dispose();
     if (!kIsWeb && Platform.isAndroid && Device.touch) _pip.invokeMethod('arm', false).catchError((_) {});
-    for (final d in _dbg ?? <StreamSubscription>[]) {
-      d.cancel();
-    }
     player.dispose();
     super.dispose();
   }

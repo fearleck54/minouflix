@@ -36,7 +36,6 @@ List<(String, List<String>, String)> qualityLevels(bool tv) => [
           'Zoom lent sur les grands visuels',
           if (tv) 'Halo à la couleur de l\'affiche sélectionnée',
           if (tv) 'Transitions cinéma, épisodes en cascade, fond animé' else 'Effet verre dépoli sur les menus et les barres',
-          if (!tv) 'Bande-annonce lancée sans le son sur la fiche',
         ],
         'Images à 125 % · cache 128 Mo · conseillé à partir de 3 Go de mémoire',
       ),
@@ -71,7 +70,7 @@ class _QualityScreenState extends State<QualityScreen> {
   }
 
   Future<void> _pick(Quality q) async {
-    final v = q == Perf.recommended && q != Quality.premium ? '' : q.name;      // Premium choisi à la main active aussi la bande-annonce
+    final v = q == Perf.recommended && q != Quality.premium ? '' : q.name;
     await Store.setStr('fx', v);
     Perf.choice = v;
     Perf.tuneImageCache();

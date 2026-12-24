@@ -3,6 +3,8 @@
 const kNews = <(String, List<String>)>[
   ('Version 410', [
     'Android : nouveau réglage « Qualité d’affichage » (Léger, Standard, Premium), avec le niveau recommandé pour ton appareil.',
+    'Les bandes-annonces sont retirées.',
+    'Textes restés en français traduits dans les autres langues.',
   ]),
   ('Version 409', [
     'Télé : sous les commandes du lecteur, les épisodes suivants se devinent ; ↓ les fait monter.',
@@ -46,15 +48,13 @@ const kNews = <(String, List<String>)>[
     'iPhone et iPad : nouvel habillage façon iOS 26. Fiche avec grande image qui s\'étire, titre centré, gros bouton Lecture qui montre la reprise, épisodes en cartes et bloc « Infos » ; on la ferme en la tirant vers le bas.',
     'Lecteur : commandes en verre (fermer, son, lecture, ±10 s), barre de progression fine à faire glisser, « En direct » avec l\'avancement du programme.',
     'Accueil : grand titre sur un bord flou, « Continuer à regarder » en grandes cartes avec l\'image du film, appui long sur une affiche : menu en verre avec aperçu. Fenêtres du bas flottantes et lisibles.',
-    'Bande-annonce animée de la fiche : ne coupe plus ta musique, se joue une fois, en pause quand l\'appli passe en arrière-plan.',
-    'Réglages : les interrupteurs des sous-pages bougent bien quand on les touche (dont la bande-annonce sur la fiche).',
+    'Réglages : les interrupteurs des sous-pages bougent bien quand on les touche.',
   ]),
   ('Version 399', [
     'Films et épisodes : démarrage en 2 s et reprise bien plus rapide après une coupure ; débit et temps restant affichés pendant le chargement.',
     'Lecteur : pincer pour remplir l\'écran, glisser de haut en bas pour le volume, son qui continue écran verrouillé.',
-    'Affiches : appui long pour lire, ajouter à ma liste ou voir la bande-annonce ; l\'affiche grandit jusqu\'à la fiche.',
+    'Affiches : appui long pour lire ou ajouter à ma liste ; l\'affiche grandit jusqu\'à la fiche.',
     'iPad et paysage : accueil avec grand visuel. Verre liquide sur le lecteur et les menus.',
-    'Fiche : bande-annonce animée sans le son (à activer dans Réglages › Lecture).',
     'Aussi : sport plus rapide, épisode suivant dans « Continuer à regarder », épisodes avec image et résumé, listes M3U, autres langues.',
   ]),
   ('Version 246', [

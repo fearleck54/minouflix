@@ -19,7 +19,7 @@ MinouFlix est un lecteur : il ne fournit aucune chaîne, aucun film, aucune list
 • Onglet Sport : matchs, scores, classements et statistiques, avec les chaînes qui diffusent selon ton pays
 • Guide des programmes (EPG), retour en arrière sur le direct
 • Reprendre où tu t'es arrêté, sur tous tes appareils (compte facultatif)
-• Épisode suivant automatique, passer l'intro, bandes-annonces
+• Épisode suivant automatique, passer l'intro
 • Plusieurs profils, mode enfant avec code
 • Synchro audio, mode nuit et dialogues renforcés, sous-titres en ligne
 • Recherche par titre, acteur ou à la voix
@@ -35,7 +35,7 @@ MinouFlix is a player: it provides no channels, movies or playlists. You add you
 • Sport tab: fixtures, scores, standings and stats, with the channels airing them in your country
 • Programme guide (EPG), live rewind
 • Resume where you left off on every device (optional account)
-• Auto-play next episode, skip intro, trailers
+• Auto-play next episode, skip intro
 • Several profiles, kids mode with a PIN
 • Audio sync, night mode and boosted dialogue, online subtitles
 • Search by title, actor or voice
