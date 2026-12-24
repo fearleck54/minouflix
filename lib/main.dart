@@ -16,6 +16,8 @@ import 'ui.dart';
 import 'extras.dart';
 import 'journal.dart';
 import 'perf_log.dart';
+import 'quality.dart';
+import 'perf.dart';
 import 'screens.dart';
 import 'sync.dart';
 import 'tmdb.dart';
@@ -311,6 +313,16 @@ class _BootState extends State<Boot> {
     if (restoring) return BrandIntro(gate: _gate, status: 'Connexion à ton compte…');
     // premier lancement : la langue d'abord, puis le compte
     if (!authed && !Store.flag('lang_chosen', false)) return LanguageFirstScreen(onDone: () => setState(() {}));
+    // puis la qualité d'affichage (Android), une seule fois : les appareils déjà configurés (connectés) ne la voient jamais
+    if (!authed && Perf.android && !Store.flag('fx_asked', false)) {
+      return QualityFirstScreen(
+        onDone: () => setState(() {}),
+        onBack: () async {
+          await Store.setFlag('lang_chosen', false);
+          if (mounted) setState(() {});
+        },
+      );
+    }
     if (!authed) {
       return AuthScreen(
         onDone: _afterAuth,

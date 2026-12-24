@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minouflix/l10n.dart';
 import 'package:minouflix/onboarding.dart';
 import 'package:minouflix/perf.dart';
+import 'package:minouflix/quality.dart';
 import 'package:minouflix/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -115,8 +116,8 @@ void main() {
     await t.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('premier lancement Android télé : la qualité d\'affichage se choisit après la langue', (t) async {
-    t.view.physicalSize = const Size(1920, 1080);
+  testWidgets('premier lancement Android télé : la qualité d\'affichage, niveau recommandé présélectionné, OK valide, Retour revient', (t) async {
+    t.view.physicalSize = const Size(960, 540);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     Perf.android = true;
@@ -126,21 +127,18 @@ void main() {
       Perf.ramMb = 0;
       Perf.choice = '';
     });
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: OnboardingFlow(onDone: () {}))));
-    await t.pump(const Duration(seconds: 1));
-    await _press(t, LogicalKeyboardKey.arrowLeft);
-    await _press(t, LogicalKeyboardKey.select);
+    var done = false, back = false;
+    await t.pumpWidget(MaterialApp(home: QualityFirstScreen(onDone: () => done = true, onBack: () => back = true)));
     await t.pump(const Duration(seconds: 1));
     await t.pump(const Duration(seconds: 1));
-    expect(find.text('Qualité d\'affichage'), findsOneWidget);
-    expect(FocusManager.instance.primaryFocus?.debugLabel, 'standard', reason: 'niveau recommandé présélectionné');
-    await _press(t, LogicalKeyboardKey.select);
-    await t.pump(const Duration(seconds: 1));
-    expect(find.text('Quelle version préfères-tu ?'), findsOneWidget);
-    // Retour : on revient à la qualité
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'standard');
     await t.binding.handlePopRoute();
     await t.pump(const Duration(seconds: 1));
-    expect(find.text('Qualité d\'affichage'), findsOneWidget);
+    expect(back, isTrue);
+    await _press(t, LogicalKeyboardKey.select);
+    await t.pump(const Duration(seconds: 1));
+    expect(done, isTrue);
+    expect(Store.flag('fx_asked', false), isTrue);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 10));
   });

@@ -11,7 +11,6 @@ import 'l10n.dart';
 import 'onb_prefs.dart';
 import 'perf.dart';
 import 'perso.dart' show HomeSettings;
-import 'quality.dart' show QualityCards, qualityIntro;
 import 'sport.dart' show Side, League, LgIcon, fetchSport, leagues, lgHasLogo, lgOf, sportName;
 import 'store.dart';
 import 'tmdb.dart' show Tmdb;
@@ -117,7 +116,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   FocusNode? _zoneNow;      // zone des choix de la page affichée (télé)
   final order = <String>[];      // goûts dans l'ordre où ils sont cochés
   final ver = <String>{};
-  List<int> get _seq => widget.sportOnly ? (widget.sportPart == 1 ? const [4, 5] : (widget.sportPart == 2 ? const [6] : const [4, 5, 6])) : [if (widget.redo || !Store.flag('lang_chosen', false)) 1, if (!widget.redo && Perf.android) 8, 2, 3, if (order.contains('sport')) ...[4, 5, 6]];      // plus d'écran d'accueil ni de récapitulatif : on va droit aux questions et on termine sur la dernière
+  List<int> get _seq => widget.sportOnly ? (widget.sportPart == 1 ? const [4, 5] : (widget.sportPart == 2 ? const [6] : const [4, 5, 6])) : [if (widget.redo || !Store.flag('lang_chosen', false)) 1, 2, 3, if (order.contains('sport')) ...[4, 5, 6]];      // plus d'écran d'accueil ni de récapitulatif : on va droit aux questions et on termine sur la dernière
   final sports = <String>{};      // sports choisis (étape 4)
   int get _steps => _seq.length;
   int _next(int s) => _seq[(_seq.indexOf(s) + 1).clamp(0, _seq.length - 1)];
@@ -172,7 +171,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     HapticFeedback.lightImpact();
     setState(() {
       dir = _seq.indexOf(to) >= _seq.indexOf(step) ? 1 : -1;
-      step = to.clamp(0, 8);
+      step = to.clamp(0, 7);
       if (step == 6) _loadTeams();
     });
     _save();
@@ -181,7 +180,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   /// télé : à chaque étape le curseur doit être sur le premier choix (et non sur « Continuer »), sinon → ne mène nulle part
   void _focusSoon() {
-    if (!Device.tv || step == 8) return;      // la page Qualité place elle-même le curseur
+    if (!Device.tv) return;
     Future.delayed(const Duration(milliseconds: 500), () {
       if (!mounted) return;
       final z = _zoneNow, pf = FocusManager.instance.primaryFocus;
@@ -263,7 +262,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   Widget _page(BuildContext context) {
     final tv = Device.tv;
-    final pages = <Widget>[_welcome(tv), _lang(tv), _version(tv), _tastesPage(tv), _sportsPage(tv), _leaguesPage(tv), _teams(tv), _recap(tv), _quality(tv)];
+    final pages = <Widget>[_welcome(tv), _lang(tv), _version(tv), _tastesPage(tv), _sportsPage(tv), _leaguesPage(tv), _teams(tv), _recap(tv)];
     final fwd = dir >= 0;
     return AnimatedSwitcher(
       duration: Duration(milliseconds: reduce || Perf.lite ? 160 : 420),
@@ -484,31 +483,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
             ),
         ]),
       ),
-    );
-  }
-
-  // ---------------------------------------------------------------- 8. qualité d'affichage (Android, après la langue)
-  Widget _quality(bool tv) {
-    if (!tv) {
-      return _shell(
-        title: 'Qualité d\'affichage',
-        sub: qualityIntro(false),
-        skip: false,
-        primary: _t('Continuer', 'Continue'),
-        onPrimary: _advance,
-        content: QualityCards(onPick: (_) => setState(() {})),
-      );
-    }
-    final pos = _seq.indexOf(8);
-    // télé : les 3 niveaux côte à côte sur toute la largeur ; OK choisit et passe à la suite
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(48, 27, 48, 27),
-      child: Column(children: [
-        _OnbHead(step: pos, total: _steps, onBack: pos > 0 ? () => go(_prev(8)) : widget.onBack, onSkip: null),
-        Expanded(child: Center(child: QualityCards(header: true, onPick: (_) {
-          if (step == 8) _advance();
-        }))),
-      ]),
     );
   }
 

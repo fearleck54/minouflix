@@ -85,6 +85,7 @@ void main() {
     await t.pump();
     expect(t.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 0);
     set(() => idle = true);
+    await t.pump();
     await t.pump(const Duration(seconds: 7));
     await t.pump(const Duration(seconds: 1));
     expect(t.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity, 1);

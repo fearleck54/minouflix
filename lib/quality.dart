@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart' hide Text;
 
+import 'l10n.dart';
 import 'onboarding.dart' show Aurora;
 import 'store.dart';
 import 'ui.dart';
@@ -53,6 +54,49 @@ String qualityIntro(bool tv) {
   if (Perf.ramMb <= 0) return 'Modifiable plus tard dans Réglages';
   final go = (Perf.ramMb / 1024).toStringAsFixed(1);
   return tv ? 'Ta télé a $go Go de mémoire · modifiable plus tard dans Réglages' : 'Ton appareil a $go Go de mémoire · modifiable plus tard dans Réglages';
+}
+
+/// premier lancement : la même page, juste après la langue
+class QualityFirstScreen extends StatelessWidget {
+  final VoidCallback onDone, onBack;
+  const QualityFirstScreen({super.key, required this.onDone, required this.onBack});
+
+  Future<void> _done() async {
+    await Store.setFlag('fx_asked', true);
+    onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = Device.tv;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBack();
+      },
+      child: DsBg(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: FocusTraversalGroup(
+            policy: ReadingOrderTraversalPolicy(),
+            child: SafeArea(
+              child: tv
+                  ? Center(child: Padding(padding: const EdgeInsets.fromLTRB(48, 27, 48, 27), child: QualityCards(header: true, onPick: (_) => _done())))
+                  : ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 24), children: [
+                      Text('Qualité d\'affichage', style: T(28, w: 800, ls: -0.02)),
+                      const SizedBox(height: 6),
+                      Text(qualityIntro(false), style: T(14, color: kMut)),
+                      const SizedBox(height: 16),
+                      const QualityCards(),
+                      const SizedBox(height: 16),
+                      PillButton(primary: true, height: 56, label: L.tr('Continuer'), onTap: _done),
+                    ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class QualityScreen extends StatelessWidget {
