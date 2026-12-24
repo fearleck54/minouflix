@@ -45,6 +45,10 @@ void main() {
     expect(L.tr('Cette source ne répond pas · version 2 sur 3'), "This source isn't responding · version 2 of 3");
     expect(L.tr('Version 1.0 · Fonctionnalités'), 'Version 1.0 · Features');
     expect(L.tr('Son : synchronisation audio, mode nuit, dialogues renforcés ; sous-titres en ligne.'), 'Sound: audio sync, night mode, enhanced dialogue; online subtitles.');
+    // le gabarit le plus précis l'emporte sur les plus généraux (« {} jours », « Saison {} », « Épisode {} »)
+    expect(L.tr('il y a 3 jours'), '3 days ago');
+    expect(L.tr('Saison 2 - Épisode 5'), 'Season 2 - Episode 5');
+    expect(L.tr('Épisode suivant dans 8 s'), 'Next episode in 8 s');
     expect(trackName('kor', null, 0), 'Korean');
     expect(trackName('fre', 'VFF', 0), 'French · France (VFF)');
   });

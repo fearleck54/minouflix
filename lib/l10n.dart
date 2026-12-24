@@ -62,10 +62,7 @@ class L {
 
   /// textes à valeurs variables : « Bonjour {} » correspond à « Bonjour Romain »
   static String? _template(String s) {
-    final tpl = _tpl[lang] ??= [
-      for (final e in kEn.entries)
-        if (e.key.contains('{}')) (RegExp('^${e.key.split('{}').map(RegExp.escape).join('(.+?)')}\$', dotAll: true), _map[e.key] ?? e.value)
-    ];
+    final tpl = _tpl[lang] ??= _templates();
     for (final (re, tx) in tpl) {
       final m = re.firstMatch(s);
       if (m == null) continue;
@@ -73,5 +70,15 @@ class L {
       return tx.replaceAllMapped('{}', (_) => ++i <= m.groupCount ? (m.group(i) ?? '') : '');
     }
     return null;
+  }
+
+  /// gabarits du plus précis au plus général (le plus de texte fixe d'abord) : « Afficher {} titres » passe avant « {} titres »,
+  /// qui sinon donnait « Afficher 3 titles » ; à précision égale, l'ordre du dictionnaire est gardé
+  static List<(RegExp, String)> _templates() {
+    final l = [
+      for (final (i, e) in kEn.entries.indexed)
+        if (e.key.contains('{}')) (e.key.replaceAll('{}', '').length, i, RegExp('^${e.key.split('{}').map(RegExp.escape).join('(.+?)')}\$', dotAll: true), _map[e.key] ?? e.value)
+    ]..sort((a, b) => a.$1 != b.$1 ? b.$1.compareTo(a.$1) : a.$2.compareTo(b.$2));
+    return [for (final t in l) (t.$3, t.$4)];
   }
 }
