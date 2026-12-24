@@ -17,12 +17,6 @@ class _KenBurnsState extends State<KenBurns> with SingleTickerProviderStateMixin
   AnimationController? _c;
 
   @override
-  void initState() {
-    super.initState();
-    if (Perf.rich) _c = AnimationController(vsync: this, duration: const Duration(seconds: 22))..repeat(reverse: true);
-  }
-
-  @override
   void dispose() {
     _c?.dispose();
     super.dispose();
@@ -30,8 +24,12 @@ class _KenBurnsState extends State<KenBurns> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final c = _c;
-    if (c == null || MediaQuery.of(context).disableAnimations) return widget.child;
+    if (!Perf.rich || MediaQuery.of(context).disableAnimations) {
+      _c?.stop();
+      return widget.child;
+    }
+    final c = _c ??= AnimationController(vsync: this, duration: const Duration(seconds: 22));
+    if (!c.isAnimating) c.repeat(reverse: true);
     return ScaleTransition(scale: Tween<double>(begin: 1.0, end: 1.09).animate(c), child: RepaintBoundary(child: widget.child));
   }
 }

@@ -103,6 +103,15 @@ class FocusCard extends StatefulWidget {
 class _FocusCardState extends State<FocusCard> {
   bool focused = false, pressed = false, _long = false, _down = false;
   Color? _halo;
+  @override
+  void didUpdateWidget(FocusCard old) {
+    super.didUpdateWidget(old);
+    if (old.glow != widget.glow) {
+      _halo = null;      // carte recyclée
+      if (focused) _loadHalo();
+    }
+  }
+
   void _loadHalo() {
     if (!Perf.rich || widget.glow.isEmpty) return;
     posterColor(widget.glow).then((c) {
@@ -234,7 +243,7 @@ class _FocusCardState extends State<FocusCard> {
         double target = cont < vpLen * (horiz ? 0.45 : 0.8) ? pos.minScrollExtent : (horiz ? cont - vpLen * 0.2 : cont + len / 2 - vpLen * 0.42);
         target = target.clamp(pos.minScrollExtent, pos.maxScrollExtent);
         if ((target - pos.pixels).abs() > 1) {
-          if (Perf.lite) {
+          if (Perf.lite || Device.tv) {      // touche maintenue : la sélection ne doit pas dépasser le défilement
             pos.jumpTo(target);
           } else {
             pos.animateTo(target, duration: const Duration(milliseconds: 130), curve: Curves.easeOut);
@@ -387,6 +396,7 @@ class _FocusCardState extends State<FocusCard> {
           setState(() => focused = f);
           if (f) {
             _current = this;
+            _loadHalo();
             if (Device.tv) {
               if (kTvTrace) _trace();
               final h = _hScroll(context);
@@ -451,7 +461,7 @@ class _FocusCardState extends State<FocusCard> {
           onTapUp: (_) => setState(() => pressed = false),
           onTapCancel: () => setState(() => pressed = false),
           child: AnimatedScale(
-            scale: pressed ? 0.955 : (focused && cine ? 1.08 : (focused && !Perf.lite ? widget.focusScale : 1)),      // accueil télé : simple mise à l'échelle de l'image déjà dessinée (RepaintBoundary)
+            scale: pressed ? 0.955 : (focused && cine ? 1.08 : (focused && !Perf.lite && (!Device.tv || widget.glow.isNotEmpty) ? widget.focusScale : 1)),      // accueil télé : simple mise à l'échelle de l'image déjà dessinée (RepaintBoundary)
             duration: Duration(milliseconds: Perf.lite ? 60 : 200),
             curve: Perf.lite ? Curves.easeOut : (pressed ? Curves.easeOut : Curves.easeOutBack),      // 09/12 : léger ressort quand on relâche
             child: AnimatedContainer(
@@ -1247,7 +1257,7 @@ class _Slide extends StatelessWidget {
           final meta = [item.kind == Kind.series ? 'Série' : 'Film', if (d != null && d.year.isNotEmpty) d.year else if (item.year.isNotEmpty) item.year, if (item.rating >= 1) '★ ${item.rating.toStringAsFixed(1)}'].join('  ·  ');
           final plot = f != null && f.plot.isNotEmpty ? f.plot : (d?.plot ?? '');
           return Stack(fit: StackFit.expand, children: [
-            Perf.lite ? fadeBackdrop(img, item.icon) : Opacity(opacity: 0.92, child: fadeBackdrop(img, item.icon)),
+            Perf.lite || Perf.rich ? fadeBackdrop(img, item.icon) : Opacity(opacity: 0.92, child: fadeBackdrop(img, item.icon)),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .22, .42, .97], colors: [Color(0x6606080D), Color(0x0006080D), Color(0x0006080D), kBg]))),
             Padding(
               padding: EdgeInsets.fromLTRB(20, 0, wide ? 400 : 20, 34),
@@ -2150,7 +2160,7 @@ class AuthLayout extends StatelessWidget {
 /// pulsation des squelettes de chargement ; figée en mode léger (une animation plein écran coûte cher sur une petite télé)
 AnimationController _pulse(TickerProvider v) {
   final c = AnimationController(vsync: v, duration: const Duration(milliseconds: 1100));
-  if (Perf.lite) {
+  if (Perf.lite || (Device.tv && !Perf.rich)) {
     c.value = 0.5;
   } else {
     c.repeat(reverse: true);

@@ -22,12 +22,18 @@ void main() {
     Perf.ramMb = 1900;
     expect(Perf.recommended, Quality.standard);
     Perf.ramMb = 2850;
+    expect(Perf.recommended, Quality.standard);      // télé : Premium au choix seulement
+    Device.tv = false;
     expect(Perf.recommended, Quality.premium);
+    Device.tv = true;
     Perf.ramMb = 1900;
     Perf.choice = 'premium';
     expect(Perf.level, Quality.premium);
     expect(Perf.small, isTrue);
     expect(Perf.imageCacheMb, 56);
+    Perf.ramMb = 1000;      // 1 Go : le cache reste petit quel que soit le choix
+    expect(Perf.imageCacheMb, 20);
+    expect(Perf.img(100), 100);
     Perf.android = false;      // iPhone : le choix ne s'applique pas
     Device.tv = false;
     Perf.ramMb = 0;

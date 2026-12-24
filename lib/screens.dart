@@ -3084,7 +3084,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         sw('Passer l\'intro', CupertinoIcons.forward_fill, const Color(0xFFFF375F), 'skipauto', false),
         sw('Épisode suivant', CupertinoIcons.forward_end_fill, const Color(0xFF64D2FF), 'autonext', true),
         if (!kIsWeb && Platform.isIOS) sw('Son écran verrouillé', CupertinoIcons.lock_fill, const Color(0xFF30D158), 'bg_audio', true),
-        if (Device.touch) sw('Bande-annonce animée sur la fiche', CupertinoIcons.film, const Color(0xFFBF5AF2), 'trailer_auto', Perf.rich),
+        if (Device.touch) sw('Bande-annonce animée sur la fiche', CupertinoIcons.film, const Color(0xFFBF5AF2), 'trailer_auto', Perf.choice == 'premium' && Perf.rich),
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
         if (Device.tv) const _SubHead('Sur cette télé'),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
@@ -4084,7 +4084,7 @@ class _DetailScreenState extends State<DetailScreen> {
         fadeBackdrop(bd, _fReady ? it.icon : '')
       else
         Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: fadeBackdrop(bd, _fReady ? it.icon : '')),
-      if (Device.touch && !Perf.lite && Store.flag('trailer_auto', Perf.rich) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer, fade: false),
+      if (Device.touch && !Perf.lite && Store.flag('trailer_auto', Perf.choice == 'premium' && Perf.rich) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer, fade: false),
     ]);
     final header = SizedBox(
       height: headH,
@@ -4475,7 +4475,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 fadeBackdrop(bd, _fReady ? it.icon : '')
               else
                 Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: fadeBackdrop(bd, _fReady ? it.icon : '')),
-              if (Device.touch && !Perf.lite && Store.flag('trailer_auto', Perf.rich) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer),
+              if (Device.touch && !Perf.lite && Store.flag('trailer_auto', Perf.choice == 'premium' && Perf.rich) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer),
               DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .3, .72, 1], colors: widget.popup ? const [Color(0x8006080D), Color(0x0006080D), Color(0x7006080D), Color(0x2206080D)] : const [Color(0x8006080D), Color(0x0006080D), Color(0xB306080D), kBg]))),
               if (wide)
                 Positioned(
@@ -5643,6 +5643,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   /// télé : ↓ ouvre la rangée des épisodes par-dessus la vidéo
   Future<void> _episodes() async {
+    if (_panel) return;
     final all = _allEps, at = widget.prev.length + _n;
     _panel = true;
     _strip.value = _stripCards();
@@ -6437,6 +6438,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _strip.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _netT?.cancel();
     _gT?.cancel();

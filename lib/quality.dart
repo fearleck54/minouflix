@@ -50,7 +50,7 @@ class QualityScreen extends StatefulWidget {
 
 class _QualityScreenState extends State<QualityScreen> {
   Future<void> _pick(Quality q) async {
-    final v = q == Perf.recommended ? '' : q.name;      // le niveau recommandé n'est pas figé
+    final v = q == Perf.recommended && q != Quality.premium ? '' : q.name;      // Premium choisi à la main active aussi la bande-annonce
     await Store.setStr('fx', v);
     Perf.choice = v;
     Perf.tuneImageCache();

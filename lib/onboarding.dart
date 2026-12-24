@@ -1218,8 +1218,19 @@ class AuroraState extends State<Aurora> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 24));
 
   @override
+  void initState() {
+    super.initState();
+    Aurora.tick.addListener(_sync);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _sync();
+  }
+
+  void _sync() {
+    if (!mounted) return;
     final still = widget.still || Perf.lite || (Device.tv && !Perf.rich) || MediaQuery.of(context).disableAnimations || isPc;      // PC : fond fixe, la fenêtre est grande et le fond animé coûte cher
     if (still) {
       _c.stop();
@@ -1230,6 +1241,7 @@ class AuroraState extends State<Aurora> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    Aurora.tick.removeListener(_sync);
     _c.dispose();
     super.dispose();
   }

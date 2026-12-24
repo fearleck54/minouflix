@@ -25,7 +25,7 @@ class Perf {
   static Quality get recommended {
     if (ramMb <= 0) return Device.tv ? Quality.light : Quality.standard;
     if (ramMb < 1600) return Quality.light;
-    return android && ramMb >= 2700 ? Quality.premium : Quality.standard;      // un appareil « 3 Go » annonce environ 2,8 Go
+    return android && !Device.tv && ramMb >= 2700 ? Quality.premium : Quality.standard;      // télé : puce graphique souvent faible, Premium seulement au choix
   }
 
   static Quality get level => !android ? recommended : (Quality.values.asNameMap()[choice] ?? recommended);
@@ -34,7 +34,9 @@ class Perf {
   static bool get lite => level == Quality.light;
   static bool get rich => android && level == Quality.premium;
   /// verre dépoli (flou de ce qui est derrière) : Premium sur Android, comme avant ailleurs
-  static bool get blur => !lite && (!android || rich);
+  static bool get blur => !lite && (!android || (rich && !Device.tv));
+  /// Premium sur un appareil qui a la mémoire pour les grandes images
+  static bool get hd => rich && ramMb >= 2700;
 
   /// limites de mémoire : liées à l'appareil, pas au niveau choisi
   static bool get tight => ramMb > 0 && ramMb < 1300;
@@ -53,14 +55,14 @@ class Perf {
   }
 
   /// images décodées gardées en mémoire (Mo)
-  static int get imageCacheMb => lite ? (tight ? 20 : 36) : (small ? 56 : (rich ? 128 : 100));
+  static int get imageCacheMb => tight ? 20 : (lite ? 36 : (hd ? 128 : (small ? 56 : 100)));
 
   static void tuneImageCache() {
     PaintingBinding.instance.imageCache
       ..maximumSizeBytes = imageCacheMb << 20
-      ..maximumSize = lite ? (tight ? 70 : 120) : (small ? 220 : 1000);
+      ..maximumSize = tight ? 70 : (lite ? 120 : (small && !hd ? 220 : 1000));
   }
 
   /// largeur de décodage d'une image (pixels)
-  static int img(int w) => lite ? (w * 0.6).round() : (rich ? (w * 1.25).round() : w);
+  static int img(int w) => lite ? (w * 0.6).round() : (hd ? (w * 1.25).round() : w);
 }

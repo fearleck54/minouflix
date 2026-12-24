@@ -548,7 +548,7 @@ class _PulseDotState extends State<_PulseDot> {
   @override
   void initState() {
     super.initState();
-    if (!Perf.lite) _c = _PulseClock.attach();
+    if (!Perf.lite && !Device.tv) _c = _PulseClock.attach();
   }
 
   @override
