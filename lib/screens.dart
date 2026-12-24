@@ -1387,7 +1387,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             // durée restante mesurée (pas devinée) : après quelques catégories reçues
             final el = DateTime.now().difference(_t0).inSeconds;
             final left = p.$1 >= 3 && p.$2 > p.$1 ? el * (p.$2 - p.$1) ~/ p.$1 : -1;
-            final steps = [for (final k in Kind.values) if ((Store.selection(k) ?? []).isNotEmpty) '${k.label} ${busy.contains(k) ? '…' : '✓'}'].join('  ·  ');
+            final steps = [for (final k in Kind.values) if ((Store.selection(k) ?? []).isNotEmpty) '${L.tr(k.label)} ${busy.contains(k) ? '…' : '✓'}'].join('  ·  ');
             return LoadingScreen(status: '${p.$2 > 0 ? '${L.tr('Chargement du catalogue… ${p.$1}/${p.$2} catégories')}${left >= 0 ? ' · ${L.tr('encore ${etaLabel(left)}')}' : ''}' : L.tr('Chargement du catalogue…')}${steps.isEmpty ? '' : '\n$steps'}');
           },
         ),
@@ -3058,7 +3058,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final pad = MediaQuery.paddingOf(context);
     final kid = Store.kid;
     final name = Store.name;
-    final counts = [for (final k in Kind.values) if ((Store.selection(k) ?? []).isNotEmpty) '${k.label} ${Store.selection(k)!.length}'].join(' · ');
+    final counts = [for (final k in Kind.values) if ((Store.selection(k) ?? []).isNotEmpty) '${L.tr(k.label)} ${Store.selection(k)!.length}'].join(' · ');
     final dls = Downloads.all();
     final dlTotal = dls.fold<int>(0, (a, d) => a + Downloads.bytes(d));
     final account = Account.expired
