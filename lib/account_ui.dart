@@ -317,7 +317,7 @@ class _AuthState extends State<AuthScreen> {
         const SizedBox(height: 14),
         if (Device.tv) ...[
           // télé : le QR de droite est le chemin le plus simple ; ici seulement la saisie à la main et « sans compte » (tout tient à l'écran)
-          PillButton(primary: true, height: 54, label: 'Saisir à la main', onTap: () => setState(() {
+          PillButton(primary: true, height: 54, autofocus: true, label: 'Saisir à la main', onTap: () => setState(() {      // le curseur est déjà sur le premier choix à l'arrivée
                 _intro = false;
                 create = true;
               })),
@@ -365,7 +365,7 @@ class _AuthState extends State<AuthScreen> {
           ),
         ],
         form: _intro ? _introForm() : [
-          AppField(controller: mail, keyboardType: TextInputType.emailAddress, autocorrect: false, autofillHints: const [AutofillHints.email], decoration: InputDecoration(labelText: 'E-mail', filled: true, fillColor: const Color(0x1AFFFFFF), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: kEdge)))),
+          AppField(controller: mail, focusFirst: Device.tv, keyboardType: TextInputType.emailAddress, autocorrect: false, autofillHints: const [AutofillHints.email], decoration: InputDecoration(labelText: 'E-mail', filled: true, fillColor: const Color(0x1AFFFFFF), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: kEdge)))),
           const SizedBox(height: 14),
           AppField(controller: pw, obscureText: true, onSubmitted: (_) => go(), decoration: InputDecoration(labelText: 'Mot de passe', filled: true, fillColor: const Color(0x1AFFFFFF), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: kEdge)))),
           if (msg != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(msg!, style: T(14, color: msg!.startsWith('Compte créé') ? const Color(0xFF30D158) : const Color(0xFFFF6B7A)))),

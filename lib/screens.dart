@@ -2425,6 +2425,19 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
+  /// résultats par titre, recalculés seulement quand la recherche ou le filtre change (un gros catalogue compte des centaines de milliers de titres,
+  /// et l'écran se reconstruit plusieurs fois par lettre tapée : recherche d'acteur en cours, puis terminée)
+  String _lq = '';
+  Kind? _lOnly;
+  List<Item> _lRes = const [];
+  List<Item> _results(String nq) {
+    if (nq.length < 2) return const <Item>[];
+    if (nq == _lq && _only == _lOnly) return _lRes;
+    _lq = nq;
+    _lOnly = _only;
+    return _lRes = widget.items.where((i) => (_only == null || i.kind == _only) && i.nTitle.contains(nq)).take(120).toList();
+  }
+
   void _remote() {
     _tc.text = Connect.query.value;
     _tc.selection = TextSelection.collapsed(offset: _tc.text.length);
@@ -2461,7 +2474,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final nq = norm(q);
-    final l = nq.length < 2 ? <Item>[] : widget.items.where((i) => (_only == null || i.kind == _only) && i.nTitle.contains(nq)).take(120).toList();
+    final l = _results(nq);
     final pm = nq.length < 2 ? const <(String, String, List<Item>)>[] : (_plats ??= widget.plats?.call() ?? const []).where((p) => norm(p.$2).contains(nq) && p.$3.isNotEmpty).toList();
     final sm = nq.length < 2 ? const <StudioHit>[] : _studios.where((s) => norm(s.name).contains(nq)).toList();
     final pl = [for (final i in _pItems) if (_only == null || i.kind == _only) i];
@@ -3879,8 +3892,19 @@ class _DetailScreenState extends State<DetailScreen> {
     _play(widget.x.episodeUrl(e.id, e.ext), '${it.title} S${e.season}E${e.number}', prog: prog ?? saved ?? _epProg(e), next: nx, prev: previousEpisodes(widget.x, eps, e.id, sid: _sid, title: it.title, icon: it.icon));
   }
 
-  /// toutes les versions du même titre (qualités / catégories différentes)
+  /// toutes les versions du même titre (qualités / catégories différentes) ; calculées une fois par bibliothèque :
+  /// chaque carte d'épisode les demandait (via _sid), soit deux parcours complets du catalogue par carte et par reconstruction
+  List<Item>? _vsMemo;
+  Object? _vsSig;
   List<Item> get versions {
+    final l = widget.lib;
+    final sig = l == null ? null : (identityHashCode(l), l.rows.length);
+    if (_vsMemo != null && sig == _vsSig) return _vsMemo!;
+    _vsSig = sig;
+    return _vsMemo = _versions();
+  }
+
+  List<Item> _versions() {
     final it = widget.item;
     final l = widget.lib;
     if (l == null || it.kind == Kind.live) return [it];

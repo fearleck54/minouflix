@@ -475,7 +475,8 @@ class _FocusCardState extends State<FocusCard> {
               // anneau à deux tons (blanc + noir : contraste de luminosité, lisible aussi en cas de daltonisme) : visible aussi bien sur une affiche claire que sur un fond sombre
               foregroundDecoration: widget.ring && focused ? BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: Border.all(color: widget.ringColor, width: 3)) : null,
               // liseré lumineux autour de l'anneau : un simple trait, sans flou
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: cine && focused ? Border.all(color: const Color(0x4DFFFFFF), width: 4, strokeAlign: BorderSide.strokeAlignOutside) : null, boxShadow: Perf.rich && focused && widget.glow.isNotEmpty ? [BoxShadow(color: (_halo ?? Colors.white).withOpacity(0.75), blurRadius: 30, spreadRadius: 2), const BoxShadow(color: Color(0xCC000000), blurRadius: 24, offset: Offset(0, 16))] : null),
+              // élément clair (bouton blanc) : l'anneau noir se perdait sur le fond sombre, un anneau blanc l'entoure à l'extérieur
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: focused && widget.ring && widget.ringColor != Colors.white ? Border.all(color: Colors.white, width: 3, strokeAlign: BorderSide.strokeAlignOutside) : (cine && focused ? Border.all(color: const Color(0x4DFFFFFF), width: 4, strokeAlign: BorderSide.strokeAlignOutside) : null), boxShadow: Perf.rich && focused && widget.glow.isNotEmpty ? [BoxShadow(color: (_halo ?? Colors.white).withOpacity(0.75), blurRadius: 30, spreadRadius: 2), const BoxShadow(color: Color(0xCC000000), blurRadius: 24, offset: Offset(0, 16))] : null),
               child: Stack(fit: StackFit.passthrough, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(widget.radius), clipBehavior: Perf.lite ? Clip.hardEdge : Clip.antiAlias, child: RepaintBoundary(child: widget.child)),
                 if (focused && _sweep && !MediaQuery.of(context).disableAnimations)
@@ -720,10 +721,14 @@ Widget netLogo(String u, double s, {Widget? fallback}) => CachedNetworkImage(ima
 /// luminance d'un logo (même règle que l'appli web) : un logo sombre est posé sur une case claire
 final _darkCache = <String, bool>{};
 
+/// résultat déjà connu (null sinon) : à donner en valeur de départ des FutureBuilder, pour que le logo ne clignote pas à chaque reconstruction
+bool? knownDarkLogo(String url) => _darkCache[url];
+
 Future<bool> isDarkLogo(String url) async {
   if (_darkCache.containsKey(url)) return _darkCache[url]!;
   final c = Completer<ui.Image?>();
-  final stream = CachedNetworkImageProvider(url).resolve(ImageConfiguration.empty);
+  // décodé en 64 × 64 seulement (la mesure lit une grille de 32 × 32) : avant, chaque logo était décodé en taille réelle une seconde fois, rien que pour cette mesure
+  final stream = ResizeImage(CachedNetworkImageProvider(url), width: 64, height: 64).resolve(ImageConfiguration.empty);
   late ImageStreamListener l;
   l = ImageStreamListener((info, _) {
     if (!c.isCompleted) c.complete(info.image);
@@ -1324,6 +1329,7 @@ class TitleLogo extends StatelessWidget {
     final a = center ? Alignment.center : Alignment.centerLeft;
     return FutureBuilder<bool>(
       future: isDarkLogo(url),
+      initialData: knownDarkLogo(url),
       builder: (_, s) {
         Widget im = CachedNetworkImage(imageUrl: url, height: _h, memCacheHeight: (_h * MediaQuery.devicePixelRatioOf(context)).round(), fit: BoxFit.contain, alignment: a, errorWidget: (_, __, ___) => txt);
         if (s.data == true) im = ColorFiltered(colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn), child: im);
@@ -1858,11 +1864,10 @@ class _SkeletonState extends State<SkeletonPage> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top + 70;
-    return AnimatedBuilder(
-      animation: c,
-      builder: (_, __) => Opacity(
-        opacity: Perf.lite ? 0.07 : 0.04 + 0.05 * c.value,
-        child: ListView(physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(20, top, 20, 0), children: [
+    return SkelPaint(
+      c: c,
+      base: Perf.lite ? 0.07 : 0.065,
+      child: ListView(physics: const NeverScrollableScrollPhysics(), padding: EdgeInsets.fromLTRB(20, top, 20, 0), children: [
           if (widget.rows) ...[
             for (var i = 0; i < 8; i++) Padding(padding: const EdgeInsets.only(bottom: 16), child: Row(children: [box(56, 56, 12), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [box(150, 14, 6), const SizedBox(height: 8), box(230, 11, 6)]))])),
           ] else ...[
@@ -1876,9 +1881,45 @@ class _SkeletonState extends State<SkeletonPage> with SingleTickerProviderStateM
             ],
           ],
         ]),
-      ),
     );
   }
+}
+
+/// peinture des cases de chargement (dessinées en blanc plein) : Premium = reflet qui glisse (comme Netflix, Disney+) ; téléphone = pulsation ;
+/// télé hors Premium et Léger = cases fixes. Rien n'est reconstruit à chaque image : seule la peinture change.
+class SkelPaint extends StatelessWidget {
+  final Animation<double> c;
+  final double base;      // opacité moyenne des cases
+  final Widget child;
+  const SkelPaint({super.key, required this.c, required this.base, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (Perf.rich && !MediaQuery.of(context).disableAnimations) {
+      return AnimatedBuilder(
+        animation: c,
+        child: child,
+        builder: (_, ch) => ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => LinearGradient(
+            colors: [Color.fromRGBO(255, 255, 255, base), Color.fromRGBO(255, 255, 255, base * 2.2), Color.fromRGBO(255, 255, 255, base)],
+            stops: const [0.4, 0.5, 0.6],
+            transform: _SlideX(c.value * 2.2 - 1.1),
+          ).createShader(r),
+          child: ch,
+        ),
+      );
+    }
+    return FadeTransition(opacity: c.drive(Tween<double>(begin: base * 0.6, end: base * 1.4)), child: child);
+  }
+}
+
+/// décale un dégradé horizontalement (en largeurs de la zone)
+class _SlideX extends GradientTransform {
+  final double p;
+  const _SlideX(this.p);
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) => Matrix4.translationValues(bounds.width * p, 0, 0);
 }
 
 /// état vide : icône, phrase, action facultative (sélectionnable à la télécommande)
@@ -1988,20 +2029,18 @@ class _SkeletonBlockState extends State<SkeletonBlock> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: AnimatedBuilder(
-          animation: c,
-          builder: (_, __) => Opacity(
-            opacity: 0.05 + 0.05 * c.value,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _box(double.infinity, 54, 27),
-                const SizedBox(height: 10),
-                _box(double.infinity, 44, 22),
-                const SizedBox(height: 22),
-                for (var i = 0; i < widget.lines; i++) Padding(padding: const EdgeInsets.only(bottom: 10), child: _box(i == widget.lines - 1 ? 180 : double.infinity, 13, 6)),
-              ]),
-            ),
+        child: SkelPaint(
+          c: c,
+          base: 0.075,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _box(double.infinity, 54, 27),
+              const SizedBox(height: 10),
+              _box(double.infinity, 44, 22),
+              const SizedBox(height: 22),
+              for (var i = 0; i < widget.lines; i++) Padding(padding: const EdgeInsets.only(bottom: 10), child: _box(i == widget.lines - 1 ? 180 : double.infinity, 13, 6)),
+            ]),
           ),
         ),
       );
@@ -2168,9 +2207,11 @@ class AuthLayout extends StatelessWidget {
 
 /// pulsation des squelettes de chargement ; figée en mode léger (une animation plein écran coûte cher sur une petite télé)
 AnimationController _pulse(TickerProvider v) {
-  final c = AnimationController(vsync: v, duration: const Duration(milliseconds: 1100));
+  final c = AnimationController(vsync: v, duration: Duration(milliseconds: Perf.rich ? 1500 : 1100));
   if (Perf.lite || (Device.tv && !Perf.rich)) {
     c.value = 0.5;
+  } else if (Perf.rich) {
+    c.repeat();      // Premium : le reflet glisse toujours dans le même sens
   } else {
     c.repeat(reverse: true);
   }

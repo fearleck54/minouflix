@@ -5,7 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import 'perf.dart';
 import 'tmdb.dart' show Fiche, tmImg;
-import 'ui.dart' show Text, T, kMut, isDarkLogo;
+import 'ui.dart' show Text, T, kMut, isDarkLogo, knownDarkLogo;
 
 /// Premium : zoom très lent sur les grands visuels (la structure ne change pas quand l'effet est absent)
 class KenBurns extends StatefulWidget {
@@ -313,8 +313,9 @@ class _PauseScreenState extends State<PauseScreen> {
                     else
                       FutureBuilder<bool>(
                         future: isDarkLogo(logo),
+                        initialData: knownDarkLogo(logo),
                         builder: (_, d) {
-                          if (d.connectionState != ConnectionState.done) return SizedBox(height: tv ? 90 : 64);
+                          if (!d.hasData) return SizedBox(height: tv ? 90 : 64);
                           Widget im = CachedNetworkImage(imageUrl: logo, height: tv ? 90 : 64, fit: BoxFit.contain, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => big);
                           if (d.data == true) im = ColorFiltered(colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn), child: im);
                           return im;

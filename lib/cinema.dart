@@ -9,7 +9,7 @@ import 'effects.dart';
 import 'l10n.dart' show L;
 import 'perf.dart';
 import 'tmdb.dart';
-import 'ui.dart' show FocusCard, T, kAccent, kBg, kMut, isDarkLogo;
+import 'ui.dart' show FocusCard, T, kAccent, kBg, kMut, isDarkLogo, knownDarkLogo;
 import 'xtream.dart';
 
 class TvCinema extends InheritedWidget {
@@ -251,8 +251,9 @@ class _Logo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
         future: isDarkLogo(url),
+        initialData: knownDarkLogo(url),      // déjà mesuré : affiché tout de suite, sans image vide d'une trame
         builder: (_, d) {
-          if (d.connectionState != ConnectionState.done) return SizedBox(height: h);
+          if (!d.hasData) return SizedBox(height: h);
           Widget im = CachedNetworkImage(imageUrl: url, height: h, memCacheHeight: (h * MediaQuery.devicePixelRatioOf(context)).round(), fit: BoxFit.contain, alignment: Alignment.centerLeft, fadeInDuration: const Duration(milliseconds: 250), errorWidget: (_, __, ___) => fallback);
           if (d.data == true) im = ColorFiltered(colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn), child: im);
           return Align(alignment: Alignment.bottomLeft, child: im);
