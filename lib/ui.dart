@@ -322,11 +322,15 @@ class _FocusCardState extends State<FocusCard> {
       if (group.isEmpty) group = [for (final n in cand) if (vs(n) != mine && dist(n) > me.height * 0.5) n];
       if (group.isEmpty) return false;
       List<FocusNode> row;
+      var fromBar = false;     // on entre dans une liste depuis le menu
       if (mine == null && down) {
         // on entre dans la liste depuis la barre : toujours sa toute première rangée (même si la liste est défilée)
         double content(FocusNode n) => rc(n).center.dy + (vs(n)?.position.pixels ?? 0);
         final inList = group.where((n) => vs(n) != null).toList();
-        if (inList.isNotEmpty) group = inList;
+        if (inList.isNotEmpty) {
+          group = inList;
+          fromBar = true;
+        }
         final top = group.map(content).reduce((a, b) => a < b ? a : b);
         row = [for (final n in group) if ((content(n) - top).abs() <= 40) n];
       } else {
@@ -348,7 +352,6 @@ class _FocusCardState extends State<FocusCard> {
         }
       }
       // on arrive du menu : première affiche à gauche, pas celle qui se trouve sous le bouton
-      final fromBar = mine == null && down;
       final ref = fromBar ? 0.0 : me.center.dx;
       var bd = double.infinity;
       for (final n in fromBar ? [for (final n in row) if (rc(n).center.dx > 0) n] : row) {

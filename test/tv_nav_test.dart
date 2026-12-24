@@ -112,6 +112,25 @@ void main() {
     expect(_focused(nodes), 'r0-c0');
   });
 
+  testWidgets('grille fixe (clavier) : bas reste dans la même colonne', (t) async {
+    t.view.physicalSize = const Size(1920, 1080);
+    t.view.devicePixelRatio = 1;
+    final nodes = <String, FocusNode>{};
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Column(children: [
+          for (var r = 0; r < 3; r++)
+            Row(children: [
+              for (var c = 0; c < 6; c++) SizedBox(width: 100, height: 80, child: FocusCard(focusNode: nodes['r$r-c$c'] = FocusNode(), autofocus: r == 0 && c == 4, onTap: () {}, child: const SizedBox(width: 90, height: 70))),
+            ]),
+        ]),
+      ),
+    ));
+    await t.pumpAndSettle();
+    await _press(t, LogicalKeyboardKey.arrowDown, 2);
+    expect(_focused(nodes), 'r2-c4');
+  });
+
   testWidgets('barre au-dessus : on y monte puis on redescend sur la PREMIÈRE rangée, même liste défilée', (t) async {
     t.view.physicalSize = const Size(1920, 1080);
     t.view.devicePixelRatio = 1;
