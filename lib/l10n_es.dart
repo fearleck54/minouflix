@@ -1146,4 +1146,5 @@ const Map<String, String> kEs = {
   'Aucun titre avec ces filtres': 'Ningún título con estos filtros',
   'Change ou réinitialise les filtres.': 'Cambia o restablece los filtros.',
   'Cette sélection est vide chez ton fournisseur.': 'Esta selección está vacía en tu proveedor.',
+  'Vérifie ta connexion, puis réessaie.': 'Comprueba tu conexión y vuelve a intentarlo.',
 };

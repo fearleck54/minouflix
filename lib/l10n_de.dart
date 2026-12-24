@@ -1146,4 +1146,5 @@ const Map<String, String> kDe = {
   'Aucun titre avec ces filtres': 'Keine Titel mit diesen Filtern',
   'Change ou réinitialise les filtres.': 'Ändere die Filter oder setze sie zurück.',
   'Cette sélection est vide chez ton fournisseur.': 'Diese Auswahl ist bei deinem Anbieter leer.',
+  'Vérifie ta connexion, puis réessaie.': 'Prüfe deine Verbindung und versuche es erneut.',
 };

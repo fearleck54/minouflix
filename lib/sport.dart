@@ -1210,7 +1210,8 @@ class _SportTabState extends State<SportTab> {
       Positioned.fill(child: FutureBuilder<List<Ev>>(
       future: widget.future,
       builder: (_, snap) {
-        if (snap.hasError) return const EmptyState(icon: Icons.cloud_off_rounded, title: 'Matchs indisponibles', sub: 'Vérifie ta connexion, puis reviens sur cet onglet.');
+        // repli visible : « Réessayer » redemande les matchs (sélectionnable à la télécommande)
+        if (snap.hasError) return EmptyState(icon: Icons.cloud_off_rounded, title: 'Matchs indisponibles', sub: 'Vérifie ta connexion, puis réessaie.', action: 'Réessayer', onAction: () => widget.onKeys(Store.sportKeys));
         if (!snap.hasData) return const SkeletonPage(rows: true);
         final all = snap.data!;
         final keys = [for (final k in knownLeagues(Store.sportKeys)) lgOf(k)];

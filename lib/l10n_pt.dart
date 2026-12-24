@@ -1146,4 +1146,5 @@ const Map<String, String> kPt = {
   'Aucun titre avec ces filtres': 'Nenhum título com estes filtros',
   'Change ou réinitialise les filtres.': 'Altera ou repõe os filtros.',
   'Cette sélection est vide chez ton fournisseur.': 'Esta seleção está vazia no teu fornecedor.',
+  'Vérifie ta connexion, puis réessaie.': 'Verifica a tua ligação e tenta novamente.',
 };

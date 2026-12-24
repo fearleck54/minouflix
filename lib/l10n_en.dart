@@ -1146,4 +1146,5 @@ const Map<String, String> kEn = {
   'Aucun titre avec ces filtres': 'No titles match these filters',
   'Change ou réinitialise les filtres.': 'Change or reset the filters.',
   'Cette sélection est vide chez ton fournisseur.': 'This selection is empty at your provider.',
+  'Vérifie ta connexion, puis réessaie.': 'Check your connection, then try again.',
 };

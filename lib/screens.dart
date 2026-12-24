@@ -4565,7 +4565,8 @@ class _DetailScreenState extends State<DetailScreen> {
               ),
             ],
             if (!(wide && it.kind == Kind.series)) ..._info(context, det, fi, wide, vs, cur),
-            if (error != null) Padding(padding: const EdgeInsets.all(20), child: Text(error!, style: T(14, color: const Color(0xFFFF6B7A)))),
+            // film : les infos du fournisseur sont facultatives (TMDB les remplace, la lecture marche) : pas de message d'erreur rouge pour si peu ; série : sans épisodes, le message explique et « Réessayer » est proposé
+            if (error != null && it.kind == Kind.series) Padding(padding: const EdgeInsets.all(20), child: Text(error!, style: T(14, color: const Color(0xFFFF6B7A)))),
             if (it.kind == Kind.series && eps.isNotEmpty) ...[
               if (!wide) const SectionTitle('Épisodes') else const SizedBox(height: 4),
               Chips(labels: [for (final s in seasons) 'Saison $s'], selected: seasons.indexOf(season).clamp(0, seasons.length - 1), onSelect: (v) {
