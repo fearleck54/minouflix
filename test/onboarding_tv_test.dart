@@ -114,4 +114,34 @@ void main() {
     expect(back, isTrue, reason: 'Retour depuis la 1re question rend la main à l\'écran d\'avant');
     await t.pump(const Duration(seconds: 4));
   });
+
+  testWidgets('premier lancement Android télé : la qualité d\'affichage se choisit après la langue', (t) async {
+    t.view.physicalSize = const Size(960, 540);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    Perf.android = true;
+    Perf.ramMb = 1900;
+    addTearDown(() {
+      Perf.android = false;
+      Perf.ramMb = 0;
+      Perf.choice = '';
+    });
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: OnboardingFlow(onDone: () {}))));
+    await t.pump(const Duration(seconds: 1));
+    await _press(t, LogicalKeyboardKey.arrowLeft);
+    await _press(t, LogicalKeyboardKey.select);
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Qualité d\'affichage'), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'standard', reason: 'niveau recommandé présélectionné');
+    await _press(t, LogicalKeyboardKey.select);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Quelle version préfères-tu ?'), findsOneWidget);
+    // Retour : on revient à la qualité
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Qualité d\'affichage'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
+  });
 }

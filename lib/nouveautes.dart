@@ -1,6 +1,10 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 411', [
+    'Android : la qualité d’affichage se choisit au premier lancement ; à la télé, les 3 niveaux sont côte à côte.',
+    'Fond de l’appli sans grain.',
+  ]),
   ('Version 410', [
     'Android : nouveau réglage « Qualité d’affichage » (Léger, Standard, Premium), avec le niveau recommandé pour ton appareil.',
     'Les bandes-annonces sont retirées.',

@@ -41,19 +41,52 @@ List<(String, List<String>, String)> qualityLevels(bool tv) => [
       ),
     ];
 
-class QualityScreen extends StatefulWidget {
-  const QualityScreen({super.key});
-  @override
-  State<QualityScreen> createState() => _QualityScreenState();
+/// phrase sous le titre
+String qualityIntro(bool tv) {
+  if (Perf.ramMb <= 0) return 'Modifiable plus tard dans Réglages';
+  final go = (Perf.ramMb / 1024).toStringAsFixed(1);
+  return tv ? 'Ta télé a $go Go de mémoire · modifiable plus tard dans Réglages' : 'Ton appareil a $go Go de mémoire · modifiable plus tard dans Réglages';
 }
 
-class _QualityScreenState extends State<QualityScreen> {
+class QualityScreen extends StatelessWidget {
+  const QualityScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final tv = Device.tv;
+    return Scaffold(
+      body: FocusTraversalGroup(
+        policy: ReadingOrderTraversalPolicy(),
+        child: tv
+            ? SafeArea(child: Center(child: Padding(padding: const EdgeInsets.fromLTRB(48, 27, 48, 27), child: const QualityCards(header: true))))
+            : LargeTitle(title: 'Qualité d\'affichage', onBack: () => Navigator.pop(context), children: [
+                Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), child: Text(qualityIntro(false), style: T(14, color: kMut))),
+                const QualityCards(),
+                const SizedBox(height: 20),
+              ]),
+      ),
+    );
+  }
+}
+
+/// les 3 niveaux : côte à côte à la télé (tout tient à l'écran), l'un sous l'autre au téléphone
+class QualityCards extends StatefulWidget {
+  final bool header;      // télé : titre au-dessus des cartes
+  final void Function(Quality)? onPick;
+  const QualityCards({super.key, this.header = false, this.onPick});
+  @override
+  State<QualityCards> createState() => _QualityCardsState();
+}
+
+class _QualityCardsState extends State<QualityCards> {
   final _nodes = [for (final q in Quality.values) FocusNode(debugLabel: q.name)];
 
   @override
   void initState() {
     super.initState();
-    // télécommande : la sélection arrive sur le niveau actuel (après le focus automatique de la page, qui prend la 1re ligne)
+    for (final n in _nodes) {
+      n.addListener(_refresh);
+    }
+    // télécommande : la sélection arrive sur le niveau actuel (après le focus automatique de la page)
     if (Device.tv) {
       WidgetsBinding.instance.addPostFrameCallback((_) => WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _nodes[Perf.level.index].requestFocus();
@@ -61,9 +94,14 @@ class _QualityScreenState extends State<QualityScreen> {
     }
   }
 
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     for (final n in _nodes) {
+      n.removeListener(_refresh);
       n.dispose();
     }
     super.dispose();
@@ -75,62 +113,94 @@ class _QualityScreenState extends State<QualityScreen> {
     Perf.choice = v;
     Perf.tuneImageCache();
     Aurora.tick.value++;
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    widget.onPick?.call(q);
+  }
+
+  Widget _card(Quality q, bool tv) {
+    final level = qualityLevels(tv)[q.index], reco = Perf.recommended, cur = Perf.level;
+    final lit = tv && _nodes[q.index].hasFocus;      // télé : la carte sous la télécommande devient blanche
+    final ink = lit ? const Color(0xFF0B0D12) : Colors.white;
+    final mut = lit ? const Color(0xFF4A5060) : kMut;
+    final body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text(kQualityNames[q.index], style: T(tv ? 24 : 20, w: 750, color: ink)),
+        const Spacer(),
+        if (q == cur) Icon(CupertinoIcons.checkmark_circle_fill, color: ink, size: 22),
+      ]),
+      const SizedBox(height: 4),
+      SizedBox(
+        height: tv ? 26 : null,
+        child: q != reco
+            ? null
+            : Align(alignment: Alignment.topLeft, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(8)), child: Text('Recommandé', style: T(12, w: 700, color: Colors.white)))),
+      ),
+      const SizedBox(height: 6),
+      Text(level.$1, style: T(tv ? 16 : 15, w: 600, color: lit ? ink : const Color(0xFFDFE5F0))),
+      const SizedBox(height: 8),
+      for (final line in level.$2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('•  ', style: T(tv ? 15 : 14, color: mut)),
+            Expanded(child: Text(line, style: T(tv ? 15 : 14, color: mut, h: 1.3))),
+          ]),
+        ),
+      const SizedBox(height: 6),
+      Text(level.$3, style: T(12.5, w: 500, color: lit ? mut : const Color(0xFF8E96A8))),
+      if (q == cur && q.index > reco.index) ...[
+        const SizedBox(height: 8),
+        Text('Au-dessus du niveau recommandé : l\'appli peut saccader sur cet appareil.', style: T(tv ? 14 : 13, w: 600, color: lit ? const Color(0xFFA85400) : const Color(0xFFFFB45C))),
+      ],
+    ]);
+    return FocusCard(
+      focusNode: _nodes[q.index],
+      radius: 18,
+      focusScale: 1,
+      onTap: () => _pick(q),
+      child: Container(
+        width: double.infinity,
+        height: tv ? 340 : null,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: lit ? Colors.white : q == cur ? const Color(0xFF1D2540) : const Color(0xFF17191F), borderRadius: BorderRadius.circular(18), border: Border.all(color: q == cur ? kAccent : const Color(0x22FFFFFF), width: q == cur ? 2 : 1)),
+        // télé : une traduction plus longue rétrécit au lieu d'être coupée
+        child: tv ? FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topLeft, child: SizedBox(width: 236, child: body)) : body,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final tv = Device.tv, levels = qualityLevels(tv), reco = Perf.recommended, cur = Perf.level;
-    return Scaffold(
-      body: FocusTraversalGroup(
-        policy: ReadingOrderTraversalPolicy(),
-        child: LargeTitle(title: 'Qualité d\'affichage', onBack: () => Navigator.pop(context), children: [
-          if (Perf.ramMb > 0)
-            Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), child: Text('Mémoire de cet appareil : ${(Perf.ramMb / 1024).toStringAsFixed(1)} Go', style: T(tv ? 16 : 14, color: kMut))),
-          for (final q in Quality.values)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: FocusCard(
-                focusNode: _nodes[q.index],
-                radius: 18,
-                focusScale: 1,
-                onTap: () => _pick(q),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: q == cur ? const Color(0xFF1D2540) : const Color(0xFF17191F), borderRadius: BorderRadius.circular(18), border: Border.all(color: q == cur ? kAccent : const Color(0x22FFFFFF), width: q == cur ? 2 : 1)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Text(kQualityNames[q.index], style: T(tv ? 22 : 20, w: 750)),
-                      if (q == reco) ...[
-                        const SizedBox(width: 10),
-                        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: kAccent, borderRadius: BorderRadius.circular(8)), child: Text('Recommandé', style: T(12, w: 700, color: Colors.white))),
-                      ],
-                      const Spacer(),
-                      if (q == cur) const Icon(CupertinoIcons.checkmark_circle_fill, color: Colors.white, size: 22),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text(levels[q.index].$1, style: T(tv ? 16 : 15, w: 600, color: const Color(0xFFDFE5F0))),
-                    const SizedBox(height: 8),
-                    for (final line in levels[q.index].$2)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('•  ', style: T(tv ? 15 : 14, color: kMut)),
-                          Expanded(child: Text(line, style: T(tv ? 15 : 14, color: kMut, h: 1.3))),
-                        ]),
-                      ),
-                    const SizedBox(height: 6),
-                    Text(levels[q.index].$3, style: T(12.5, w: 500, color: const Color(0xFF8E96A8))),
-                    if (q == cur && q.index > reco.index) ...[
-                      const SizedBox(height: 8),
-                      Text('Au-dessus du niveau recommandé : l\'appli peut saccader sur cet appareil.', style: T(tv ? 14 : 13, w: 600, color: const Color(0xFFFFB45C))),
-                    ],
-                  ]),
-                ),
-              ),
-            ),
-          Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 20), child: Text('Les fonctions et la qualité vidéo sont les mêmes dans les 3 modes. Certains effets s\'appliquent en revenant à l\'accueil.', style: T(13, color: kMut, h: 1.35))),
+    final tv = Device.tv;
+    const note = 'Les fonctions et la qualité vidéo sont les mêmes dans les 3 modes. Certains effets s\'appliquent en revenant à l\'accueil.';
+    if (!tv) {
+      return Column(children: [
+        for (final q in Quality.values) Padding(padding: const EdgeInsets.only(bottom: 12), child: _card(q, false)),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 0), child: Text(note, style: T(13, color: kMut, h: 1.35))),
+      ]);
+    }
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: 864,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (widget.header) ...[
+            Text('Qualité d\'affichage', textAlign: TextAlign.center, style: T(32, w: 800, ls: -0.02)),
+            const SizedBox(height: 6),
+            Text(qualityIntro(true), textAlign: TextAlign.center, style: T(16, color: kMut)),
+            const SizedBox(height: 18),
+          ],
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final q in Quality.values) ...[
+              if (q.index > 0) const SizedBox(width: 16),
+              Expanded(child: _card(q, true)),
+            ],
+          ]),
+          const SizedBox(height: 14),
+          Text('OK pour choisir', textAlign: TextAlign.center, style: T(14, w: 700)),
+          const SizedBox(height: 4),
+          Text(note, textAlign: TextAlign.center, style: T(12.5, color: kMut)),
         ]),
       ),
     );

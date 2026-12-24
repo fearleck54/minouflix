@@ -3454,7 +3454,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _bgPage() => _page('Fond de l\'appli', () => [
         _SubHead('Studio · premium'),
         _box([for (final e in Aurora.styles.where((s) => s.$1.startsWith('am_'))) _bgRow(e)]),
-        _foot('Base quasi noire, grandes lueurs douces, bords assombris et grain fin. Avec « Fond animé », les lueurs dérivent très lentement.'),
+        _foot('Base quasi noire, grandes lueurs douces et bords assombris. Avec « Fond animé », les lueurs dérivent très lentement.'),
         _SubHead('Classiques'),
         _box([for (final e in Aurora.styles.where((s) => !s.$1.startsWith('am_'))) _bgRow(e)]),
         _foot('Le même fond sur tous les écrans.'),

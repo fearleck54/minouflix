@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minouflix/l10n.dart';
 import 'package:minouflix/perf.dart';
@@ -49,7 +50,7 @@ void main() {
     Device.tv = true;
     Perf.android = true;
     Perf.ramMb = 1900;
-    t.view.physicalSize = const Size(960, 1400);
+    t.view.physicalSize = const Size(960, 540);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(const MaterialApp(home: QualityScreen()));
@@ -59,6 +60,17 @@ void main() {
     for (final name in ['Léger', 'Standard', 'Premium', 'Recommandé']) {
       expect(find.text(name), findsOneWidget);
     }
+    // côte à côte, entièrement visibles ; ← → passent d'un niveau à l'autre
+    for (final name in ['Léger', 'Premium']) {
+      expect(t.getRect(find.text(name)).top, closeTo(t.getRect(find.text('Standard')).top, 1));
+    }
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pump(const Duration(seconds: 1));
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'premium');
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await t.pump(const Duration(seconds: 1));
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'light');
     await t.tap(find.text('Premium'));
     await t.pump(const Duration(seconds: 1));
     expect(Perf.level, Quality.premium);
