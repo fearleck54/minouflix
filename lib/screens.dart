@@ -92,6 +92,20 @@ class _LoginScreenState extends State<LoginScreen> {
         if (mounted) setState(() {});
       });
     }
+    // retour depuis les questions de configuration ou « Modifier la connexion » : la source déjà validée est reprise (rien à retaper à la télécommande)
+    if (!widget.adding) {
+      unawaited(Store.creds().then((c) {
+        if (c == null || !mounted || server.text.isNotEmpty) return;
+        setState(() {
+          m3u = c.isM3u;
+          server.text = c.server;
+          if (!c.isM3u) {
+            user.text = c.user;
+            pass.text = c.pass;
+          }
+        });
+      }).catchError((_) {}));
+    }
   }
 
   @override

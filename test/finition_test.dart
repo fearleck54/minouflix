@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minouflix/l10n.dart';
 import 'package:minouflix/perf.dart';
-import 'package:minouflix/screens.dart' show GridScreen;
+import 'package:minouflix/screens.dart' show GridScreen, LoginScreen;
 import 'package:minouflix/store.dart';
 import 'package:minouflix/ui.dart';
+import 'package:minouflix/xtream.dart' show Creds;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// passe de finition (24/12) : sélection visible sur les boutons blancs, cases de chargement
@@ -63,5 +65,17 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(find.text('Cette sélection est vide chez ton fournisseur.'), findsOneWidget);
     expect(find.textContaining('Collection'), findsNothing);
+  });
+
+  testWidgets('retour sur l\'écran de la source (depuis les questions de configuration) : la playlist déjà validée est reprise, rien à retaper', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    await Store.init();
+    await Store.saveCreds(const Creds.m3u('http://exemple.test/liste.m3u'));
+    await t.pumpWidget(MaterialApp(home: LoginScreen(onDone: (_) {})));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('http://exemple.test/liste.m3u'), findsOneWidget);
+    expect(find.text('Adresse de la playlist (http://….m3u)'), findsOneWidget, reason: 'le choix « Playlist M3U » est repris');
+    await t.pumpWidget(const SizedBox());
   });
 }
