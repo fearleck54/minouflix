@@ -101,7 +101,7 @@ class LgIcon extends StatelessWidget {
     final u = _lgLogo[k];
     final fallback = Container(width: size, height: size, alignment: Alignment.center, child: Text(lgInit(k), textAlign: TextAlign.center, style: T(size * (k == 'top14' ? 0.34 : 0.42), w: 800, h: 1)));
     if (u == null) return fallback;
-    Widget im = u.startsWith('asset:') ? Image.asset(u.substring(6), width: size, height: size, fit: BoxFit.contain) : CachedNetworkImage(imageUrl: u, width: size, height: size, fit: BoxFit.contain, errorWidget: (_, __, ___) => fallback);
+    Widget im = u.startsWith('asset:') ? Image.asset(u.substring(6), width: size, height: size, fit: BoxFit.contain) : CachedNetworkImage(imageUrl: u, width: size, height: size, memCacheWidth: (size * 3).round(), fit: BoxFit.contain, errorWidget: (_, __, ___) => fallback);
     if (k == 'l1') im = ColorFiltered(colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn), child: im);
     return SizedBox(width: size, height: size, child: k == 'top14' ? ClipRRect(borderRadius: BorderRadius.circular(size * 0.22), child: im) : im);
   }

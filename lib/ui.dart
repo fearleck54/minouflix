@@ -490,18 +490,18 @@ void _imgErr(String url, Object e) {
 
 /// w : largeur de décodage en pixels (les images ne sont plus décodées à leur taille d'origine : moins de mémoire, défilement plus fluide)
 Widget netImage(String url, String title, {BoxFit fit = BoxFit.cover, Alignment alignment = Alignment.center, int w = 520, Item? item}) => url.isEmpty || _hostBad(url)
-    ? (item == null ? _placeholder(title) : _tmdbPoster(item, title, fit, alignment))
+    ? (item == null ? _placeholder(title) : _tmdbPoster(item, title, fit, alignment, w))
     : CachedNetworkImage(imageUrl: url, fit: fit, alignment: alignment, memCacheWidth: Perf.img(w), fadeInDuration: Duration(milliseconds: Perf.lite ? 0 : 200), placeholder: (_, __) => _placeholder(''), errorWidget: (_, u, e) {
       _imgErr(u, e);
-      return item == null ? _placeholder(title) : _tmdbPoster(item, title, fit, alignment);      // affiche du fournisseur absente (404) : on prend celle de TMDB
+      return item == null ? _placeholder(title) : _tmdbPoster(item, title, fit, alignment, w);      // affiche du fournisseur absente (404) : on prend celle de TMDB
     });
 
-Widget _tmdbPoster(Item item, String title, BoxFit fit, Alignment alignment) => FutureBuilder<Fiche?>(
+Widget _tmdbPoster(Item item, String title, BoxFit fit, Alignment alignment, int w) => FutureBuilder<Fiche?>(
       future: Tmdb.fiche(item),
       builder: (_, sn) {
         final p = sn.data?.poster ?? '';
         if (p.isEmpty) return _placeholder(title);
-        return CachedNetworkImage(imageUrl: 'https://image.tmdb.org/t/p/w342$p', fit: fit, alignment: alignment, errorWidget: (_, __, ___) => _placeholder(title));
+        return CachedNetworkImage(imageUrl: 'https://image.tmdb.org/t/p/w342$p', fit: fit, alignment: alignment, memCacheWidth: Perf.img(w), errorWidget: (_, __, ___) => _placeholder(title));
       },
     );
 
@@ -1290,7 +1290,7 @@ class TitleLogo extends StatelessWidget {
     return FutureBuilder<bool>(
       future: isDarkLogo(url),
       builder: (_, s) {
-        Widget im = CachedNetworkImage(imageUrl: url, height: _h, fit: BoxFit.contain, alignment: a, errorWidget: (_, __, ___) => txt);
+        Widget im = CachedNetworkImage(imageUrl: url, height: _h, memCacheHeight: (_h * MediaQuery.devicePixelRatioOf(context)).round(), fit: BoxFit.contain, alignment: a, errorWidget: (_, __, ___) => txt);
         if (s.data == true) im = ColorFiltered(colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn), child: im);
         return Align(alignment: a, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (center ? 0.72 : 0.7)), child: im));
       },

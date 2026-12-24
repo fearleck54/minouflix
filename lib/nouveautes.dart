@@ -1,6 +1,9 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 406', [
+    'Télé : images et grand visuel plus légers, pour une navigation plus fluide.',
+  ]),
   ('Version 405', [
     'Playlist M3U : les titres qui contiennent des virgules ne sont plus coupés.',
     'Séries : un épisode terminé choisi dans la liste repart du début, et la fiche reste à jour après un changement d’épisode.',
