@@ -49,6 +49,10 @@ void main() {
     expect(L.tr('il y a 3 jours'), '3 days ago');
     expect(L.tr('Saison 2 - Épisode 5'), 'Season 2 - Episode 5');
     expect(L.tr('Épisode suivant dans 8 s'), 'Next episode in 8 s');
+    // erreurs du fournisseur et test de la source
+    expect(L.tr('Identifiants refusés par le fournisseur (code 401).'), 'Credentials rejected by the provider (code 401).');
+    expect(L.tr('Le fournisseur répond en 230 ms.'), 'The provider responds in 230 ms.');
+    expect(L.tr('Movies : 3/3 catégories chargées.'), 'Movies: 3/3 categories loaded.');
     expect(trackName('kor', null, 0), 'Korean');
     expect(trackName('fre', 'VFF', 0), 'French · France (VFF)');
   });

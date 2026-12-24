@@ -63,7 +63,7 @@ Future<List<(bool, String)>> _lines(Creds c) async {
     final ms = DateTime.now().difference(t0).inMilliseconds;
     out.add((true, 'Le fournisseur répond en ${ms < 1000 ? '$ms ms' : '${(ms / 1000).toStringAsFixed(1)} s'}.'));
     final st = x.info['status'] ?? '';
-    out.add((st.isEmpty || st.toLowerCase() == 'active', st.isEmpty || st.toLowerCase() == 'active' ? 'Compte actif : $m.' : 'Le compte est « $st » : contacte ton fournisseur.'));
+    out.add((st.isEmpty || st.toLowerCase() == 'active', st.isEmpty || st.toLowerCase() == 'active' ? 'Compte actif : ${L.tr(m)}.' : 'Le compte est « $st » : contacte ton fournisseur.'));      // « abonnement jusqu'au … » traduit avant d'être inséré
     final mx = int.tryParse(x.info['max'] ?? ''), ac = int.tryParse(x.info['active'] ?? '');
     if (mx != null) out.add((ac == null || ac < mx, ac == null ? 'Jusqu\'à $mx écrans en même temps.' : '$ac écran(s) en cours sur $mx autorisé(s)${ac >= mx ? ' : ferme la lecture sur un autre appareil' : ''}.'));
     for (final k in Kind.values) {
@@ -80,7 +80,7 @@ Future<List<(bool, String)>> _lines(Creds c) async {
         final days = arch.isEmpty ? 0 : arch.map((i) => i.arch).reduce((a, b) => a > b ? a : b);
         out.add((true, 'Rattrapage : ${arch.length}/${all.length} chaînes (jusqu\'à $days j), dont ${sa.length} de sport/foot' + (sa.isEmpty ? '.' : ' : ' + sa.take(6).map((i) => '${i.name} ${i.arch} j').join(', ') + '.')));
       }
-      out.add((have == n, '${k == Kind.live ? 'Direct' : k == Kind.vod ? 'Films' : 'Séries'} : $have/$n catégories chargées${have == n ? '' : ' (le reste se charge en arrière-plan)'}.'));
+      out.add((have == n, '${L.tr(k.label)} : $have/$n catégories chargées${have == n ? '' : ' (le reste se charge en arrière-plan)'}.'));
     }
   } catch (e) {
     Journal.add('Test de la source', e);

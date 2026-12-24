@@ -2,7 +2,7 @@ import 'onb_prefs.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:http/http.dart' as http;
 import 'journal.dart';
 import 'l10n.dart';
@@ -188,7 +188,10 @@ class Xtream {
     final d = '$last'.replaceAll(RegExp(r'\s+'), ' ');
     Journal.add('Fournisseur injoignable', last);
     if (last is http.ClientException && '$last'.contains('closed')) {
-      throw XtreamError('Le fournisseur refuse la connexion : ton abonnement est probablement utilisé sur un autre appareil (un seul écran à la fois). Arrête la lecture là-bas, puis réessaie. Si aucun autre appareil ne lit : sur iPhone, désactive le Relais privé iCloud (Réglages › ton nom › iCloud) et tout VPN.');
+      // le conseil sur le Relais privé iCloud ne concerne que l'iPhone : ailleurs, seulement le VPN
+      throw XtreamError(!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+          ? 'Le fournisseur refuse la connexion : ton abonnement est probablement utilisé sur un autre appareil (un seul écran à la fois). Arrête la lecture là-bas, puis réessaie. Si aucun autre appareil ne lit : sur iPhone, désactive le Relais privé iCloud (Réglages › ton nom › iCloud) et tout VPN.'
+          : 'Le fournisseur refuse la connexion : ton abonnement est probablement utilisé sur un autre appareil (un seul écran à la fois). Arrête la lecture là-bas, puis réessaie. Si aucun autre appareil ne lit, désactive tout VPN.');
     }
     throw XtreamError('Serveur injoignable (${last.runtimeType}${d.length > 8 ? ' : ${d.substring(0, d.length > 110 ? 110 : d.length)}' : ''}) : vérifie l\'adresse du serveur et ta connexion Internet.');
   }
