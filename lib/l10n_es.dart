@@ -1172,4 +1172,10 @@ const Map<String, String> kEs = {
   'Pas encore de films ni de séries': 'Aún no hay películas ni series',
   'Ta source ne propose que des chaînes en direct pour l\'instant. Pour ajouter des films et des séries, coche leurs catégories dans Réglages › Catégories.': 'Por ahora tu fuente solo ofrece canales en directo. Para añadir películas y series, marca sus categorías en Ajustes › Categorías.',
   'Voir les chaînes': 'Ver los canales',
+  'Télé : le curseur est sur le premier choix dès l’arrivée sur l’écran du compte, et un bouton blanc sélectionné est entouré d’un anneau bien visible.': 'Tele: el cursor está en la primera opción nada más abrir la pantalla de la cuenta, y un botón blanco seleccionado tiene un anillo bien visible.',
+  'Petite playlist M3U : les films et séries choisis sont cochés au premier lancement ; un accueil sans films ni séries explique pourquoi et mène aux chaînes.': 'Lista M3U pequeña: las películas y series elegidas se marcan en el primer inicio; un inicio sin películas ni series explica por qué y lleva a los canales.',
+  'Plus fluide sur les petites télés : logos et cases de chargement plus légers, fiche et recherche plus rapides sur les gros catalogues.': 'Más fluido en teles modestas: logotipos y marcadores de carga más ligeros, ficha y búsqueda más rápidas en catálogos grandes.',
+  'Premium : reflet qui glisse sur les cases de chargement.': 'Premium: un reflejo se desliza sobre los marcadores de carga.',
+  'Grilles : quand les filtres ne laissent rien, un bouton les réinitialise ; Sport : « Réessayer » si les matchs ne se chargent pas.': 'Cuadrículas: cuando los filtros no dejan nada, un botón los restablece; Deporte: «Reintentar» si los partidos no cargan.',
+  'Textes restés en français traduits (filtres, fonds, confidentialité, lecteur, sport, test de la source).': 'Textos que seguían en francés, traducidos (filtros, fondos, privacidad, reproductor, deporte, prueba de la fuente).',
 };

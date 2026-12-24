@@ -1172,4 +1172,10 @@ const Map<String, String> kEn = {
   'Pas encore de films ni de séries': 'No movies or series yet',
   'Ta source ne propose que des chaînes en direct pour l\'instant. Pour ajouter des films et des séries, coche leurs catégories dans Réglages › Catégories.': 'Your source only offers live channels for now. To add movies and series, tick their categories in Settings › Categories.',
   'Voir les chaînes': 'See channels',
+  'Télé : le curseur est sur le premier choix dès l’arrivée sur l’écran du compte, et un bouton blanc sélectionné est entouré d’un anneau bien visible.': 'TV: the cursor is on the first choice as soon as the account screen opens, and a selected white button now has a clearly visible ring.',
+  'Petite playlist M3U : les films et séries choisis sont cochés au premier lancement ; un accueil sans films ni séries explique pourquoi et mène aux chaînes.': 'Small M3U playlist: the movies and series you chose are ticked on first launch; a home with no movies or series explains why and leads to the channels.',
+  'Plus fluide sur les petites télés : logos et cases de chargement plus légers, fiche et recherche plus rapides sur les gros catalogues.': 'Smoother on small TVs: lighter logos and loading placeholders, faster details page and search on large catalogs.',
+  'Premium : reflet qui glisse sur les cases de chargement.': 'Premium: a sheen glides across loading placeholders.',
+  'Grilles : quand les filtres ne laissent rien, un bouton les réinitialise ; Sport : « Réessayer » si les matchs ne se chargent pas.': 'Grids: when filters leave nothing, a button resets them; Sport: “Retry” if matches fail to load.',
+  'Textes restés en français traduits (filtres, fonds, confidentialité, lecteur, sport, test de la source).': 'Texts that were still in French are now translated (filters, backgrounds, privacy, player, sport, source test).',
 };

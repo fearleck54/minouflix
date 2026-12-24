@@ -7,6 +7,12 @@ const kNews = <(String, List<String>)>[
     'Premium : écran de pause avec le titre et le résumé, quelques secondes après une pause.',
     'Premium à la télé : à l’accueil, logo du titre, lueur à la couleur de l’image et fondu d’un titre à l’autre ; reflet de lumière sur l’affiche sélectionnée ; fiche qui apparaît en cascade.',
     'Premium au téléphone : l’image du haut défile en profondeur.',
+    'Télé : le curseur est sur le premier choix dès l’arrivée sur l’écran du compte, et un bouton blanc sélectionné est entouré d’un anneau bien visible.',
+    'Petite playlist M3U : les films et séries choisis sont cochés au premier lancement ; un accueil sans films ni séries explique pourquoi et mène aux chaînes.',
+    'Plus fluide sur les petites télés : logos et cases de chargement plus légers, fiche et recherche plus rapides sur les gros catalogues.',
+    'Premium : reflet qui glisse sur les cases de chargement.',
+    'Grilles : quand les filtres ne laissent rien, un bouton les réinitialise ; Sport : « Réessayer » si les matchs ne se chargent pas.',
+    'Textes restés en français traduits (filtres, fonds, confidentialité, lecteur, sport, test de la source).',
   ]),
   ('Version 410', [
     'Android : nouveau réglage « Qualité d’affichage » (Léger, Standard, Premium), avec le niveau recommandé pour ton appareil.',

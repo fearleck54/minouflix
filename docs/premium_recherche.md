@@ -62,7 +62,7 @@ Coût sur une télé de 1,9 Go : faible / moyen / élevé.
 
 | Idée | Qui | MinouFlix | Coût | Remarque |
 |---|---|---|---|---|
-| Squelettes à la place des roues | Netflix, Disney+, HBO Max | ✅ | — | |
+| Squelettes à la place des roues | Netflix, Disney+, HBO Max | ✅ · 🆕 reflet qui glisse en Premium (24/12) | faible | plus aucune reconstruction par image, à tous les niveaux |
 | Fondu des images à l'arrivée | tous | ✅ | — | |
 | Police d'affichage serrée sur les titres | Netflix Sans, SF Pro | ✅ Inter à approche resserrée | — | |
 | Retour haptique au toucher | Apple TV (iPhone), Netflix | ✅ | — | |
@@ -77,6 +77,5 @@ Coût sur une télé de 1,9 Go : faible / moyen / élevé.
 
 ## À faire (non commencé)
 
-- Squelettes avec reflet qui glisse (Netflix, Disney+) à la place de la pulsation, en Premium.
 - Rangées en fondu au défilement, seulement si `Perf.hd` (mémoire suffisante).
 - Vérifier sur une vraie télé : écran de pause, reflet sur l'affiche, fondu et lueur de l'accueil, cascade de la fiche (Premium sur 1,9 Go).

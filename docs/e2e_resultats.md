@@ -42,3 +42,16 @@ Constats :
 - **Direct** : catégories (TNT, Sport, Sport events, Cinéma & séries, Info, Kids…), chaînes avec logos, programme en cours et barre de progression : OK.
 - **Non vu avec l'abonnement réel** : lecture d'une chaîne, films, séries, sport (connexion instable depuis le banc d'essai).
 - Secrets de test supprimés du dépôt ; captures publiques supprimées après téléchargement ; une valeur d'identifiants est apparue brièvement dans un fichier de diagnostic (bogue du script, corrigé) : le mot de passe de l'abonnement doit être changé.
+
+## Passe de finition « 5 étoiles » (24/12/2026, version 411, émulateur 1,9 Go en Premium, anglais)
+Défauts trouvés et corrigés :
+| # | Défaut | Correction |
+|---|---|---|
+| 1 | Écran du compte (télé) : aucun élément sélectionné à l'arrivée | curseur sur « Saisir à la main », puis sur l'e-mail |
+| 2 | Bouton blanc sélectionné presque invisible (anneau noir sur fond sombre) | anneau blanc à l'extérieur |
+| 3 | Petite playlist M3U (groupes sans langue) : films voulus non cochés, accueil entièrement vide | catégories du type voulu cochées (≤ 12 catégories, hors adultes) ; accueil « que du direct » : message + « Voir les chaînes » |
+| 4 | Retour depuis les questions de configuration : formulaire de la source vide | source déjà validée reprise |
+| 5 | ~190 textes restés en français (filtres, fonds, confidentialité, nouveautés Android, lecteur, sport, test de la source, erreurs du fournisseur) ; gabarits trop généraux (« Afficher 3 titles ») | traduits ; le gabarit le plus précis l'emporte |
+| 6 | Nouveautés Android : bandes-annonces encore annoncées | retirées du texte |
+
+Banc d'essai : le parcours de premier lancement à jour est « langue (bas bas OK) → qualité (droite OK = Premium) → compte (bas OK) → source (bas droite OK bas OK, saisie, 4×bas 5×droite OK) → version (OK gauche OK) → goûts (OK droite droite OK gauche×3 OK) → catégories (4×haut OK) ».
