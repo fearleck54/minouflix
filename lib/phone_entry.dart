@@ -34,10 +34,10 @@ class PhoneEntry {
           final f = r.contentLength > 4096 ? <String, String>{} : Uri.splitQueryString(await utf8.decoder.bind(r).join());
           if (_fails >= 5 || f['pin'] != pin) {
             if (f['pin'] != pin) _fails++;
-            r.response.write(_page(_fails >= 5 ? 'Trop d\'essais : relance l\'écran sur la télé.' : 'Code incorrect.', ''));
+            r.response.write(_page(L.tr(_fails >= 5 ? 'Trop d\'essais : relance l\'écran sur la télé.' : 'Code incorrect.'), ''));
           } else {
             onData(f);
-            r.response.write(_page('Regarde la télé : la suite se passe là-bas.', '', sent: true));
+            r.response.write(_page(L.tr('Regarde la télé : la suite se passe là-bas.'), '', sent: true));
           }
         } else {
           r.response.write(_page('', _esc(r.uri.queryParameters['p'] ?? '')));
@@ -79,15 +79,15 @@ small{display:block;color:#95a0b4;font-size:13px;margin-top:16px;text-align:cent
   String _page(String msg, String p, {bool sent = false}) {
     final known = p.isNotEmpty;
     final body = sent
-        ? '<div class=done><div class=ck>✓</div><h2>C\'est envoyé</h2><p>$msg</p></div>'
+        ? '<div class=done><div class=ck>✓</div><h2>${_esc(L.tr('C\'est envoyé'))}</h2><p>$msg</p></div>'
         : '<form method=post>${msg.isEmpty ? '' : '<p class=err>$msg</p>'}'
-            '${known ? '<div class=ok><span class=ck>✓</span>Code de la télé reconnu</div><input type=hidden name=pin value="$p">' : '<label>Code affiché sur la télé</label><input name=pin placeholder="6 chiffres" inputmode=numeric autocomplete=off>'}'
-            '${fields.map((f) => '<label>${_esc(f.$2)}</label><input name=${f.$1} type=${f.$3 ? 'password' : 'text'} autocapitalize=off autocorrect=off spellcheck=false autocomplete=off${f.$1 == 'server' ? ' inputmode=url' : ''}>').join()}'
-            '<button>Envoyer à la télé</button></form>';
-    return '<!doctype html><html lang=fr><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=color-scheme content=dark><title>MinouFlix</title><style>$_css</style></head><body><main>'
-        '<div class=brand>$_logo<h1>MinouFlix</h1><p class=sub>Saisie sur ton téléphone</p></div>'
+            '${known ? '<div class=ok><span class=ck>✓</span>${_esc(L.tr('Code de la télé reconnu'))}</div><input type=hidden name=pin value="$p">' : '<label>${_esc(L.tr('Code affiché sur la télé'))}</label><input name=pin placeholder="${_esc(L.tr('6 chiffres'))}" inputmode=numeric autocomplete=off>'}'
+            '${fields.map((f) => '<label>${_esc(L.tr(f.$2))}</label><input name=${f.$1} type=${f.$3 ? 'password' : 'text'} autocapitalize=off autocorrect=off spellcheck=false autocomplete=off${f.$1 == 'server' ? ' inputmode=url' : ''}>').join()}'
+            '<button>${_esc(L.tr('Envoyer à la télé'))}</button></form>';
+    return '<!doctype html><html lang=${L.lang}><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=color-scheme content=dark><title>MinouFlix</title><style>$_css</style></head><body><main>'
+        '<div class=brand>$_logo<h1>MinouFlix</h1><p class=sub>${_esc(L.tr('Saisie sur ton téléphone'))}</p></div>'
         '<div class=card>$body</div>'
-        '<small>Reste sur ce Wi-Fi : rien ne passe par Internet.</small></main></body></html>';
+        '<small>${_esc(L.tr('Reste sur ce Wi-Fi : rien ne passe par Internet.'))}</small></main></body></html>';
   }
 
   /// carte à poser dans l'écran : QR code + adresse + code

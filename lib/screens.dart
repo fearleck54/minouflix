@@ -1119,7 +1119,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     if (failed.isNotEmpty && !authErr && mounted) {
       final n = failed.toSet().length;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$n catégorie${n > 1 ? 's' : ''} non chargée${n > 1 ? 's' : ''} (serveur saturé ou hors ligne) : ${_tries <= 3 ? 'nouvel essai automatique dans quelques minutes.' : 'réessaie plus tard depuis les réglages.'}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${L.tr(n > 1 ? '$n catégories non chargées (serveur saturé ou hors ligne)' : '$n catégorie non chargée (serveur saturé ou hors ligne)')} : ${L.tr(_tries <= 3 ? 'nouvel essai automatique dans quelques minutes.' : 'réessaie plus tard depuis les réglages.')}')));
     }
   }
 
@@ -1375,7 +1375,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             final el = DateTime.now().difference(_t0).inSeconds;
             final left = p.$1 >= 3 && p.$2 > p.$1 ? el * (p.$2 - p.$1) ~/ p.$1 : -1;
             final steps = [for (final k in Kind.values) if ((Store.selection(k) ?? []).isNotEmpty) '${k.label} ${busy.contains(k) ? '…' : '✓'}'].join('  ·  ');
-            return LoadingScreen(status: '${p.$2 > 0 ? 'Chargement du catalogue… ${p.$1}/${p.$2} catégories${left >= 0 ? ' · encore ${etaLabel(left)}' : ''}' : 'Chargement du catalogue…'}${steps.isEmpty ? '' : '\n$steps'}');
+            return LoadingScreen(status: '${p.$2 > 0 ? '${L.tr('Chargement du catalogue… ${p.$1}/${p.$2} catégories')}${left >= 0 ? ' · ${L.tr('encore ${etaLabel(left)}')}' : ''}' : L.tr('Chargement du catalogue…')}${steps.isEmpty ? '' : '\n$steps'}');
           },
         ),
       );
@@ -2962,7 +2962,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!await _unlocked()) return;
     if (!await _confirm(
       'Réinitialiser MinouFlix ?',
-      'Tout ce que MinouFlix garde sur cet appareil sera supprimé : identifiants, réglages, ma liste, reprise, catalogue et téléchargements.${Account.signedIn ? ' Ton compte et sa copie sur le serveur ne sont pas touchés : reconnecte-toi pour tout retrouver.' : ''}',
+      '${L.tr('Tout ce que MinouFlix garde sur cet appareil sera supprimé : identifiants, réglages, ma liste, reprise, catalogue et téléchargements.')}${Account.signedIn ? ' ${L.tr('Ton compte et sa copie sur le serveur ne sont pas touchés : reconnecte-toi pour tout retrouver.')}' : ''}',
       'Réinitialiser',
       danger: true,
     )) return;
@@ -7108,7 +7108,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                 Row(mainAxisSize: MainAxisSize.min, children: [
                                   SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white, value: need > 0 && ahead > 0 ? ahead / need : null)),
                                   const SizedBox(width: 11),
-                                  Text('Chargement · $ahead / $need s${_useExo && (player as ExoEngine).state.bps > 0 ? ' · ${((player as ExoEngine).state.bps / 1e6).toStringAsFixed(1)} Mb/s' : ''}${_touch && _netMbps > 0 ? ' · ${_netMbps.toStringAsFixed(1)} Mb/s' : ''}${_touch && _eta > 0 ? ' · ${L.tr('prêt dans')} $_eta s' : ''}', style: T(14, w: 650)),
+                                  Text('${L.tr('Chargement')} · $ahead / $need s${_useExo && (player as ExoEngine).state.bps > 0 ? ' · ${((player as ExoEngine).state.bps / 1e6).toStringAsFixed(1)} Mb/s' : ''}${_touch && _netMbps > 0 ? ' · ${_netMbps.toStringAsFixed(1)} Mb/s' : ''}${_touch && _eta > 0 ? ' · ${L.tr('prêt dans')} $_eta s' : ''}', style: T(14, w: 650)),
                                 ]),
                                 // plusieurs coupures de suite : le débit reçu est limité par le fournisseur, pas par l'appli
                                 if (_stalls >= 2 && !_live) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Ton fournisseur envoie le film trop lentement', style: T(12, color: kMut))),
