@@ -1,22 +1,44 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 
-/// mode léger : activé sur les boîtiers Android TV modestes (1 Go de mémoire) — images décodées plus petites, caches plus courts,
-/// pas de flou ni d'ombres portées ni d'animations d'ambiance, lectures du catalogue et du guide plafonnées
-/// Famille d'appareil. « tv » = Android TV / Google TV / Fire TV (télécommande, mode léger, mises en page de salon) ;
+/// Famille d'appareil. « tv » = Android TV / Google TV / Fire TV (télécommande, mises en page de salon) ;
 /// tout le reste (iPhone, iPad, téléphones et tablettes Android) est tactile et reçoit exactement le même traitement et les mêmes fonctions.
 class Device {
   static bool tv = false;
   static bool get touch => !tv;
 }
 
+/// qualité d'affichage : ne change que l'apparence, jamais les fonctions ni la qualité vidéo
+enum Quality { light, standard, premium }
+
 class Perf {
-  /// mémoire totale de l'appareil en Mo (0 = inconnue) : lue au démarrage ; sous 1,6 Go, mode léger même sur un téléphone ; sous 1,3 Go, caches réduits
+  /// mémoire totale de l'appareil en Mo (0 = inconnue), lue au démarrage sur Android
   static int ramMb = 0;
   /// largeur maximale que l'écran de la télé sait afficher (0 = inconnue) : un projecteur 1080p ne doit pas recevoir de la 4K
   static int maxW = 0;
+  /// le choix du niveau et les effets Premium n'existent que sur Android (iPhone inchangé)
+  static bool android = !kIsWeb && Platform.isAndroid;
+  /// choix fait dans les réglages ('' = niveau recommandé pour l'appareil)
+  static String choice = '';
+
+  static Quality get recommended {
+    if (ramMb <= 0) return Device.tv ? Quality.light : Quality.standard;
+    if (ramMb < 1600) return Quality.light;
+    return android && ramMb >= 2700 ? Quality.premium : Quality.standard;      // un appareil « 3 Go » annonce environ 2,8 Go
+  }
+
+  static Quality get level => !android ? recommended : (Quality.values.asNameMap()[choice] ?? recommended);
+
+  /// effets visuels
+  static bool get lite => level == Quality.light;
+  static bool get rich => android && level == Quality.premium;
+  /// verre dépoli (flou de ce qui est derrière) : Premium sur Android, comme avant ailleurs
+  static bool get blur => !lite && (!android || rich);
+
+  /// limites de mémoire : liées à l'appareil, pas au niveau choisi
   static bool get tight => ramMb > 0 && ramMb < 1300;
-  static bool get lite => Device.tv || (ramMb > 0 && ramMb < 1600);
+  static bool get small => Device.tv || (ramMb > 0 && ramMb < 1600);
 
   static Future<void> detect() async {
     if (kIsWeb || !Platform.isAndroid) return;
@@ -30,6 +52,15 @@ class Perf {
     } catch (_) {}
   }
 
+  /// images décodées gardées en mémoire (Mo)
+  static int get imageCacheMb => lite ? (tight ? 20 : 36) : (small ? 56 : (rich ? 128 : 100));
+
+  static void tuneImageCache() {
+    PaintingBinding.instance.imageCache
+      ..maximumSizeBytes = imageCacheMb << 20
+      ..maximumSize = lite ? (tight ? 70 : 120) : (small ? 220 : 1000);
+  }
+
   /// largeur de décodage d'une image (pixels)
-  static int img(int w) => lite ? (w * 0.6).round() : w;
+  static int img(int w) => lite ? (w * 0.6).round() : (rich ? (w * 1.25).round() : w);
 }

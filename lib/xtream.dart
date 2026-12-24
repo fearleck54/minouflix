@@ -332,7 +332,7 @@ class Xtream {
       final r = await _gate(() => cl.send(http.Request('GET', u)..headers['User-Agent'] = kIptvUa).timeout(const Duration(seconds: 120)));
       if (r.statusCode != 200) throw XtreamError('guide ${r.statusCode}');
       // petite télé : un guide trop gros (des dizaines de Mo à décoder) ferait manquer de mémoire ; on s'en passe plutôt que de planter
-      final max = Perf.lite ? 14 * 1024 * 1024 : 120 * 1024 * 1024;
+      final max = Perf.small ? 14 * 1024 * 1024 : 120 * 1024 * 1024;
       if ((r.contentLength ?? 0) > max) throw XtreamError('guide trop volumineux');
       final b = BytesBuilder(copy: false);
       var n = 0;
@@ -383,7 +383,7 @@ class Xtream {
   }
 
   static final _bulkKo = <Kind>{};      // types dont le chargement groupé a échoué ou était trop gros : on ne réessaie pas pendant cette session
-  static int get _bulkMax => Perf.lite ? 6 * 1024 * 1024 : 25 * 1024 * 1024;     // petite télé : on évite de décoder une énorme réponse en mémoire
+  static int get _bulkMax => Perf.small ? 6 * 1024 * 1024 : 25 * 1024 * 1024;     // petite télé : on évite de décoder une énorme réponse en mémoire
 
   /// toutes les catégories voulues d'un type en UNE requête (bien plus rapide que 100+ requêtes) ; null si indisponible
   /// (réponse trop grosse, serveur qui refuse…) : l'appelant retombe alors sur le chargement catégorie par catégorie.

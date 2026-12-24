@@ -52,6 +52,7 @@ import 'connect.dart';
 import 'diag.dart';
 import 'profils.dart';
 import 'voice.dart';
+import 'quality.dart';
 import 'sources.dart';
 import 'pin_guard.dart';
 import 'osk.dart';
@@ -878,7 +879,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// regroupe les mises à jour pendant le chargement : l'écran se redessine au plus toutes les 2,5 s
   void _soon(Kind k) {
     _dirty.add(k);
-    _deriveT ??= Timer(Duration(milliseconds: libs.isEmpty && chans.isEmpty ? 200 : (Perf.lite ? 8000 : 2500)), () {
+    _deriveT ??= Timer(Duration(milliseconds: libs.isEmpty && chans.isEmpty ? 200 : (Perf.small ? 8000 : 2500)), () {
       _deriveT = null;
       if (!mounted) return;
       for (final d in [..._dirty]) {
@@ -3083,7 +3084,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         sw('Passer l\'intro', CupertinoIcons.forward_fill, const Color(0xFFFF375F), 'skipauto', false),
         sw('Épisode suivant', CupertinoIcons.forward_end_fill, const Color(0xFF64D2FF), 'autonext', true),
         if (!kIsWeb && Platform.isIOS) sw('Son écran verrouillé', CupertinoIcons.lock_fill, const Color(0xFF30D158), 'bg_audio', true),
-        if (Device.touch) sw('Bande-annonce animée sur la fiche', CupertinoIcons.film, const Color(0xFFBF5AF2), 'trailer_auto', false),
+        if (Device.touch) sw('Bande-annonce animée sur la fiche', CupertinoIcons.film, const Color(0xFFBF5AF2), 'trailer_auto', Perf.rich),
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
         if (Device.tv) const _SubHead('Sur cette télé'),
         if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
@@ -3093,6 +3094,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           await L.set(v);
           Tmdb.reset();
         }, flags: true, nativeNames: true, foot: 'Change la langue de l\'appli, des fiches et du clavier de la télé.')),
+        if (Perf.android) _row(CupertinoIcons.wand_stars, const Color(0xFF5B8CFF), 'Qualité d\'affichage', value: kQualityNames[Perf.level.index], chevron: true, onTap: () async {
+          await Navigator.push(context, softRoute((_) => const QualityScreen()));
+          if (mounted) setState(() {});
+        }),
         _row(CupertinoIcons.paintbrush_fill, const Color(0xFFFF375F), 'Fond de l\'appli', value: Aurora.current.$2.split(' (').first, chevron: true, onTap: _bgPage),
         if (!Device.tv && !isPc) sw('Fond animé (halos qui dérivent)', CupertinoIcons.sparkles, const Color(0xFFBF5AF2), 'bg_anim', false),
         if (!kIsWeb && Platform.isIOS) sw('Verre liquide', CupertinoIcons.sparkles, const Color(0xFF8E8E93), 'liquid', true),
@@ -4079,7 +4084,7 @@ class _DetailScreenState extends State<DetailScreen> {
         fadeBackdrop(bd, _fReady ? it.icon : '')
       else
         Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: fadeBackdrop(bd, _fReady ? it.icon : '')),
-      if (Device.touch && !Perf.lite && Store.flag('trailer_auto', false) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer, fade: false),
+      if (Device.touch && !Perf.lite && Store.flag('trailer_auto', Perf.rich) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer, fade: false),
     ]);
     final header = SizedBox(
       height: headH,
@@ -4470,7 +4475,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 fadeBackdrop(bd, _fReady ? it.icon : '')
               else
                 Hero(tag: _hero!, flightShuttleBuilder: (_, __, ___, ____, _____) => ClipRRect(borderRadius: BorderRadius.circular(15), child: netImage(it.icon, it.title, item: it)), child: fadeBackdrop(bd, _fReady ? it.icon : '')),
-              if (Device.touch && !Perf.lite && Store.flag('trailer_auto', false) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer),
+              if (Device.touch && !Perf.lite && Store.flag('trailer_auto', Perf.rich) && fi != null && fi.trailer.isNotEmpty) TrailerPeek(id: fi.trailer),
               DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .3, .72, 1], colors: widget.popup ? const [Color(0x8006080D), Color(0x0006080D), Color(0x7006080D), Color(0x2206080D)] : const [Color(0x8006080D), Color(0x0006080D), Color(0xB306080D), kBg]))),
               if (wide)
                 Positioned(
@@ -4875,7 +4880,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  static int get _cacheBytes => (Device.tv ? 96 : (Perf.lite ? 32 : (_phone ? 64 : 128))) * 1024 * 1024;
+  static int get _cacheBytes => (Device.tv ? 96 : (Perf.small ? 32 : (_phone ? 64 : 128))) * 1024 * 1024;
   /// 09/12 : sur Android TV, films et épisodes sont décodés par ExoPlayer (matériel, cadence et calage gérés par Android) mais s'affichent dans CE lecteur, le même que sur iPhone ; direct, bandes-annonces et autres appareils : mpv comme avant
   late final bool _useExo = Device.tv && ExoEngine.usable && Store.flag('exo_tv', true) && !ExoEngine.prefersMpv(widget.url) && widget.alts.isEmpty && widget.zap.isEmpty && !widget.url.contains('/live/') && widget.audioUrl == null && !widget.debug;
   /// calage du son enregistré : une valeur par moteur (le −500 ms de départ corrigeait mpv ; ExoPlayer cale déjà le son lui-même)
@@ -5117,8 +5122,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final dynamic n = player.platform;   // dynamic : la version web (contrôle visuel) n'a pas NativePlayer
       await n.setProperty('cache', 'yes');
       // télé : tampon borné en mémoire (un énorme tampon sature les boîtiers et fait saccader), reconnexion automatique du flux
-      await n.setProperty('demuxer-max-bytes', Device.tv ? '32MiB' : (Perf.lite ? '48MiB' : '200MiB'));
-      await n.setProperty('demuxer-max-back-bytes', Device.tv ? '16MiB' : (Perf.lite ? '40MiB' : '200MiB'));
+      await n.setProperty('demuxer-max-bytes', Device.tv ? '32MiB' : (Perf.small ? '48MiB' : '200MiB'));
+      await n.setProperty('demuxer-max-back-bytes', Device.tv ? '16MiB' : (Perf.small ? '40MiB' : '200MiB'));
       await _bufferSecs(n);
       await n.setProperty('network-timeout', '15');
       await n.setProperty('stream-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=4');

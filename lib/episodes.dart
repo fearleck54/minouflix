@@ -4,6 +4,7 @@ library;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' hide Text;
+import 'effects.dart';
 import 'perf.dart';
 import 'ui.dart';
 
@@ -211,11 +212,13 @@ class _EpisodeStrip extends StatefulWidget {
 class _EpisodeStripState extends State<_EpisodeStrip> {
   static const _w = 172.0, _gap = 12.0;
   late int _at = widget.current;
+  bool _opening = true;      // apparition jouée à l'ouverture seulement, pas au défilement
 
   @override
   void initState() {
     super.initState();
     _season(_at);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
   }
 
   void _season(int i) {
@@ -244,15 +247,18 @@ class _EpisodeStripState extends State<_EpisodeStrip> {
                     width: _w,
                     child: Align(
                       alignment: Alignment.topLeft,
-                      child: FocusCard(
-                        autofocus: i == widget.current,
-                        radius: 12,
-                        onTap: () => Navigator.pop(context, i),
-                        onFocus: () {
-                          setState(() => _at = i);
-                          _season(i);
-                        },
-                        child: _EpTile(l[i], width: _w, current: i == widget.current),
+                      child: Appear(
+                        step: !_opening || Perf.lite ? -1 : (Perf.rich ? (i - widget.current + 1).clamp(0, 6) : 0),
+                        child: FocusCard(
+                          autofocus: i == widget.current,
+                          radius: 12,
+                          onTap: () => Navigator.pop(context, i),
+                          onFocus: () {
+                            setState(() => _at = i);
+                            _season(i);
+                          },
+                          child: _EpTile(l[i], width: _w, current: i == widget.current),
+                        ),
                       ),
                     ),
                   ),

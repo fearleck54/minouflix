@@ -20,6 +20,7 @@ import 'extras.dart' show collectionSheet;
 import 'icons_data.dart';
 import 'ios_ui.dart';
 import 'onboarding.dart' show Aurora;
+import 'effects.dart';
 import 'perf.dart';
 import 'version.dart';
 export 'perf.dart' show Perf, Device;
@@ -92,14 +93,22 @@ class FocusCard extends StatefulWidget {
   final VoidCallback? onFocus;      // appelé quand l'élément prend le focus (télécommande) : les onglets changent de page dès qu'on s'y arrête
   final FocusNode? focusNode;
   final VoidCallback? onLeftEdge, onRightEdge;      // télé : ← sur la 1re touche / → sur la dernière (clavier) : on boucle sur l'autre bout de la rangée
+  final String glow;      // Premium : image dont la couleur fait le halo de sélection
   final bool preferred;      // télé : quand on arrive sur cette rangée avec ↑ ↓, cet élément est choisi en premier (onglet actif de la barre)
-  const FocusCard({super.key, required this.child, required this.onTap, this.radius = 15, this.ring = true, this.onLong, this.autofocus = false, this.focusScale = 1.06, this.onFocus, this.focusNode, this.preferred = false, this.ringColor = Colors.white, this.onLeftEdge, this.onRightEdge});
+  const FocusCard({super.key, required this.child, required this.onTap, this.radius = 15, this.ring = true, this.onLong, this.autofocus = false, this.focusScale = 1.06, this.onFocus, this.focusNode, this.preferred = false, this.ringColor = Colors.white, this.onLeftEdge, this.onRightEdge, this.glow = ''});
   @override
   State<FocusCard> createState() => _FocusCardState();
 }
 
 class _FocusCardState extends State<FocusCard> {
   bool focused = false, pressed = false, _long = false, _down = false;
+  Color? _halo;
+  void _loadHalo() {
+    if (!Perf.rich || widget.glow.isEmpty) return;
+    posterColor(widget.glow).then((c) {
+      if (mounted && c != null && c != _halo) setState(() => _halo = c);
+    });
+  }
   static _FocusCardState? _current;
 
   /// accueil cinéma : une rangée du dessus a changé de hauteur (chargement terminé) → on recale la sélection
@@ -450,7 +459,7 @@ class _FocusCardState extends State<FocusCard> {
               // anneau à deux tons (blanc + noir : contraste de luminosité, lisible aussi en cas de daltonisme) : visible aussi bien sur une affiche claire que sur un fond sombre
               foregroundDecoration: widget.ring && focused ? BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: Border.all(color: widget.ringColor, width: 3)) : null,
               // liseré lumineux autour de l'anneau : un simple trait, sans flou
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: cine && focused ? Border.all(color: const Color(0x4DFFFFFF), width: 4, strokeAlign: BorderSide.strokeAlignOutside) : null),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: cine && focused ? Border.all(color: const Color(0x4DFFFFFF), width: 4, strokeAlign: BorderSide.strokeAlignOutside) : null, boxShadow: Perf.rich && focused && widget.glow.isNotEmpty ? [BoxShadow(color: (_halo ?? Colors.white).withOpacity(0.75), blurRadius: 30, spreadRadius: 2), const BoxShadow(color: Color(0xCC000000), blurRadius: 24, offset: Offset(0, 16))] : null),
               child: Stack(fit: StackFit.passthrough, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(widget.radius), clipBehavior: Perf.lite ? Clip.hardEdge : Clip.antiAlias, child: RepaintBoundary(child: widget.child)),
                 if (widget.ring && focused)
@@ -538,8 +547,8 @@ Widget fadeBackdrop(String url, String poster, {int w = 1280}) {
       child: Stack(fit: StackFit.expand, children: [
     const ColoredBox(color: Color(0xFF0A0A0C)),
     // télé : pas d'affiche étirée en attendant l'image de fond (elle faisait « deux images » qui se remplaçaient d'un coup) : fond sombre uni, puis l'image de fond apparaît en fondu
-    if (poster.isNotEmpty && !Perf.lite) ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp), child: img(poster, fade: 200)),
-    if (url.isNotEmpty) img(url, fade: Perf.lite ? 380 : 500),
+    if (poster.isNotEmpty && !Perf.lite && !Device.tv) ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp), child: img(poster, fade: 200)),
+    if (url.isNotEmpty) KenBurns(child: img(url, fade: Perf.lite ? 380 : 500)),
   ]));
 }
 
@@ -558,7 +567,7 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) => liquidOn
       ? GlassContainer(useOwnLayer: true, shape: LiquidRoundedSuperellipse(borderRadius: radius), child: child)
-      : Perf.lite
+      : !Perf.blur
       ? Container(decoration: BoxDecoration(color: Color.alphaBlend(color, const Color(0xF20B0D12)), borderRadius: BorderRadius.circular(radius), border: Border.all(color: edge)), child: child)
       : ClipRRect(
         borderRadius: BorderRadius.circular(radius),
@@ -623,6 +632,7 @@ class Poster extends StatelessWidget {
               onTap: onTap,
               onLong: onLong ?? (Device.tv || menu == null || item.kind == Kind.live ? null : () => menu!(context, item)),
               focusNode: focusNode,
+              glow: item.icon,
               onFocus: () => TvCinema.of(context)?.spot.value = item,
               radius: 15,
               child: AspectRatio(
@@ -1150,7 +1160,7 @@ class _HeroState extends State<HeroBanner> {
   @override
   void initState() {
     super.initState();
-    if (!Perf.lite) t = Timer.periodic(const Duration(seconds: 9), (_) {
+    if (!Perf.lite && !Device.tv) t = Timer.periodic(const Duration(seconds: 9), (_) {
       if (!mounted || widget.items.length < 2 || !page.hasClients) return;
       page.animateToPage((i + 1) % widget.items.length, duration: const Duration(milliseconds: 600), curve: Curves.easeOutCubic);
     });
@@ -1799,12 +1809,12 @@ void replaceRoute(BuildContext context, Route<dynamic> route) => Navigator.pushR
 
 Route<T> softRoute<T>(WidgetBuilder builder) => !Device.tv ? CupertinoPageRoute<T>(builder: builder) : PageRouteBuilder<T>(
       pageBuilder: (c, _, __) => builder(c),
-      transitionDuration: const Duration(milliseconds: 260),
-      reverseTransitionDuration: const Duration(milliseconds: 160),
+      transitionDuration: Duration(milliseconds: Perf.lite ? 0 : (Perf.rich ? 420 : 260)),
+      reverseTransitionDuration: Duration(milliseconds: Perf.lite ? 0 : 160),
       // l'écran s'ouvre en grossissant légèrement (97 % → 100 %) avec un fondu doux : on sent l'ouverture depuis l'affiche, sans saut
       transitionsBuilder: (_, a, __, child) {
         final c = CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn);
-        return FadeTransition(opacity: c, child: ScaleTransition(scale: Tween<double>(begin: 0.97, end: 1.0).animate(c), child: RepaintBoundary(child: child)));
+        return FadeTransition(opacity: c, child: ScaleTransition(scale: Tween<double>(begin: Perf.rich ? 0.9 : 0.97, end: 1.0).animate(c), child: RepaintBoundary(child: child)));
       },
     );
 
@@ -2440,7 +2450,7 @@ class _SheetFrame extends StatelessWidget {
     if (iosLook) return _IosSheet(child: themed);
     final panel = DecoratedBox(
       decoration: BoxDecoration(
-        color: Perf.lite ? const Color(0xFF1B1F2A) : const Color(0xE61B1F2A),
+        color: !Perf.blur ? const Color(0xFF1B1F2A) : const Color(0xE61B1F2A),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         border: const Border(top: BorderSide(color: Color(0x24FFFFFF), width: .6)),
       ),
@@ -2451,7 +2461,7 @@ class _SheetFrame extends StatelessWidget {
     );
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-      child: Perf.lite ? panel : BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: panel),
+      child: !Perf.blur ? panel : BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: panel),
     );
   }
 }
@@ -2580,7 +2590,7 @@ class _LargeTitleState extends State<LargeTitle> {
           ]),
         ),
       ),
-      Positioned(top: 0, left: 0, right: 0, child: Perf.lite ? bar : ClipRect(child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 24 * _t + .01, sigmaY: 24 * _t + .01), child: bar))),
+      Positioned(top: 0, left: 0, right: 0, child: !Perf.blur ? bar : ClipRect(child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 24 * _t + .01, sigmaY: 24 * _t + .01), child: bar))),
     ]);
   }
 }

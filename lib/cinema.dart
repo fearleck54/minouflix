@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'effects.dart';
 import 'perf.dart';
 import 'tmdb.dart';
 import 'ui.dart' show FocusCard, T, kBg, kMut;
@@ -182,7 +183,7 @@ class _PanelState extends State<_Panel> {
                 widthFactor: 0.68,
                 heightFactor: 1,
                 child: Stack(fit: StackFit.expand, children: [
-                  CachedNetworkImage(imageUrl: bg, fit: BoxFit.cover, alignment: Alignment.topCenter, memCacheWidth: Perf.lite ? 600 : 720, fadeInDuration: Duration(milliseconds: Perf.lite ? 0 : 250), fadeOutDuration: Duration.zero, errorWidget: (_, __, ___) => const SizedBox.shrink()),
+                  ClipRect(child: KenBurns(child: CachedNetworkImage(imageUrl: bg, fit: BoxFit.cover, alignment: Alignment.topCenter, memCacheWidth: Perf.lite ? 600 : (Perf.rich ? 1280 : 720), fadeInDuration: Duration(milliseconds: Perf.lite ? 0 : (Perf.rich ? 600 : 250)), fadeOutDuration: Duration.zero, errorWidget: (_, __, ___) => const SizedBox.shrink()))),
                   const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, stops: [0, .55], colors: [kBg, Color(0x000A0A0C)]))),
                   const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .2, .6, 1], colors: [kBg, Color(0x000A0A0C), Color(0x000A0A0C), kBg]))),
                 ]),

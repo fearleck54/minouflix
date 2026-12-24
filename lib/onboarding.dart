@@ -1220,7 +1220,7 @@ class AuroraState extends State<Aurora> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final still = widget.still || Perf.lite || MediaQuery.of(context).disableAnimations || isPc;      // PC : fond fixe, la fenêtre est grande et le fond animé coûte cher
+    final still = widget.still || Perf.lite || (Device.tv && !Perf.rich) || MediaQuery.of(context).disableAnimations || isPc;      // PC : fond fixe, la fenêtre est grande et le fond animé coûte cher
     if (still) {
       _c.stop();
     } else if (!_c.isAnimating) {
@@ -1251,7 +1251,7 @@ class AuroraState extends State<Aurora> with SingleTickerProviderStateMixin {
               builder: (_, __) {
                 _AuroraPainter mk() => _AuroraPainter(anim ? AuroraClock.t.value : _c.value, col ?? const Color(0xFF7A5CFF), widget.page, st.$3, st.$4, st.$6, studio: st.$1.startsWith('am_'));
                 // télé / appareils légers : le fond fixe est dessiné une seule fois en petite image puis simplement étalé (dégradés, bords assombris et grain ne sont plus recalculés à chaque image)
-                if (Perf.lite) return _BakedBg(id: '${st.$1}|${(col ?? const Color(0xFF7A5CFF)).value}|${widget.page}', make: mk);
+                if (Perf.lite || (Device.tv && !Perf.rich)) return _BakedBg(id: '${st.$1}|${(col ?? const Color(0xFF7A5CFF)).value}|${widget.page}', make: mk);
                 return CustomPaint(painter: mk());
               },
             ),

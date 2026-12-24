@@ -408,7 +408,7 @@ class Plats {
       }
     }
 
-    await Future.wait([for (var i = 0; i < (Perf.lite ? 3 : 6); i++) worker()]);
+    await Future.wait([for (var i = 0; i < (Perf.small ? 3 : 6); i++) worker()]);
     final out = {for (var i = 0; i < keys.length; i++) if (res[i] != null) keys[i]: res[i]!};
     if (f != null && out.isNotEmpty) {
       await f.writeAsString(jsonEncode({for (final e in out.entries) e.key: [for (final i in e.value) i.id]}));
@@ -419,7 +419,7 @@ class Plats {
   static Future<List<Item>?> _one(Lib lib, List<int> ids, bool tv, String reg) async {
     final items = <Item>[];
     final seen = <int>{};
-    final pages = Perf.lite ? 5 : 8;
+    final pages = Perf.small ? 5 : 8;
     for (var pg = 1; pg <= pages; pg++) {
       final p = await Tmdb._get(tv ? '/discover/tv' : '/discover/movie', {
         'with_watch_providers': ids.join('|'),

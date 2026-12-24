@@ -1,6 +1,9 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 410', [
+    'Android : nouveau réglage « Qualité d’affichage » (Léger, Standard, Premium), avec le niveau recommandé pour ton appareil.',
+  ]),
   ('Version 409', [
     'Télé : sous les commandes du lecteur, les épisodes suivants se devinent ; ↓ les fait monter.',
     'Épisodes sans titre : « Saison 2 - Épisode 1 » avec l’image de la série.',

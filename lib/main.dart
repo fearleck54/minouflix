@@ -55,12 +55,9 @@ void main() {
     L.init();
     Device.tv = await Connect.isTv() || (kIsWeb && Uri.base.queryParameters['tv'] == '1');     // télé Android : mode léger (sans flou, sans défilement automatique) et mises en page de salon
     if (Device.tv) Perf.maxW = await ExoEngine.displayW();
-    if (Perf.lite) {
-      PaintingBinding.instance.imageCache
-        ..maximumSizeBytes = (Perf.tight ? 20 : 36) << 20     // 36 Mo d'images décodées au lieu de 100 (20 Mo si moins de 1,3 Go de mémoire)
-        ..maximumSize = Perf.tight ? 70 : 120;
-    }
-    Journal.add('Appareil : ${Perf.ramMb} Mo de mémoire, mode ${Perf.tight ? 'très léger' : (Perf.lite ? 'léger' : 'complet')}');
+    Perf.choice = Store.str('fx');
+    Perf.tuneImageCache();
+    Journal.add('Appareil : ${Perf.ramMb} Mo de mémoire, affichage ${Perf.level.name}${Perf.choice.isEmpty ? ' (recommandé)' : ' (choisi)'}');
     Store.onSettingsApplied = () => Aurora.tick.value++;
     Store.onSourceChanged = () {
       Tmdb.reset();
