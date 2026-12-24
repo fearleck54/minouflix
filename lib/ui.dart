@@ -23,7 +23,7 @@ import 'onboarding.dart' show Aurora;
 import 'effects.dart';
 import 'perf.dart';
 import 'version.dart';
-export 'perf.dart' show Perf, Device;
+export 'perf.dart' show Perf, Device, Quality;
 import 'names.dart';
 import 'store.dart';
 import 'tmdb.dart';
