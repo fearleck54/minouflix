@@ -400,6 +400,7 @@ class _FocusCardState extends State<FocusCard> {
             if (Device.tv) {
               if (kTvTrace) _trace();
               final h = _hScroll(context);
+              _mem.removeWhere((row, _) => !row.mounted);      // rangées des pages quittées
               if (h != null) _mem[h] = _node;
             }
             if (Device.tv) {

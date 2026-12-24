@@ -546,9 +546,16 @@ class _PulseDot extends StatefulWidget {
 class _PulseDotState extends State<_PulseDot> {
   AnimationController? _c;
   @override
-  void initState() {
-    super.initState();
-    if (!Perf.lite && !Device.tv) _c = _PulseClock.attach();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // page cachée (vidéo par-dessus) : l'horloge s'arrête
+    final on = !Perf.lite && !Device.tv && TickerMode.of(context);
+    if (on && _c == null) {
+      _c = _PulseClock.attach();
+    } else if (!on && _c != null) {
+      _PulseClock.detach();
+      _c = null;
+    }
   }
 
   @override
