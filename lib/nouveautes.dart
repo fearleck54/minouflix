@@ -245,7 +245,7 @@ const kNews = <(String, List<String>)>[
 /// Android : une seule version affichée, « 1.0 », avec les fonctions et les points forts de l'appli
 const kAndroidV1 = <(String, List<String>)>[
   ('Version 1.0 · Fonctionnalités', [
-    'Films, séries et direct réunis, avec affiches, résumés, casting et bandes-annonces.',
+    'Films, séries et direct réunis, avec affiches, résumés et casting.',
     'Ta propre source IPTV : Xtream ou playlist M3U. MinouFlix ne fournit aucune chaîne ni aucun contenu.',
     'Guide des programmes (EPG), retour en arrière sur le direct et rattrapage quand ton fournisseur le propose.',
     'Onglet Sport : matchs, scores en direct, classements et statistiques, avec les chaînes qui diffusent chaque match.',
