@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minouflix/names.dart';
+import 'package:minouflix/screens.dart' show dedupCont, hideCont;
 import 'package:minouflix/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,6 +23,15 @@ void main() {
     final e1 = Prog(kind: 'ep', id: 1, sid: 9, ext: 'mkv', name: 'S1 · É1', icon: '', sname: 'Série', pos: 1400000, dur: 1500000, hidden: true);
     await Store.saveProg(e1);
     expect(Store.progress().map((p) => p.key), ['ep:2']);
+  });
+
+  test('une série = une seule carte, et « Retirer » ne fait pas revenir un ancien épisode', () async {
+    for (final (id, t) in [(4, 100), (6, 200), (13, 300)]) {
+      await Store.saveProg(Prog(kind: 'ep', id: id, sid: 9, ext: 'mkv', name: 'S1 · É$id', icon: '', sname: 'Série', t: t, nextUp: true));
+    }
+    expect(dedupCont(Store.progress()).map((p) => p.key), ['ep:13']);
+    expect((await hideCont(dedupCont(Store.progress()).first)).length, 3);
+    expect(Store.progress(), isEmpty);
   });
 
   test('plateformes : les noms de fournisseurs TMDB sont reconnus', () {

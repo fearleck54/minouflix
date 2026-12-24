@@ -347,9 +347,12 @@ class _FocusCardState extends State<FocusCard> {
           return true;
         }
       }
+      // on arrive du menu : première affiche à gauche, pas celle qui se trouve sous le bouton
+      final fromBar = mine == null && down;
+      final ref = fromBar ? 0.0 : me.center.dx;
       var bd = double.infinity;
-      for (final n in row) {
-        final dx = (rc(n).center.dx - me.center.dx).abs();
+      for (final n in fromBar ? [for (final n in row) if (rc(n).center.dx > 0) n] : row) {
+        final dx = (rc(n).center.dx - ref).abs();
         if (dx < bd) {
           bd = dx;
           best = n;

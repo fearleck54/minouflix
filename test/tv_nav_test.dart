@@ -84,6 +84,34 @@ void main() {
     expect(_focused(nodes)?.startsWith('r0-'), isTrue, reason: 'doit remonter tout en haut : ${_focused(nodes)}');
   });
 
+  testWidgets('depuis un bouton au milieu du menu, on arrive sur la première affiche', (t) async {
+    t.view.physicalSize = const Size(1920, 1080);
+    t.view.devicePixelRatio = 1;
+    final nodes = <String, FocusNode>{};
+    final pill = FocusNode();
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Stack(children: [
+          Positioned.fill(
+            top: 120,
+            child: ListView(children: [
+              SizedBox(
+                height: 200,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (var c = 0; c < 8; c++) SizedBox(width: 150, child: FocusCard(focusNode: nodes['r0-c$c'] = FocusNode(), onTap: () {}, child: const SizedBox(width: 140, height: 190))),
+                ]),
+              ),
+            ]),
+          ),
+          Positioned(top: 0, left: 600, child: SizedBox(width: 200, height: 100, child: FocusCard(focusNode: pill, autofocus: true, onTap: () {}, child: const SizedBox(width: 190, height: 90)))),
+        ]),
+      ),
+    ));
+    await t.pumpAndSettle();
+    await _press(t, LogicalKeyboardKey.arrowDown);
+    expect(_focused(nodes), 'r0-c0');
+  });
+
   testWidgets('barre au-dessus : on y monte puis on redescend sur la PREMIÈRE rangée, même liste défilée', (t) async {
     t.view.physicalSize = const Size(1920, 1080);
     t.view.devicePixelRatio = 1;

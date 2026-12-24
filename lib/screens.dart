@@ -1848,8 +1848,9 @@ class HomeTab extends StatelessWidget {
               ),
             );
             if (ok != true) return;
-            await Store.hideProg(cont[i].key);
-            unawaited(WatchNext.remove(cont[i].key));
+            for (final key in await hideCont(cont[i])) {
+              unawaited(WatchNext.remove(key));
+            }
             unawaited(Sync.run());      // le retrait part tout de suite vers les autres appareils
             onTab(0);
             if (Device.tv && cont.length > 1) {      // la sélection va sur la carte d'après (la précédente si c'était la dernière), pas sur l'accueil
@@ -4829,6 +4830,8 @@ class Zap {
 
 /// « Continuer à regarder » : un seul exemplaire par film lancé dans deux versions (« Dune : Deuxième partie » et « Dune, deuxième partie (2024)-4k ») ; la plus récente est gardée (liste déjà triée)
 String _contKey(Prog p) {
+  // une seule carte par série : celle du dernier épisode regardé
+  if (p.kind == 'ep') return p.sid != 0 ? 'series:${p.sid}' : (p.sname.isEmpty ? p.key : 'series:${norm(p.sname)}');
   if (p.kind != 'vod') return p.key;
   var k = norm(p.name.replaceAll(RegExp(r'\s*\((?:19|20)\d\d\)'), ''));
   for (var i = 0; i < 4; i++) {
@@ -4837,6 +4840,16 @@ String _contKey(Prog p) {
     k = u;
   }
   return 'vod:$k';
+}
+
+/// « Retirer » : tous les exemplaires de la carte partent, sinon un ancien épisode reviendrait à sa place
+Future<List<String>> hideCont(Prog p) async {
+  final k = _contKey(p);
+  final keys = [for (final x in Store.progress()) if (_contKey(x) == k) x.key];
+  for (final key in keys) {
+    await Store.hideProg(key);
+  }
+  return keys;
 }
 
 List<Prog> dedupCont(List<Prog> l) {

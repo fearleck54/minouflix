@@ -1,6 +1,10 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 407', [
+    '« Continuer à regarder » : une seule carte par série.',
+    'Télé : en descendant du menu, le curseur arrive sur la première affiche.',
+  ]),
   ('Version 406', [
     'Télé : images et grand visuel plus légers, pour une navigation plus fluide.',
   ]),
