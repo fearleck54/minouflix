@@ -989,4 +989,8 @@ const Map<String, String> kPt = {
   'Allumage de l\'écran…': 'A ligar o ecrã…',
   'Réglage du son…': 'A afinar o som…',
   'Chargement de ta bibliothèque…': 'A carregar a sua biblioteca…',
+  'Tout le Standard, en HD': 'Todo o Standard, em HD',
+  'Accueil : logo, lueur, fondus': 'Início: logo, brilho, fades',
+  'Halo et reflet sur l\'affiche': 'Halo e reflexo no pôster',
+  'Écran de pause, cascades': 'Ecrã de pausa, cascatas',
 };

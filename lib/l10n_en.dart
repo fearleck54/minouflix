@@ -989,4 +989,8 @@ const Map<String, String> kEn = {
   'Allumage de l\'écran…': 'Turning on the screen…',
   'Réglage du son…': 'Tuning the sound…',
   'Chargement de ta bibliothèque…': 'Loading your library…',
+  'Tout le Standard, en HD': 'All of Standard, in HD',
+  'Accueil : logo, lueur, fondus': 'Home: logo, glow, fades',
+  'Halo et reflet sur l\'affiche': 'Glow and sheen on the poster',
+  'Écran de pause, cascades': 'Pause screen, cascades',
 };

@@ -989,4 +989,8 @@ const Map<String, String> kEs = {
   'Allumage de l\'écran…': 'Encendiendo la pantalla…',
   'Réglage du son…': 'Ajustando el sonido…',
   'Chargement de ta bibliothèque…': 'Cargando tu biblioteca…',
+  'Tout le Standard, en HD': 'Todo el Estándar, en HD',
+  'Accueil : logo, lueur, fondus': 'Inicio: logo, brillo, fundidos',
+  'Halo et reflet sur l\'affiche': 'Halo y reflejo en el póster',
+  'Écran de pause, cascades': 'Pantalla de pausa, cascadas',
 };

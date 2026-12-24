@@ -19,12 +19,21 @@ void main() {
   test('Premium : les nouveaux effets sont décrits, les autres niveaux ne changent pas', () {
     for (final tv in [true, false]) {
       final l = qualityLevels(tv);
-      expect(l[2].$2, contains('Écran de pause avec le titre et le résumé'));
       expect(l[0].$2, ['Changement de page instantané', 'Sélection encadrée, sans zoom', 'Visuels fixes, fonds simples']);
       expect(l[1].$2.first, 'Images nettes');
     }
-    expect(qualityLevels(true)[2].$2, contains('Halo et reflet sur l\'affiche sélectionnée'));
+    expect(qualityLevels(true)[2].$2, contains('Écran de pause, cascades'));
+    expect(qualityLevels(false)[2].$2, contains('Écran de pause avec le titre et le résumé'));
     expect(qualityLevels(false)[2].$2, contains('Image du haut en profondeur au défilement'));
+    // télé : les lignes du Premium ne sont pas plus longues que celles du Standard, dans chaque langue (même taille de texte sur les 3 cartes)
+    for (final lang in ['fr', 'en', 'es', 'de', 'pt']) {
+      L.lang = lang;
+      final tv = qualityLevels(true);
+      int longest(List<String> l) => l.map((e) => L.tr(e).length).reduce((a, b) => a > b ? a : b);
+      expect(longest(tv[2].$2), lessThanOrEqualTo(longest(tv[1].$2)), reason: lang);
+      expect(tv[2].$2.length, tv[1].$2.length, reason: lang);
+    }
+    L.lang = 'fr';
     // Premium n'existe que sur Android, au choix
     Perf.android = true;
     Device.tv = true;

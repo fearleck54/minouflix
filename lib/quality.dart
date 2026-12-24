@@ -33,17 +33,19 @@ List<(String, List<String>, String)> qualityLevels(bool tv) => [
       (
         'Le grand spectacle : tout est animé',
         [
-          'Tout le Standard, avec des images HD',
+          // télé : lignes aussi courtes que celles du Standard, pour que les 3 cartes gardent la même taille de texte
           if (tv) ...[
-            'Accueil : logo du titre, lueur et fondus enchaînés',
-            'Halo et reflet sur l\'affiche sélectionnée',
-            'Transitions cinéma, fiches et épisodes en cascade',
+            'Tout le Standard, en HD',
+            'Accueil : logo, lueur, fondus',
+            'Halo et reflet sur l\'affiche',
+            'Écran de pause, cascades',
           ] else ...[
+            'Tout le Standard, avec des images HD',
             'Zoom lent sur les grands visuels',
             'Effet verre dépoli sur les menus et les barres',
             'Image du haut en profondeur au défilement',
+            'Écran de pause avec le titre et le résumé',
           ],
-          'Écran de pause avec le titre et le résumé',
         ],
         'Images à 125 % · cache 128 Mo · conseillé à partir de 3 Go de mémoire',
       ),

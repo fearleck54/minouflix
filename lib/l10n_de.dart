@@ -989,4 +989,8 @@ const Map<String, String> kDe = {
   'Allumage de l\'écran…': 'Bildschirm geht an…',
   'Réglage du son…': 'Ton wird eingestellt…',
   'Chargement de ta bibliothèque…': 'Deine Bibliothek wird geladen…',
+  'Tout le Standard, en HD': 'Alles aus Standard, in HD',
+  'Accueil : logo, lueur, fondus': 'Start: Logo, Glanz, Blenden',
+  'Halo et reflet sur l\'affiche': 'Leuchten und Reflex am Poster',
+  'Écran de pause, cascades': 'Pausenbild, Kaskaden',
 };
