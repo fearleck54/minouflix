@@ -108,7 +108,7 @@ void main() {
     expect(closed, true);
   });
 
-  testWidgets('lecteur : la liste s’ouvre sur l’épisode en cours, ↓ puis OK choisit le suivant, Retour ferme', (t) async {
+  testWidgets('lecteur : la rangée s’ouvre sur l’épisode en cours, → puis OK choisit le suivant, Retour ferme', (t) async {
     _tvScreen(t);
     int? picked = -1;
     late BuildContext ctx;
@@ -116,18 +116,39 @@ void main() {
       ctx = c;
       return const Scaffold();
     })));
-    final eps = [for (var i = 1; i <= 30; i++) ('S1 · É$i', i < 15)];
-    episodePanel(ctx, eps, 14).then((v) => picked = v);
+    final eps = ValueNotifier([for (var i = 1; i <= 30; i++) EpCard(id: i, number: i, season: 1, name: 'Un titre d’épisode assez long pour passer à la ligne $i', sub: '7 min', seen: i < 15)]);
+    final seasons = <int>[];
+    episodeStrip(ctx, eps, 14, onSeason: seasons.add).then((v) => picked = v);
     await t.pumpAndSettle();
-    expect(find.text('S1 · É15'), findsOneWidget);
-    await _press(t, LogicalKeyboardKey.arrowDown);
+    expect(find.text('Saison 1'), findsOneWidget);
+    expect(find.text('En cours'), findsOneWidget);
+    expect(seasons, contains(1));
+    await _press(t, LogicalKeyboardKey.arrowRight);
     await _press(t, LogicalKeyboardKey.select);
     expect(picked, 15);
     picked = -1;
-    episodePanel(ctx, eps, 14).then((v) => picked = v);
+    episodeStrip(ctx, eps, 14).then((v) => picked = v);
     await t.pumpAndSettle();
     Navigator.of(ctx).pop();
     await t.pumpAndSettle();
     expect(picked, null);
+  });
+
+  testWidgets('fiche : la rangée et son résumé restent entiers à l’écran', (t) async {
+    _tvScreen(t);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(children: [
+          Align(alignment: Alignment.centerLeft, child: FocusCard(autofocus: true, onTap: () {}, child: const SizedBox(width: 160, height: 50))),
+          const SizedBox(height: 300),
+          EpisodeRow(items: _eps(5), onPlay: (_) {}, onLong: (_) {}),
+          const SizedBox(height: 600),
+        ]),
+      ),
+    ));
+    await t.pumpAndSettle();
+    await _press(t, LogicalKeyboardKey.arrowDown);
+    expect(_focus(), 'épisode 1');
+    expect(t.getRect(find.byType(EpisodeRow)).bottom, lessThanOrEqualTo(540));
   });
 }

@@ -1,6 +1,10 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 408', [
+    'Télé : dans le lecteur, les épisodes s’affichent en vignettes en bas de l’écran.',
+    'Télé : fiche série, les noms d’épisodes ne sont plus coupés.',
+  ]),
   ('Version 407', [
     '« Continuer à regarder » : une seule carte par série.',
     'Télé : en descendant du menu, le curseur arrive sur la première affiche.',

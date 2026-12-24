@@ -461,6 +461,7 @@ const Map<String, String> kEn = {
   'Épisode suivant': 'Next episode',
   'Épisode {}': 'Episode {}',
   'Épisodes': 'Episodes',
+  'En cours': 'Playing',
   'Étape {} sur 3 : {}': 'Step {} of 3: {}',
   'Événements sport': 'Sport events',
   '‹ Plus tôt': '‹ Earlier',

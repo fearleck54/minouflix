@@ -461,6 +461,7 @@ const Map<String, String> kPt = {
   'Épisode suivant': 'Episódio seguinte',
   'Épisode {}': 'Episódio {}',
   'Épisodes': 'Episódios',
+  'En cours': 'A reproduzir',
   'Étape {} sur 3 : {}': 'Passo {} de 3: {}',
   'Événements sport': 'Eventos desportivos',
   '‹ Plus tôt': '‹ Mais cedo',

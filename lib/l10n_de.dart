@@ -461,6 +461,7 @@ const Map<String, String> kDe = {
   'Épisode suivant': 'Nächste Folge',
   'Épisode {}': 'Folge {}',
   'Épisodes': 'Folgen',
+  'En cours': 'Läuft',
   'Étape {} sur 3 : {}': 'Schritt {} von 3: {}',
   'Événements sport': 'Sportevents',
   '‹ Plus tôt': '‹ Früher',

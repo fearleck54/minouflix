@@ -1,15 +1,17 @@
-/// Télé : rangée horizontale d'épisodes de la fiche, et liste des épisodes du lecteur.
+/// Télé : rangée horizontale d'épisodes de la fiche, et la même en bas du lecteur.
 library;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' hide Text;
+import 'perf.dart';
 import 'ui.dart';
 
 class EpCard {
-  final int id, number;
+  final int id, number, season;
   final String name, sub, still, overview;
   final bool seen;
-  const EpCard({required this.id, required this.number, required this.name, this.sub = '', this.still = '', this.overview = '', this.seen = false});
+  const EpCard({required this.id, required this.number, this.season = 0, required this.name, this.sub = '', this.still = '', this.overview = '', this.seen = false});
 }
 
 /// l'épisode à reprendre est visible d'emblée et choisi en premier quand on descend sur la rangée
@@ -54,7 +56,7 @@ class _EpisodeRowState extends State<EpisodeRow> {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         SizedBox(
-          height: 176,
+          height: 196,
           child: HRail(
             key: ValueKey(widget.items.firstOrNull?.id),      // nouvelle saison : la rangée repart de son épisode
             gap: _gap,
@@ -73,23 +75,12 @@ class _EpisodeRowState extends State<EpisodeRow> {
                     radius: 12,
                     onTap: () => widget.onPlay(i),
                     onLong: () => widget.onLong(i),
-                    onFocus: () => _over.value = e.overview,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: SizedBox(
-                          width: _w,
-                          height: 112,
-                          child: Stack(fit: StackFit.expand, children: [
-                            if (e.still.isNotEmpty) netImage(e.still, '') else ColoredBox(color: const Color(0x1FFFFFFF), child: Center(child: Text('${e.number}', style: T(34, w: 750, color: kMut)))),
-                            if (e.seen) const Positioned(right: 8, top: 8, child: Icon(CupertinoIcons.checkmark_circle_fill, size: 22, color: kAccent)),
-                          ]),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text('${e.number} · ${e.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T(15, w: 650)),
-                      Text(e.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(12.5, w: 500, color: kMut)),
-                    ]),
+                    onFocus: () {
+                      _over.value = e.overview;
+                      // la page remonte assez pour que la rangée et son résumé soient entiers
+                      if (Device.tv) Scrollable.ensureVisible(this.context, alignment: 0.7, duration: Duration(milliseconds: Perf.lite ? 0 : 130), curve: Curves.easeOut);
+                    },
+                    child: _EpTile(e, width: _w),
                   ),
                 ),
               );
@@ -107,67 +98,118 @@ class _EpisodeRowState extends State<EpisodeRow> {
       ]);
 }
 
-/// panneau à droite par-dessus la vidéo ; renvoie la position choisie, Retour = null
-Future<int?> episodePanel(BuildContext context, List<(String, bool)> eps, int current) => showGeneralDialog<int>(
+/// image, nom sur 2 lignes, durée ; la marge évite que le cadre de sélection rogne le texte
+class _EpTile extends StatelessWidget {
+  final EpCard e;
+  final double width;
+  final bool current;
+  const _EpTile(this.e, {required this.width, this.current = false});
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: width,
+            height: width * 0.56,
+            child: Stack(fit: StackFit.expand, children: [
+              if (e.still.isNotEmpty) netImage(e.still, '') else ColoredBox(color: const Color(0xFF23232A), child: Center(child: Text('${e.number}', style: T(34, w: 750, color: kMut)))),
+              if (e.seen && !current) const Positioned(right: 8, top: 8, child: Icon(CupertinoIcons.checkmark_circle_fill, size: 22, color: kAccent)),
+              if (current)
+                Positioned(
+                  left: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xE6000000), borderRadius: BorderRadius.circular(99)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(CupertinoIcons.play_fill, size: 11, color: Colors.white), const SizedBox(width: 5), Text('En cours', style: T(12, w: 700, color: Colors.white))]),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('${e.number} · ${e.name}', maxLines: 2, overflow: TextOverflow.ellipsis, style: T(15, w: 650, h: 1.2)),
+            if (e.sub.isNotEmpty) Text(e.sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(12.5, w: 500, color: kMut)),
+          ]),
+        ),
+      ]);
+}
+
+/// rangée de vignettes en bas, par-dessus la vidéo ; renvoie la position choisie, Retour = null
+Future<int?> episodeStrip(BuildContext context, ValueListenable<List<EpCard>> eps, int current, {void Function(int season)? onSeason}) => showGeneralDialog<int>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Épisodes',
-      barrierColor: const Color(0x33000000),
-      transitionDuration: const Duration(milliseconds: 160),
-      transitionBuilder: (_, a, __, child) => SlideTransition(position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOut)), child: child),
-      pageBuilder: (c, _, __) => Align(alignment: Alignment.centerRight, child: _EpisodeList(eps: eps, current: current)),
+      barrierColor: const Color(0x22000000),
+      transitionDuration: Duration(milliseconds: Perf.lite ? 0 : 160),
+      transitionBuilder: (_, a, __, child) => SlideTransition(position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOut)), child: child),
+      pageBuilder: (c, _, __) => Align(alignment: Alignment.bottomCenter, child: _EpisodeStrip(eps: eps, current: current, onSeason: onSeason)),
     );
 
-class _EpisodeList extends StatefulWidget {
-  final List<(String, bool)> eps;      // (nom, déjà vu)
+class _EpisodeStrip extends StatefulWidget {
+  final ValueListenable<List<EpCard>> eps;      // complétée au fil du chargement (images, noms)
   final int current;
-  const _EpisodeList({required this.eps, required this.current});
+  final void Function(int)? onSeason;
+  const _EpisodeStrip({required this.eps, required this.current, this.onSeason});
   @override
-  State<_EpisodeList> createState() => _EpisodeListState();
+  State<_EpisodeStrip> createState() => _EpisodeStripState();
 }
 
-class _EpisodeListState extends State<_EpisodeList> {
-  static const _h = 52.0;
-  late final _c = ScrollController(initialScrollOffset: (widget.current - 3).clamp(0, widget.eps.length) * _h);
+class _EpisodeStripState extends State<_EpisodeStrip> {
+  static const _w = 172.0, _gap = 12.0;
+  late int _at = widget.current;
 
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _season(_at);
+  }
+
+  void _season(int i) {
+    if (i >= 0 && i < widget.eps.value.length) widget.onSeason?.call(widget.eps.value[i].season);
   }
 
   @override
   Widget build(BuildContext context) => Material(
-        color: const Color(0xF20A0A0C),
-        child: SizedBox(
-          width: 380,
-          height: double.infinity,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(24, 24, 24, 12), child: Text('Épisodes', style: T(22, w: 750))),
-            Expanded(
-              child: ListView.builder(
-                controller: _c,
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                itemExtent: _h,
-                cacheExtent: 600,
-                itemCount: widget.eps.length,
-                itemBuilder: (_, i) => FocusCard(
-                  autofocus: i == widget.current,
-                  radius: 10,
-                  focusScale: 1.0,
-                  onTap: () => Navigator.pop(context, i),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    color: i == widget.current ? const Color(0x24FFFFFF) : null,
-                    child: Row(children: [
-                      Expanded(child: Text(widget.eps[i].$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(16, w: i == widget.current ? 750 : 500))),
-                      if (i == widget.current) const Icon(CupertinoIcons.play_fill, size: 16, color: Colors.white) else if (widget.eps[i].$2) const Icon(CupertinoIcons.checkmark_circle_fill, size: 18, color: kAccent),
-                    ]),
+        type: MaterialType.transparency,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.only(top: 48, bottom: 14),
+          decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .35, 1], colors: [Color(0x000A0A0C), Color(0xD90A0A0C), Color(0xF50A0A0C)])),
+          child: ValueListenableBuilder<List<EpCard>>(
+            valueListenable: widget.eps,
+            builder: (_, l, __) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: Text(_at < l.length && l[_at].season > 0 ? 'Saison ${l[_at].season}' : 'Épisodes', style: T(20, w: 750, color: Colors.white))),
+              SizedBox(
+                height: 178,
+                child: HRail(
+                  gap: _gap,
+                  offset: (widget.current * (_w + _gap) - 40).clamp(0.0, double.infinity).toDouble(),
+                  cacheExtent: 600,
+                  itemCount: l.length,
+                  itemBuilder: (_, i) => SizedBox(
+                    width: _w,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: FocusCard(
+                        autofocus: i == widget.current,
+                        radius: 12,
+                        onTap: () => Navigator.pop(context, i),
+                        onFocus: () {
+                          setState(() => _at = i);
+                          _season(i);
+                        },
+                        child: _EpTile(l[i], width: _w, current: i == widget.current),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ]),
+            ]),
+          ),
         ),
       );
 }

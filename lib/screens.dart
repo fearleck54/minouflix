@@ -3674,13 +3674,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final id = f?.tmdbId ?? 0;
     if (widget.item.kind != Kind.series || id == 0 || eps.isEmpty || !_epAsked.add(season)) return;
     final sn = season;
-    Tmdb.raw('/tv/$id/season/$sn', {'language': L.tmdb}).then((d) {
-      final m = <int, _EpMeta>{};
-      for (final e in (d is Map ? d['episodes'] as List? ?? const [] : const [])) {
-        if (e is! Map) continue;
-        final n = (e['episode_number'] as num?)?.toInt() ?? 0;
-        if (n > 0) m[n] = _EpMeta('${e['name'] ?? ''}', '${e['still_path'] ?? ''}', '${e['overview'] ?? ''}', (e['runtime'] as num?)?.toInt() ?? 0, '${e['air_date'] ?? ''}');
-      }
+    _seasonMeta(id, sn).then((m) {
       if (mounted && m.isNotEmpty) setState(() => _epMeta[sn] = m);
     }).catchError((_) {});
   }
@@ -5583,11 +5577,46 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   /// toute la série, dans l'ordre : précédents, celui lancé, suivants
   List<(String, String, Prog)> get _allEps => [...widget.prev, if (widget.prog != null) (widget.title, widget.url, widget.prog!), ...widget.next];
 
-  /// télé : ↓ ouvre la liste des épisodes par-dessus la vidéo
+  final _stripMeta = <int, Map<int, _EpMeta>>{};
+  final _stripAsked = <int>{};
+
+  /// vignette d'un épisode de la liste du lecteur ; son suivi est nommé « S1 · É2 · titre »
+  EpCard _stripCard(int i, Prog p) {
+    final r = RegExp(r'^S(\d+) · É(\d+)(?: · (.*))?$').firstMatch(p.name);
+    final season = int.tryParse(r?[1] ?? '') ?? 0, number = int.tryParse(r?[2] ?? '') ?? i + 1;
+    final m = _stripMeta[season]?[number];
+    final name = (m != null && m.name.isNotEmpty) ? m.name : (r == null ? p.name : r[3] ?? '');
+    return EpCard(
+      id: p.id,
+      number: number,
+      season: season,
+      name: name.isEmpty ? 'Épisode $number' : name,
+      sub: m != null && m.runtime > 0 ? '${m.runtime} min' : '',
+      still: m != null && m.still.isNotEmpty ? tmImg(m.still, 'w300') : '',
+      seen: Store.epSeen(p.id, p.sid),
+    );
+  }
+
+  /// télé : ↓ ouvre la rangée des épisodes par-dessus la vidéo
   Future<void> _episodes() async {
     final all = _allEps, at = widget.prev.length + _n;
     _panel = true;
-    final i = await episodePanel(context, [for (final e in all) (e.$3.name, Store.epSeen(e.$3.id, e.$3.sid))], at);
+    List<EpCard> cards() => [for (var k = 0; k < all.length; k++) _stripCard(k, all[k].$3)];
+    final eps = ValueNotifier(cards());
+    Future<void> meta(int season) async {
+      if (season <= 0 || !_stripAsked.add(season)) return;
+      try {
+        final p = all.first.$3;
+        final f = await (widget.tmdb ?? Tmdb.fiche(Item(p.sid, p.sname, p.icon, '', '', Kind.series)));
+        if (f == null || f.tmdbId == 0) return;
+        _stripMeta[season] = await _seasonMeta(f.tmdbId, season);
+        if (mounted && _panel) eps.value = cards();
+      } catch (_) {
+        _stripAsked.remove(season);      // réseau absent : on réessaiera à la prochaine ouverture
+      }
+    }
+
+    final i = await episodeStrip(context, eps, at, onSeason: (s) => unawaited(meta(s)));
     _panel = false;
     final ended = _endedInPanel;
     _endedInPanel = false;
@@ -7368,6 +7397,17 @@ class _OvBtnState extends State<_OvBtn> {
       );
 }
 
+
+Future<Map<int, _EpMeta>> _seasonMeta(int tmdbId, int season) async {
+  final d = await Tmdb.raw('/tv/$tmdbId/season/$season', {'language': L.tmdb});
+  final m = <int, _EpMeta>{};
+  for (final e in (d is Map ? d['episodes'] as List? ?? const [] : const [])) {
+    if (e is! Map) continue;
+    final n = (e['episode_number'] as num?)?.toInt() ?? 0;
+    if (n > 0) m[n] = _EpMeta('${e['name'] ?? ''}', '${e['still_path'] ?? ''}', '${e['overview'] ?? ''}', (e['runtime'] as num?)?.toInt() ?? 0, '${e['air_date'] ?? ''}');
+  }
+  return m;
+}
 
 /// infos d'un épisode (TMDB)
 class _EpMeta {
