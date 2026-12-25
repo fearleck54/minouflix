@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minouflix/l10n.dart';
-import 'package:minouflix/perf.dart';
 import 'package:minouflix/screens.dart' show GridScreen, LoginScreen;
 import 'package:minouflix/store.dart';
 import 'package:minouflix/ui.dart';
