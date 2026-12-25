@@ -28,7 +28,7 @@ now = int(time.time())
 
 def films(cat=None):
     l = [{'num': i + 1, 'name': n, 'stream_id': 100 + i, 'stream_icon': '', 'rating': '7.%d' % (i % 9), 'added': str(now - i * 3600),
-          'category_id': FILM_CATS[i % 4 if i > 11 else i % 3][0], 'container_extension': 'mp4'} for i, n in enumerate(FILMS)]
+          'category_id': FILM_CATS[3 if i > 7 else i % 3][0], 'container_extension': 'mp4'} for i, n in enumerate(FILMS)]
     return [x for x in l if cat is None or x['category_id'] == cat]
 
 def series(cat=None):
