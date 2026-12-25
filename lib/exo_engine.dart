@@ -140,7 +140,8 @@ class ExoEngine {
 
   // ---- choix automatique du lecteur selon le fichier ----
   /// formats anciens qu'ExoPlayer lit mal (index à la fin du fichier, plusieurs connexions) : lus directement par mpv
-  static const legacyExt = {'avi', 'wmv', 'mpg', 'mpeg', 'flv', 'asf', 'divx', 'vob', 'rm', 'rmvb', 'ogm', 'xvid'};
+  // 25/12 : l'AVI passe par ExoPlayer (image calée sur le son ; mpv la laissait prendre de l'avance), repli sur mpv s'il échoue
+  static const legacyExt = {'wmv', 'mpg', 'mpeg', 'flv', 'asf', 'divx', 'vob', 'rm', 'rmvb', 'ogm', 'xvid'};
 
   /// extension d'une adresse de flux (sans paramètres ni ancre), en minuscules ; vide si absente
   static String extOf(String url) {
@@ -186,9 +187,6 @@ class ExoEngine {
   }
 
   /// ce fichier doit-il être lu par mpv ? (format ancien, ou ExoPlayer a déjà échoué dessus récemment)
-  /// 25/12 : vieux formats sur la télé, image décodée par l'appli et calée sur le son (la puce la laissait prendre de l'avance)
-  static bool softVideo(String url) => legacyExt.contains(extOf(url));
-
   static bool prefersMpv(String url) => legacyExt.contains(extOf(url)) || _badMap.containsKey(fileKey(url));
 
   /// flux déjà préparé en coulisse pendant que la fiche est affichée (le lecteur le reprend tel quel)
