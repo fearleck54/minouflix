@@ -10,6 +10,12 @@ on:
         description: "Suite de touches et de captures (voir scripts/e2e/tv_parcours.sh)"
         required: true
         default: "wait:15 shot:demarrage down shot:bas ok wait:3 shot:ok"
+      appareil:
+        description: "tv ou tel"
+        default: "tv"
+      animations:
+        description: "oui pour garder les animations"
+        default: "non"
 jobs:
   tv:
     runs-on: ubuntu-latest
@@ -29,6 +35,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Faux abonnement d'essai (10.0.2.2:8080 vu de l'émulateur)
+        run: |
+          nohup python3 scripts/e2e/faux_xtream.py > faux.log 2>&1 &
+          for i in $(seq 60); do curl -sf 'http://localhost:8080/player_api.php?username=essai&password=essai' >/dev/null && break; sleep 2; done
+          curl -sf 'http://localhost:8080/player_api.php?username=essai&password=essai' | head -c 200
       - name: Émulateur et parcours
         env:
           IPTV_HOST: ${{ secrets.TEST_IPTV_HOST }}
@@ -37,10 +48,10 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: android-tv
-          arch: x86
-          profile: tv_1080p
-          disable-animations: true
+          target: ${{ inputs.appareil == 'tel' && 'google_apis' || 'android-tv' }}
+          arch: ${{ inputs.appareil == 'tel' && 'x86_64' || 'x86' }}
+          profile: ${{ inputs.appareil == 'tel' && 'pixel_6' || 'tv_1080p' }}
+          disable-animations: ${{ inputs.animations != 'oui' }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r apk/app-release.apk

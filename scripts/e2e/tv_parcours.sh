@@ -9,7 +9,8 @@ OUT=${OUT:-shots}; mkdir -p "$OUT"
 exec 2>"$OUT/debug.txt"; set -x      # trace de diagnostic jointe aux captures
 n=0
 adb shell am force-stop fr.app.minouflix >/dev/null 2>&1
-adb shell monkey -p fr.app.minouflix -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1
+cat=LEANBACK_LAUNCHER; adb shell getprop ro.build.characteristics | grep -q tv || cat=LAUNCHER
+adb shell monkey -p fr.app.minouflix -c android.intent.category.$cat 1 >/dev/null 2>&1
 for t in $1; do
   case "$t" in
     wait:*) sleep "${t#wait:}";;
@@ -23,6 +24,9 @@ for t in $1; do
     back) adb shell input keyevent KEYCODE_BACK; sleep 1;;
     home) adb shell input keyevent KEYCODE_HOME; sleep 1;;
     menu) adb shell input keyevent KEYCODE_MENU; sleep 1;;
+    tap:*) xy="${t#tap:}"; adb shell input tap ${xy//,/ }; sleep 1;;
+    swipe:*) xy="${t#swipe:}"; adb shell input swipe ${xy//,/ } 250; sleep 1;;
+    burst:*) for i in 1 2 3 4; do n=$((n+1)); adb exec-out screencap -p > "$OUT/$(printf %02d $n)_${t#burst:}$i.png"; done;;
     text:*) adb shell input text "${t#text:}"; sleep 0.5;;
     env:*) vn="${t#env:}"; { set +x; } 2>/dev/null; adb shell input text "${!vn}" >/dev/null 2>&1; set -x; sleep 0.5;;      # saisit une variable secrète (jamais écrite dans la trace)
   esac
