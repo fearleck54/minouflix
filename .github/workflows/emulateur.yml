@@ -37,6 +37,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Faux abonnement d'essai (10.0.2.2:8080 vu de l'émulateur)
         run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
           nohup python3 scripts/e2e/faux_xtream.py > faux.log 2>&1 &
           for i in $(seq 60); do curl -sf 'http://localhost:8080/player_api.php?username=essai&password=essai' >/dev/null && break; sleep 2; done
           curl -sf 'http://localhost:8080/player_api.php?username=essai&password=essai' > /dev/null || { cat faux.log; exit 1; }
