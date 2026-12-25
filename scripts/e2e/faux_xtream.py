@@ -63,7 +63,7 @@ def api(q, port):
     if a == 'get_series_info':
         sid = int(q.get('series_id', 500))
         return {'info': {'plot': 'Résumé d’essai de la série.', 'genre': 'Comédie', 'releaseDate': '1960-01-01'},
-                'episodes': {str(s): [{'id': str(sid * 100 + s * 20 + e), 'title': 'Épisode %d' % e, 'container_extension': 'mp4', 'season': s, 'episode_num': e} for e in range(1, 6)] for s in (1, 2)}}
+                'episodes': {str(s): [{'id': str(sid * 100 + s * 20 + e), 'title': 'Épisode %d' % e, 'container_extension': 'avi' if s == 2 else 'mp4', 'season': s, 'episode_num': e} for e in range(1, 6)] for s in (1, 2)}}
     if a == 'get_short_epg':
         i = int(q.get('stream_id', 900)) - 900
         return {'epg_listings': [{'start_timestamp': str(s), 'stop_timestamp': str(e), 'title': base64.b64encode(t.encode()).decode()} for s, e, t in programmes(i) if e > now][:3]}
@@ -87,6 +87,15 @@ def segments():
 
 LIVE_LIST, SEGS = segments()
 
+def vieux_format():
+    """la saison 2 est en AVI XviD (images B, son MP3), comme les vieilles séries de certains abonnements"""
+    d = tempfile.mkdtemp()
+    open(d + '/film.mp4', 'wb').write(video)
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', d + '/film.mp4', '-c:v', 'mpeg4', '-vtag', 'XVID', '-bf', '2', '-q:v', '4', '-r', '25', '-c:a', 'libmp3lame', '-b:a', '128k', d + '/film.avi'], check=True)
+    return open(d + '/film.avi', 'rb').read()
+
+AVI = vieux_format()
+
 class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -109,11 +118,12 @@ class H(BaseHTTPRequestHandler):
             if u.path == '/xmltv.php':
                 return self.send(xmltv().encode(), 'application/xml')
             if u.path.startswith(('/movie/', '/series/', '/timeshift/')):
+                video_, mime = (AVI, 'video/x-msvideo') if u.path.endswith('.avi') else (video, 'video/mp4')
                 m = re.match(r'bytes=(\d*)-(\d*)', self.headers.get('Range') or '')
                 if m and m.group(1):
-                    a, b = int(m.group(1)), int(m.group(2) or len(video) - 1)
-                    return self.send(video[a:b + 1], 'video/mp4', 206, [('Accept-Ranges', 'bytes'), ('Content-Range', 'bytes %d-%d/%d' % (a, min(b, len(video) - 1), len(video)))])
-                return self.send(video, 'video/mp4', extra=[('Accept-Ranges', 'bytes')])
+                    a, b = int(m.group(1)), int(m.group(2) or len(video_) - 1)
+                    return self.send(video_[a:b + 1], mime, 206, [('Accept-Ranges', 'bytes'), ('Content-Range', 'bytes %d-%d/%d' % (a, min(b, len(video_) - 1), len(video_)))])
+                return self.send(video_, mime, extra=[('Accept-Ranges', 'bytes')])
             if u.path.startswith('/live/'):
                 return self.send(LIVE_LIST, 'application/vnd.apple.mpegurl')
             if u.path in SEGS:

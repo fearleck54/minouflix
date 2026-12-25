@@ -16,6 +16,12 @@ void main() {
     expect(ExoEngine.extOf('http://h/stream/abc'), '');
   });
 
+  test('télé : image décodée par l\'appli pour les vieux formats seulement', () {
+    expect(ExoEngine.softVideo('http://h/series/u/p/366042.avi'), isTrue);
+    expect(ExoEngine.softVideo('http://h/series/u/p/366080.m4v'), isFalse);
+    expect(ExoEngine.softVideo('http://h/movie/u/p/1.mkv'), isFalse);
+  });
+
   test('les formats anciens partent sur mpv, les autres sur ExoPlayer', () {
     for (final e in ['avi', 'wmv', 'mpg', 'flv', 'divx', 'vob']) {
       expect(ExoEngine.prefersMpv('http://h/series/u/p/1.$e'), isTrue, reason: e);

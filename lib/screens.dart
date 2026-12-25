@@ -4866,7 +4866,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   /// calage du son enregistré : une valeur par moteur (le −500 ms de départ corrigeait mpv ; ExoPlayer cale déjà le son lui-même)
   String get _adKey => _useExo ? 'adelay_exo' : 'adelay';
   late final dynamic player = _useExo ? ExoEngine(buf: bufSecs, ua: kIptvUa, match: Store.flag('fpsmatch', false)) : Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
-  late final VideoController? controller = _useExo ? null : (Device.tv ? VideoController(player as Player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player as Player));
+  late final VideoController? controller = _useExo ? null : (!Device.tv ? VideoController(player as Player) : VideoController(player as Player, configuration: _softTv ? const VideoControllerConfiguration(vo: 'gpu', hwdec: 'no') : const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')));
+  late final bool _softTv = Device.tv && ExoEngine.softVideo(widget.url);
   Timer? _t;
   int _alt = 0;
   int _hint = 0;
@@ -5294,7 +5295,23 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (player.state.position == Duration.zero && player.state.duration == Duration.zero) _failed('Le flux ne démarre pas.');
     });
     // le filtre du mode son est posé AVANT l'ouverture du flux
-    Future<void>.value().then((_) => _applyNight()).then((_) => player.open(Media(url)));
+    Future<void>.value().then((_) => _applyNight()).then((_) => _videoMode(url)).then((_) => player.open(Media(url)));
+  }
+
+  /// télé : en image décodée par l'appli, on saute une image plutôt que de dériver ; l'épisode suivant dans un autre format repasse sur la puce
+  Future<void> _videoMode(String url) async {
+    if (!_softTv) return;
+    try {
+      final dynamic n = player.platform;
+      final soft = ExoEngine.softVideo(url);
+      await n.setProperty('hwdec', soft ? 'no' : 'auto-safe');
+      await n.setProperty('framedrop', 'decoder+vo');
+      if (!soft) return;
+      // une vidéo HD dans un vieux conteneur serait trop lourde sans la puce
+      unawaited(player.stream.width.firstWhere((int? w) => (w ?? 0) > 0).timeout(const Duration(seconds: 30)).then((int? w) async {
+        if (mounted && (w ?? 0) > 1280) await n.setProperty('hwdec', 'auto-safe');
+      }).catchError((_) {}));
+    } catch (_) {}
   }
 
 
