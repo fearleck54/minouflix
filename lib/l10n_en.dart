@@ -976,6 +976,8 @@ const Map<String, String> kEn = {
   'Image du haut en profondeur au défilement': 'Header image with depth when scrolling',
   'Écran de pause avec le titre et le résumé': 'Pause screen with title and synopsis',
   'Tu regardes': 'You\'re watching',
+  'Se termine à {}': 'Ends at {}',
+  'À voir ensuite': 'Up next',
   'En pause': 'Paused',
   'Préparation de l\'accueil…': 'Preparing the home screen…',
   'C\'est prêt': 'Ready',

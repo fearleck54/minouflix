@@ -39,6 +39,7 @@ import 'perso.dart';
 import 'ouvoir.dart';
 import 'cinema.dart';
 import 'effects.dart' show PauseScreen, Rise, ScrollParallax;
+import 'apres.dart';
 import 'episodes.dart';
 import 'store.dart';
 import 'account_ui.dart';
@@ -1570,13 +1571,16 @@ List<Item> trendTop(List<Map> tr, Lib? vl, Lib? sl) {
   return out;
 }
 
-/// durée « 1 h 27 » (minutes TMDB, sinon « 01:27:33 » du fournisseur)
+/// durée en minutes : TMDB, sinon celle du fournisseur (« 01:52:00 »)
+int _minutes(int min, String raw) {
+  if (min != 0) return min;
+  final p = raw.split(':').map(int.tryParse).toList();
+  return p.length == 3 && p.every((e) => e != null) ? p[0]! * 60 + p[1]! : 0;
+}
+
+/// durée « 1 h 27 »
 String _dur(int min, String raw) {
-  var m = min;
-  if (m == 0) {
-    final p = raw.split(':').map(int.tryParse).toList();
-    if (p.length == 3 && p.every((e) => e != null)) m = p[0]! * 60 + p[1]!;
-  }
+  final m = _minutes(min, raw);
   if (m <= 0) return '';
   return m >= 60 ? '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')}' : '$m min';
 }
@@ -3709,6 +3713,8 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Detail? d;
   Fiche? f;
+  List<Item> _after = const [];      // proposés à la fin du film
+  String _art = '';      // image de la fiche (mode cinéma)
   bool _fReady = false;      // TMDB a répondu (ou délai dépassé) : on peut choisir l'image et le titre définitifs
   List<Episode> eps = [];
   int season = 0, ver = 0;
@@ -3875,9 +3881,13 @@ class _DetailScreenState extends State<DetailScreen> {
     final vs = widget.item.kind == Kind.vod ? versions : <Item>[];
     final vers = [for (final v in vs) (_verLabel(v), widget.x.vodUrl(v.id, v.ext))];
     final verAt = vers.indexWhere((v) => v.$2 == url);
+    final film = widget.item.kind == Kind.vod;
+    final cine = film && Perf.rich && !MediaQuery.of(context).disableAnimations;
+    Object? pick;      // titre choisi à la fin du film
     if (!await exoPlay(url, title, prog: prog, next: next)) {
       if (!mounted) return;
-      await Navigator.push(context, softRoute((_) => PlayerScreen(url: url, title: title, prog: prog, next: next, prev: prev, tmdb: Tmdb.fiche(widget.item), vers: vers.length > 1 ? vers : const [], verAt: verAt < 0 ? 0 : verAt)));
+      Widget player(BuildContext _) => PlayerScreen(after: film && Perf.rich ? _after : const [], url: url, title: title, prog: prog, next: next, prev: prev, tmdb: Tmdb.fiche(widget.item), vers: vers.length > 1 ? vers : const [], verAt: verAt < 0 ? 0 : verAt);
+      pick = await Navigator.push<Object?>(context, cine ? cinemaRoute<Object?>(_art, player) : softRoute<Object?>(player));
     }
     if (widget.item.kind == Kind.series) {
       await Store.checkSeries(_sid, [for (final e in eps) e.id]);
@@ -3889,6 +3899,8 @@ class _DetailScreenState extends State<DetailScreen> {
       _loadSeasonMeta();
     }
     if (mounted) setState(() {});
+    final chosen = pick;
+    if (chosen is Item && mounted) widget.onOpen(chosen);
   }
 
   bool _seenNow(Item it) => Store.isSeen('${it.kind.name}:${it.id}');
@@ -4393,6 +4405,8 @@ class _DetailScreenState extends State<DetailScreen> {
     final saga = fi == null || lib == null ? <Item>[] : uniqueTitles([for (final t in fi.sagaTitles) lib.byTitle(t)].whereType<Item>().where((r) => r.p.key != it.p.key)).toList();
     final same = widget.lib == null ? <Item>[] : widget.lib!.rows.where((r) => r.catId == it.catId && r.p.key != it.p.key && r.icon.isNotEmpty).take(16).toList();
     final fav = '${it.kind.name}:${it.id}';
+    _art = bd;
+    _after = uniqueTitles([...saga, ...sim, ...same].where((r) => r.p.key != it.p.key)).where((r) => !_seenNow(r)).take(3).toList();
     final prs = Store.allProg().where((p) => !p.hidden && (p.pos > 20000 || p.nextUp) && (p.dur == 0 || p.pos < p.dur * 0.95)).toList();
     // reprise = la plus récente de TOUTES les versions du titre : passer de 4K à HD reprend au même endroit
     final oldAny = it.kind == Kind.vod ? (prs.where((p) => p.kind == 'vod' && vs.any((v) => v.id == p.id)).toList()..sort((a, b) => b.t.compareTo(a.t))).firstOrNull : null;
@@ -4406,6 +4420,8 @@ class _DetailScreenState extends State<DetailScreen> {
     }
     final lastEp = lastEp0;
     final lastProg = (lastProg0 != null && lastEp != null && lastProg0.id != lastEp.id) ? Prog(kind: 'ep', id: lastEp.id, sid: _sid, ext: lastEp.ext, name: lastProg0.name, icon: lastProg0.icon, sname: lastProg0.sname, pos: lastProg0.pos, dur: lastProg0.dur, t: lastProg0.t, nextUp: lastProg0.nextUp) : lastProg0;
+    final mins = it.kind == Kind.vod ? _minutes(fi?.runtime ?? 0, det?.duration ?? '') : 0;
+    final ends = !_fReady || mins <= 0 ? '' : endsAt(old != null && old.dur > 0 ? Duration(milliseconds: old.dur - old.pos) : Duration(minutes: mins) - Duration(milliseconds: old?.pos ?? 0));
     final wide = Device.tv;     // fiche « salon » sur télé seulement
     // grand écran (télé) : fiche « cinéma » — grand visuel, titre, résumé et boutons compacts regroupés au même endroit
     String vodPath() => Downloads.get('${Store.pre}vod:${cur.id}')?.path ?? widget.x.vodUrl(cur.id, cur.ext);
@@ -4528,7 +4544,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                         _rise(0, TitleLogo(ready: _fReady, url: fi != null && fi.logo.isNotEmpty ? tmImg(fi.logo, 'w500') : '', title: fi != null && fi.title.isNotEmpty ? fi.title : it.title, big: true, wide: true)),
                         const SizedBox(height: 12),
-                        _rise(1, Text([...meta, if (fi != null && certLabel(fi.cert).isNotEmpty) L.tr(certLabel(fi.cert))].join('  ·  '), style: T(16, w: 600, color: const Color(0xFFC4CBD9)))),
+                        _rise(1, Text([...meta, if (fi != null && certLabel(fi.cert).isNotEmpty) L.tr(certLabel(fi.cert)), if (ends.isNotEmpty) L.tr(ends)].join('  ·  '), style: T(16, w: 600, color: const Color(0xFFC4CBD9)))),
                         if (plotText.isNotEmpty) ...[const SizedBox(height: 10), _rise(2, Text(plotText, maxLines: it.kind == Kind.series ? 2 : 4, overflow: TextOverflow.ellipsis, style: T(16.5, w: 400, color: const Color(0xFFDFE5F0), h: 1.4)))],
                         const SizedBox(height: 22),
                         _rise(3, wideActions),
@@ -4550,7 +4566,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         TitleLogo(ready: _fReady, url: fi != null && fi.logo.isNotEmpty ? tmImg(fi.logo, 'w500') : '', title: fi != null && fi.title.isNotEmpty ? fi.title : it.title),
                         const SizedBox(height: 8),
                         Wrap(spacing: 6, runSpacing: 6, children: [
-                          for (final m in meta) Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x1FFFFFFF), width: 0.6)), child: Text(m, style: T(13, w: 600, color: const Color(0xFFE6EBF5)))),
+                          for (final m in [...meta, if (ends.isNotEmpty) ends]) Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0x1FFFFFFF), width: 0.6)), child: Text(m, style: T(13, w: 600, color: const Color(0xFFE6EBF5)))),
                         ]),
                       ]),
                     ),
@@ -4848,8 +4864,9 @@ class PlayerScreen extends StatefulWidget {
   final Future<Fiche?>? tmdb;                 // identifiant TMDB : sert à retrouver intro / récap / générique
   final List<(String, String)> vers;          // film : autres versions du même titre (libellé, adresse), pour changer de qualité sans quitter le lecteur
   final int verAt;                            // version en cours de lecture
+  final List<Item> after;                     // film : titres proches proposés à la fin (Premium)
   final int auto;                             // épisodes déjà enchaînés sans qu'on touche à rien (conservé si le lecteur change)
-  const PlayerScreen({super.key, required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.prev = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0, this.auto = 0});
+  const PlayerScreen({super.key, this.after = const [], required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.prev = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0, this.auto = 0});
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
@@ -5779,6 +5796,27 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   bool _stillAsk = false;
   final _stillNode = FocusNode(), _stopNode = FocusNode();
 
+  bool _afterOn = false;      // film terminé : titres proches à l'écran
+  final List<FocusNode> _afterNodes = List.generate(4, (_) => FocusNode());
+
+  void _showAfter() {
+    if (!mounted || _afterOn || widget.after.isEmpty || !Perf.rich || _prog?.kind != 'vod' || widget.next.isNotEmpty) return;
+    final Duration d = player.state.duration, p = player.state.position;
+    if (d <= Duration.zero || p < d * 0.9) return;      // flux coupé en route : ce n'est pas la fin du film
+    _save();
+    _tvT?.cancel();
+    setState(() {
+      _tvUi = false;
+      _afterOn = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted && _afterOn ? _afterNodes.first.requestFocus() : null);
+  }
+
+  void _closeAfter() {
+    setState(() => _afterOn = false);
+    _main.requestFocus();
+  }
+
   bool _touched(KeyEvent _) {
     _auto = 0;
     return false;
@@ -6191,6 +6229,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     });
     _endSub = player.stream.completed.listen((c) {
       if (c && _live) _failed('Le direct s\'est interrompu.');     // un direct ne « finit » pas : c'est une coupure
+      if (c && !_live) _showAfter();
     });
     _posSub = player.stream.position.distinct((a, b) => a.inSeconds == b.inSeconds).listen(_onPos);
     Connect.inPlayer = true;
@@ -6487,6 +6526,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _ap?.cancel();
     _nextNode.dispose();
     _stillNode.dispose();
+    for (final n in _afterNodes) {
+      n.dispose();
+    }
     _stopNode.dispose();
     _skipNode.dispose();
     if (!kIsWeb && Platform.isAndroid && Device.tv && _fpsFor != 0) _fpsCh.invokeMethod('set', 0.0).catchError((_) {});
@@ -6584,6 +6626,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         _syncStep(k == LogicalKeyboardKey.arrowLeft ? -1 : 1, repeat: e is KeyRepeatEvent);
       } else if (e is KeyDownEvent) {
         _syncClose();
+      }
+      return KeyEventResult.handled;
+    }
+    if (_afterOn) {
+      // film terminé : ← → parcourent les affiches, ↓ va sur « Fermer », ↑ revient ; OK est pris par l'élément sélectionné
+      final n = math.min(widget.after.length, 3);
+      final at = _afterNodes.indexWhere((f) => f.hasFocus);
+      if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight) {
+        _afterNodes[(at < 0 || at >= n ? 0 : at + (k == LogicalKeyboardKey.arrowLeft ? -1 : 1)).clamp(0, n - 1)].requestFocus();
+      } else if (k == LogicalKeyboardKey.arrowDown) {
+        _afterNodes[n].requestFocus();
+      } else if (k == LogicalKeyboardKey.arrowUp) {
+        _afterNodes.first.requestFocus();
+      } else {
+        return KeyEventResult.ignored;      // Retour quitte le lecteur normalement
       }
       return KeyEventResult.handled;
     }
@@ -6947,7 +7004,19 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   padding: EdgeInsets.fromLTRB(math.max(_touch ? 28.0 : 64.0, MediaQuery.paddingOf(context).left + 20), 70, math.max(_touch ? 28.0 : 64.0, MediaQuery.paddingOf(context).right + 20), Device.tv && _hasStrip ? 8 : math.max(_touch ? 20.0 : 36.0, MediaQuery.paddingOf(context).bottom + 8)),
                   decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xE6000000)])),
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(28, w: 750)),
+                    Row(children: [
+                      Expanded(child: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(28, w: 750))),
+                      if (!_live)
+                        StreamBuilder<Duration>(
+                          stream: player.stream.position.distinct((a, b) => a.inSeconds == b.inSeconds),
+                          initialData: player.state.position,
+                          builder: (_, sn) {
+                            final Duration d = player.state.duration;
+                            final ends = d > Duration.zero ? endsAt(d - (sn.data ?? Duration.zero), rate: _rate) : '';
+                            return Text(ends, style: T(18, w: 600, color: const Color(0xCCFFFFFF)));
+                          },
+                        ),
+                    ]),
                     if (_epgLine.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(_epgLine, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(18, w: 500, color: const Color(0xCCFFFFFF)))),
                     const SizedBox(height: 14),
                     if (!_live)
@@ -7329,7 +7398,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 fiche: widget.tmdb,
               ),
             ),
-          if (_iosUi && !_syncMode) _iosOverlay() else if ((Device.tv || _touch) && _tvUi && !_syncMode) _tvOverlay(),
+          if (_afterOn) Positioned.fill(child: AfterWatch(items: widget.after.take(3).toList(), nodes: _afterNodes, onPick: (i) => Navigator.pop(context, i), onClose: _closeAfter)),
+          if (_afterOn) const SizedBox.shrink() else if (_iosUi && !_syncMode) _iosOverlay() else if ((Device.tv || _touch) && _tvUi && !_syncMode) _tvOverlay(),
           if (!Device.tv && !_touch && !_syncMode) Positioned(
             top: MediaQuery.paddingOf(context).top + 8,
             left: 12,

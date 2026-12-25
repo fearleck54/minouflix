@@ -1,6 +1,11 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 412', [
+    'Fiche et lecteur : l’heure à laquelle le film se termine.',
+    'Premium : mode cinéma au lancement d’un film ; à la fin, trois titres à voir ensuite.',
+    'Premium à la télé : le fond de l’accueil prend la couleur de l’image affichée.',
+  ]),
   ('Version 411', [
     'Android : la qualité d’affichage se choisit au premier lancement ; à la télé, les 3 niveaux sont côte à côte.',
     'Fond de l’appli sans grain.',

@@ -15,7 +15,9 @@ import 'xtream.dart';
 class TvCinema extends InheritedWidget {
   /// titre sélectionné (affiche ou carte « Continuer à regarder »)
   final ValueNotifier<Item?> spot;
-  const TvCinema({super.key, required this.spot, required super.child});
+  /// Premium : fond de la page, teinté à la couleur de l'image affichée
+  final ValueNotifier<Color> bg;
+  const TvCinema({super.key, required this.spot, required this.bg, required super.child});
 
   /// null hors de l'accueil télé : les autres écrans gardent leur comportement
   static TvCinema? of(BuildContext c) => c.getInheritedWidgetOfExactType<TvCinema>();
@@ -38,22 +40,25 @@ class TvCinemaHome extends StatefulWidget {
 
 class _TvCinemaHomeState extends State<TvCinemaHome> {
   final spot = ValueNotifier<Item?>(null);
+  final bg = ValueNotifier<Color>(kBg);
 
   @override
   void dispose() {
     spot.dispose();
+    bg.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => TvCinema(
         spot: spot,
+        bg: bg,
         child: LayoutBuilder(builder: (_, box) {
           final pw = ((box.maxHeight * 0.62 - kCinemaHead - 54) / 1.5).clamp(90.0, 170.0);
           final rows = pw * 1.5 + 54 + kCinemaHead + 8;
           final panel = (box.maxHeight - rows).clamp(130.0, box.maxHeight);
           // fond uni : l'image se fond dedans sans bord visible
-          return ColoredBox(color: kBg, child: Stack(children: [
+          final page = Stack(children: [
             Positioned(
               top: 0,
               left: 0,
@@ -74,7 +79,8 @@ class _TvCinemaHomeState extends State<TvCinemaHome> {
                 child: widget.builder(pw),
               ),
             ),
-          ]));
+          ]);
+          return _Tint(builder: (c) => ColoredBox(color: c, child: page));
         }),
       );
 }
@@ -134,6 +140,11 @@ class _PanelState extends State<_Panel> {
   void _show(Item? it) {
     shown = it;
     fiche = it == null ? null : Tmdb.fiche(it).catchError((_) => null);
+    final bg = TvCinema.of(context)?.bg;
+    if (it == null || bg == null || !Perf.rich) return;
+    fiche!.then((f) => posterColor(f != null && f.bg.isNotEmpty ? tmImg(f.bg, 'w780') : it.icon)).then((c) {
+      if (mounted && identical(shown, it)) bg.value = c == null ? kBg : Color.lerp(kBg, c, 0.17)!;
+    });
   }
 
   @override
@@ -212,8 +223,8 @@ class _PanelState extends State<_Panel> {
                 heightFactor: 1,
                 child: Stack(fit: StackFit.expand, children: [
                   ClipRect(child: KenBurns(child: CachedNetworkImage(imageUrl: bg, fit: BoxFit.cover, alignment: Alignment.topCenter, memCacheWidth: Perf.lite ? 600 : (Perf.rich ? 1280 : 720), fadeInDuration: Duration(milliseconds: Perf.lite ? 0 : (Perf.rich ? 600 : 250)), fadeOutDuration: Duration.zero, errorWidget: (_, __, ___) => const SizedBox.shrink()))),
-                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, stops: [0, .55], colors: [kBg, Color(0x000A0A0C)]))),
-                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .2, .6, 1], colors: [kBg, Color(0x000A0A0C), Color(0x000A0A0C), kBg]))),
+                  _Tint(builder: (c) => DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, stops: const [0, .55], colors: [c, c.withValues(alpha: 0)])))),
+                  _Tint(builder: (c) => DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .2, .6, 1], colors: [c, c.withValues(alpha: 0), c.withValues(alpha: 0), c])))),
                 ]),
               ),
             ),
@@ -237,6 +248,22 @@ class _PanelState extends State<_Panel> {
           ),
         ]);
       },
+    );
+  }
+}
+
+/// couleur de fond de la page (accueil télé), en fondu quand elle change ; hors télé : le fond habituel
+class _Tint extends StatelessWidget {
+  final Widget Function(Color) builder;
+  const _Tint({required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = TvCinema.of(context)?.bg;
+    if (n == null) return builder(kBg);
+    return ValueListenableBuilder<Color>(
+      valueListenable: n,
+      builder: (_, v, __) => TweenAnimationBuilder<Color?>(tween: ColorTween(end: v), duration: const Duration(milliseconds: 600), builder: (_, c, __) => builder(c ?? v)),
     );
   }
 }

@@ -976,6 +976,8 @@ const Map<String, String> kEs = {
   'Image du haut en profondeur au défilement': 'Imagen superior con profundidad al desplazar',
   'Écran de pause avec le titre et le résumé': 'Pantalla de pausa con título y sinopsis',
   'Tu regardes': 'Estás viendo',
+  'Se termine à {}': 'Termina a las {}',
+  'À voir ensuite': 'Para ver después',
   'En pause': 'En pausa',
   'Préparation de l\'accueil…': 'Preparando el inicio…',
   'C\'est prêt': 'Todo listo',

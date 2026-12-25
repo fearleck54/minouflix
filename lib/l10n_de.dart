@@ -976,6 +976,8 @@ const Map<String, String> kDe = {
   'Image du haut en profondeur au défilement': 'Kopfbild mit Tiefe beim Scrollen',
   'Écran de pause avec le titre et le résumé': 'Pausenbildschirm mit Titel und Inhalt',
   'Tu regardes': 'Du schaust',
+  'Se termine à {}': 'Endet um {}',
+  'À voir ensuite': 'Als Nächstes',
   'En pause': 'Pausiert',
   'Préparation de l\'accueil…': 'Startseite wird vorbereitet…',
   'C\'est prêt': 'Fertig',

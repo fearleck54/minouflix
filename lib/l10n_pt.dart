@@ -976,6 +976,8 @@ const Map<String, String> kPt = {
   'Image du haut en profondeur au défilement': 'Imagem do topo com profundidade ao rolar',
   'Écran de pause avec le titre et le résumé': 'Ecrã de pausa com título e sinopse',
   'Tu regardes': 'Estás a ver',
+  'Se termine à {}': 'Termina às {}',
+  'À voir ensuite': 'A seguir',
   'En pause': 'Em pausa',
   'Préparation de l\'accueil…': 'A preparar o início…',
   'C\'est prêt': 'Tudo pronto',
