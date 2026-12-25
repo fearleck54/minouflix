@@ -1,7 +1,6 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
-  ('Version 415', ['Nouveau logo : le chat noir sur fond rouge sombre.']),
   ('Version 414', ['Nouveau clavier sur la télé : plus lisible, symboles à part, raccourcis d\'adresse et touches de la télécommande.', 'Un film terminé revient à sa fiche.', 'Message plus clair quand le serveur est injoignable.']),
   ('Version 413', [
     'Réglages simplifiés : les options techniques et les doublons sont retirés.',
