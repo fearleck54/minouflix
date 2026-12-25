@@ -4406,7 +4406,9 @@ class _DetailScreenState extends State<DetailScreen> {
     final same = widget.lib == null ? <Item>[] : widget.lib!.rows.where((r) => r.catId == it.catId && r.p.key != it.p.key && r.icon.isNotEmpty).take(16).toList();
     final fav = '${it.kind.name}:${it.id}';
     _art = bd;
-    _after = uniqueTitles([...saga, ...sim, ...same].where((r) => r.p.key != it.p.key)).where((r) => !_seenNow(r)).take(3).toList();
+    // « à voir ensuite » : même sans affiche fournie (elle vient alors de TMDB), et complété par la même catégorie
+    final near = widget.lib?.rows.where((r) => r.catId == it.catId && r.p.key != it.p.key) ?? const <Item>[];
+    _after = it.kind != Kind.vod ? const [] : uniqueTitles([...saga, ...sim, ...same, ...near.take(40)].where((r) => r.p.key != it.p.key)).where((r) => !_seenNow(r)).take(3).toList();
     final prs = Store.allProg().where((p) => !p.hidden && (p.pos > 20000 || p.nextUp) && (p.dur == 0 || p.pos < p.dur * 0.95)).toList();
     // reprise = la plus récente de TOUTES les versions du titre : passer de 4K à HD reprend au même endroit
     final oldAny = it.kind == Kind.vod ? (prs.where((p) => p.kind == 'vod' && vs.any((v) => v.id == p.id)).toList()..sort((a, b) => b.t.compareTo(a.t))).firstOrNull : null;
@@ -5800,7 +5802,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   final List<FocusNode> _afterNodes = List.generate(4, (_) => FocusNode());
 
   void _showAfter() {
-    Journal.add('TRACE fin : n=${widget.after.length} rich=${Perf.rich} prog=${_prog?.kind} next=${widget.next.length} d=${player.state.duration} p=${player.state.position}');
     if (!mounted || _afterOn || widget.after.isEmpty || !Perf.rich || _prog?.kind != 'vod' || widget.next.isNotEmpty) return;
     final Duration d = player.state.duration, p = player.state.position;
     if (d <= Duration.zero || p < d * 0.9) return;      // flux coupé en route : ce n'est pas la fin du film
