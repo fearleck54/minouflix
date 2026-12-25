@@ -1032,7 +1032,7 @@ const Map<String, String> kEn = {
   'Fond, onglets, accueil': 'Background, tabs, home',
   'Catégories, téléchargements': 'Categories, downloads',
   'Tester ma source, retour': 'Test my source, feedback',
-  'Journal, cache, réparation': 'Log, cache, repair',
+  'Réparation, configuration': 'Repair, setup',
   'Un problème ou une erreur': 'A problem or an error',
   'Une idée': 'An idea',
   'Une recommandation (film, série, chaîne)': 'A recommendation (movie, series, channel)',

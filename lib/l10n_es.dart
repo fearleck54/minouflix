@@ -1032,7 +1032,7 @@ const Map<String, String> kEs = {
   'Fond, onglets, accueil': 'Fondo, pestañas, inicio',
   'Catégories, téléchargements': 'Categorías, descargas',
   'Tester ma source, retour': 'Probar mi fuente, comentarios',
-  'Journal, cache, réparation': 'Registro, caché, reparación',
+  'Réparation, configuration': 'Reparación, configuración',
   'Un problème ou une erreur': 'Un problema o un error',
   'Une idée': 'Una idea',
   'Une recommandation (film, série, chaîne)': 'Una recomendación (película, serie, canal)',

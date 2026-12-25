@@ -1032,7 +1032,7 @@ const Map<String, String> kPt = {
   'Fond, onglets, accueil': 'Fundo, separadores, início',
   'Catégories, téléchargements': 'Categorias, transferências',
   'Tester ma source, retour': 'Testar a minha fonte, comentários',
-  'Journal, cache, réparation': 'Registo, cache, reparação',
+  'Réparation, configuration': 'Reparação, configuração',
   'Un problème ou une erreur': 'Um problema ou um erro',
   'Une idée': 'Uma ideia',
   'Une recommandation (film, série, chaîne)': 'Uma recomendação (filme, série, canal)',

@@ -3213,7 +3213,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'Apparence': 'Fond, onglets, accueil',
       'Bibliothèque': 'Catégories, téléchargements',
       'Aide': 'Tester ma source, retour',
-      'Avancé': 'Journal, cache, réparation',
+      'Avancé': 'Réparation, configuration',
     };
     final nCat = groups.length - 1;      // la dernière entrée (déconnexion) est un bouton rouge à part
     final profileCard = Padding(

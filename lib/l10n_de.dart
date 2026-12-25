@@ -1032,7 +1032,7 @@ const Map<String, String> kDe = {
   'Fond, onglets, accueil': 'Hintergrund, Tabs, Startseite',
   'Catégories, téléchargements': 'Kategorien, Downloads',
   'Tester ma source, retour': 'Quelle testen, Feedback',
-  'Journal, cache, réparation': 'Protokoll, Cache, Reparatur',
+  'Réparation, configuration': 'Reparatur, Einrichtung',
   'Un problème ou une erreur': 'Ein Problem oder ein Fehler',
   'Une idée': 'Eine Idee',
   'Une recommandation (film, série, chaîne)': 'Eine Empfehlung (Film, Serie, Sender)',
