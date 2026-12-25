@@ -6,7 +6,16 @@ from urllib.parse import urlparse, parse_qs, urljoin
 
 FILM = 'https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4'      # 52 s : la fin du film se teste vite
 HLS = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8'
-video = urllib.request.urlopen(urllib.request.Request(FILM, headers={'User-Agent': 'essai'}), timeout=120).read()
+def fetch(url, n=5):
+    for k in range(n):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'essai'}), timeout=120).read()
+        except Exception as e:
+            print('essai %d : %s' % (k + 1, e), flush=True)
+            time.sleep(3)
+    raise SystemExit('vidéo introuvable : ' + url)
+
+video = fetch(FILM)
 
 FILM_CATS = [('1', 'FR| ACTION'), ('2', 'FR| FAMILLE'), ('3', 'FR| CLASSIQUES'), ('4', 'EN| MOVIES')]
 FILMS = ['Big Buck Bunny (2008)', 'Sintel (2010)', 'Tears of Steel (2012)', 'Elephants Dream (2006)', 'The General (1926)', 'Nosferatu (1922)',
@@ -70,7 +79,7 @@ def xmltv():
     return ''.join(out) + '</tv>'
 
 def master():
-    txt = urllib.request.urlopen(HLS, timeout=30).read().decode()
+    txt = fetch(HLS).decode()
     lines = [re.sub(r'URI="([^"]+)"', lambda m: 'URI="%s"' % urljoin(HLS, m.group(1)), l) if l.startswith('#') else (urljoin(HLS, l) if l else l) for l in txt.split('\n')]
     return '\n'.join(lines)
 

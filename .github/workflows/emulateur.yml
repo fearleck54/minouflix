@@ -39,7 +39,7 @@ jobs:
         run: |
           nohup python3 scripts/e2e/faux_xtream.py > faux.log 2>&1 &
           for i in $(seq 60); do curl -sf 'http://localhost:8080/player_api.php?username=essai&password=essai' >/dev/null && break; sleep 2; done
-          curl -sf 'http://localhost:8080/player_api.php?username=essai&password=essai' | head -c 200
+          curl -sf 'http://localhost:8080/player_api.php?username=essai&password=essai' > /dev/null || { cat faux.log; exit 1; }
       - name: Émulateur et parcours
         env:
           IPTV_HOST: ${{ secrets.TEST_IPTV_HOST }}
