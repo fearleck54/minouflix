@@ -1,6 +1,11 @@
 /// nouveautés affichées dans Réglages › Aide › À propos › Version (la plus récente d'abord) : une entrée par groupe de versions,
 /// à compléter à chaque publication
 const kNews = <(String, List<String>)>[
+  ('Version 413', [
+    'Réglages simplifiés : les options techniques et les doublons sont retirés.',
+    'Le pays des droits TV se règle dans les réglages Sport.',
+    'Traductions corrigées.',
+  ]),
   ('Version 412', [
     'Fiche et lecteur : l’heure à laquelle le film se termine.',
     'Premium : mode cinéma au lancement d’un film ; à la fin, trois titres à voir ensuite.',
