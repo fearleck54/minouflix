@@ -58,6 +58,21 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('télé : barre d\'onglets sans flou d\'arrière-plan, à tous les niveaux (le zoom lent du Premium le faisait recalculer à chaque image)', (t) async {
+    Device.tv = true;
+    Perf.android = true;
+    Perf.ramMb = 1900;
+    for (final q in ['light', 'standard', 'premium']) {
+      Perf.choice = q;
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: NavPill.glass(child: const SizedBox(width: 120, height: 40))))));
+      expect(find.byType(BackdropFilter), findsNothing, reason: q);
+    }
+    Device.tv = false;
+    Perf.choice = 'premium';
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: NavPill.glass(child: const SizedBox(width: 120, height: 40))))));
+    expect(find.byType(BackdropFilter), findsOneWidget, reason: 'téléphone : verre dépoli inchangé');
+  });
+
   testWidgets('grille vide (genre, plateforme) : message adapté, plus d\'invitation hors sujet à « Collection »', (t) async {
     SharedPreferences.setMockInitialValues({});
     await Store.init();

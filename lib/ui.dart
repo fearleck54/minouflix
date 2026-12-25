@@ -1376,7 +1376,9 @@ class NavPill extends StatefulWidget {
       color: const Color(0x1FFFFFFF),
       border: Border.all(color: const Color(0x40FFFFFF), width: 0.8),
     );
-    if (Perf.lite) return Container(decoration: BoxDecoration(color: const Color(0xF2171A22), borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0x33FFFFFF))), child: child);
+    // télé (tous niveaux) : pas de flou d'arrière-plan, comme le prévoit Perf.blur ; en Premium, le zoom lent du grand visuel juste dessous
+    // obligeait à recalculer ce flou à chaque image (lourd pour une petite puce graphique)
+    if (Perf.lite || Device.tv) return Container(decoration: BoxDecoration(color: const Color(0xF2171A22), borderRadius: BorderRadius.circular(radius), border: Border.all(color: const Color(0x33FFFFFF))), child: child);
     return Container(
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 22, offset: Offset(0, 8))]),
       child: ClipRRect(
@@ -2340,7 +2342,7 @@ class AppDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (iosLook) return _ios(context);
-    final tv = Device.tv, lite = Perf.lite;
+    final tv = Device.tv, lite = Perf.lite || Device.tv;      // télé : fenêtre opaque, sans flou de ce qui est derrière (même règle que Perf.blur)
     final th = Theme.of(context);
     const line = Color(0x2EFFFFFF);
     final base = TextButton.styleFrom(
