@@ -60,3 +60,8 @@ Défauts trouvés et corrigés :
 | 11 | Retour depuis un onglet : la sélection disparaissait | revient sur l'onglet d'accueil |
 
 Banc d'essai : le parcours de premier lancement à jour est « langue (bas bas OK) → qualité (droite OK = Premium) → compte (bas OK) → source (bas droite OK bas OK, saisie, 4×bas 5×droite OK) → version (OK gauche OK) → goûts (OK droite droite OK gauche×3 OK) → catégories (4×haut OK) ».
+
+## 412 (25/12, Premium télé, émulateur, source M3U de démo) — non publiée
+- OK : teinte du fond de l'accueil, « Se termine à » (fiche et lecteur), écran « À voir ensuite » (flèches, haut depuis Fermer, OK ouvre la fiche, Retour).
+- Corrigé en cours de test : liste vide sans affiche fournie ; sélection qui partait sur le lecteur.
+- Non vérifié : mode cinéma (animations coupées sur l'émulateur), téléphone, onglets Films et Séries.
