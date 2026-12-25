@@ -1181,4 +1181,5 @@ const Map<String, String> kDe = {
   'Lecture\u2060': 'Abspielen',      // bouton qui lance la lecture (kPlay)
   'Tampon : {} s': 'Puffer: {} s',
   'Tampon de lecture : {} s': 'Wiedergabepuffer: {} s',
+  'Premium à la télé : plus stable et plus fluide (plus de flou d’arrière-plan sous la barre d’onglets ni derrière les fenêtres).': 'Premium auf dem Fernseher: stabiler und flüssiger (keine Hintergrundunschärfe mehr unter der Tableiste oder hinter Fenstern).',
 };

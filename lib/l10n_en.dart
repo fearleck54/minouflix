@@ -1181,4 +1181,5 @@ const Map<String, String> kEn = {
   'Lecture\u2060': 'Play',      // bouton qui lance la lecture (kPlay)
   'Tampon : {} s': 'Buffer: {} s',
   'Tampon de lecture : {} s': 'Playback buffer: {} s',
+  'Premium à la télé : plus stable et plus fluide (plus de flou d’arrière-plan sous la barre d’onglets ni derrière les fenêtres).': 'Premium on TV: more stable and smoother (no more background blur under the tab bar or behind dialogs).',
 };

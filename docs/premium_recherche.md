@@ -78,4 +78,4 @@ Coût sur une télé de 1,9 Go : faible / moyen / élevé.
 ## À faire (non commencé)
 
 - Rangées en fondu au défilement, seulement si `Perf.hd` (mémoire suffisante).
-- Vérifier sur une vraie télé : écran de pause, reflet sur l'affiche, fondu et lueur de l'accueil, cascade de la fiche (Premium sur 1,9 Go).
+- Vérifier sur une vraie télé : écran de pause, reflet sur l'affiche, fondu et lueur de l'accueil, cascade de la fiche (Premium sur 1,9 Go). Sur l'émulateur 1,9 Go, le Premium faisait tomber l'émulateur à l'accueil (flou de la barre d'onglets recalculé à chaque image) : corrigé le 25/12 (plus de flou à la télé), parcours Premium complet vérifié depuis.

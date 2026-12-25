@@ -11,6 +11,7 @@ const kNews = <(String, List<String>)>[
     'Petite playlist M3U : les films et séries choisis sont cochés au premier lancement ; un accueil sans films ni séries explique pourquoi et mène aux chaînes.',
     'Plus fluide sur les petites télés : logos et cases de chargement plus légers, fiche et recherche plus rapides sur les gros catalogues.',
     'Premium : reflet qui glisse sur les cases de chargement.',
+    'Premium à la télé : plus stable et plus fluide (plus de flou d’arrière-plan sous la barre d’onglets ni derrière les fenêtres).',
     'Grilles : quand les filtres ne laissent rien, un bouton les réinitialise ; Sport : « Réessayer » si les matchs ne se chargent pas.',
     'Textes restés en français traduits (filtres, fonds, confidentialité, lecteur, sport, test de la source).',
   ]),

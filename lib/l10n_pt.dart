@@ -1181,4 +1181,5 @@ const Map<String, String> kPt = {
   'Lecture\u2060': 'Reproduzir',      // bouton qui lance la lecture (kPlay)
   'Tampon : {} s': 'Buffer: {} s',
   'Tampon de lecture : {} s': 'Buffer de reprodução: {} s',
+  'Premium à la télé : plus stable et plus fluide (plus de flou d’arrière-plan sous la barre d’onglets ni derrière les fenêtres).': 'Premium na TV: mais estável e fluido (sem desfoque de fundo sob a barra de separadores nem atrás das janelas).',
 };

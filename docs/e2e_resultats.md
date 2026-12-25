@@ -53,5 +53,10 @@ Défauts trouvés et corrigés :
 | 4 | Retour depuis les questions de configuration : formulaire de la source vide | source déjà validée reprise |
 | 5 | ~190 textes restés en français (filtres, fonds, confidentialité, nouveautés Android, lecteur, sport, test de la source, erreurs du fournisseur) ; gabarits trop généraux (« Afficher 3 titles ») | traduits ; le gabarit le plus précis l'emporte |
 | 6 | Nouveautés Android : bandes-annonces encore annoncées | retirées du texte |
+| 7 | **Premium télé : l'émulateur s'arrêtait net à l'accueil** (déjà le cas avant cette passe, en Premium seulement) : flou d'arrière-plan de la barre d'onglets recalculé à chaque image sous le zoom lent du grand visuel | plus de flou à la télé (barre, fenêtres), comme le prévoyait `Perf.blur` ; parcours Premium complet ensuite (accueil, fiche, lecture, pause, retour, direct, recherche, réglages) |
+| 8 | Bouton de lecture traduit « Playback » (nom) au lieu de « Play » | clé distincte `kPlay` |
+| 9 | Fiche : classification « -TP » | « Tout public » |
+| 10 | Direct : « Démarrage lent… » recouvrait les boutons « Chaîne + / - » | passe en haut quand les commandes sont affichées |
+| 11 | Retour depuis un onglet : la sélection disparaissait | revient sur l'onglet d'accueil |
 
 Banc d'essai : le parcours de premier lancement à jour est « langue (bas bas OK) → qualité (droite OK = Premium) → compte (bas OK) → source (bas droite OK bas OK, saisie, 4×bas 5×droite OK) → version (OK gauche OK) → goûts (OK droite droite OK gauche×3 OK) → catégories (4×haut OK) ».

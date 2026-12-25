@@ -1181,4 +1181,5 @@ const Map<String, String> kEs = {
   'Lecture\u2060': 'Reproducir',      // bouton qui lance la lecture (kPlay)
   'Tampon : {} s': 'Búfer: {} s',
   'Tampon de lecture : {} s': 'Búfer de reproducción: {} s',
+  'Premium à la télé : plus stable et plus fluide (plus de flou d’arrière-plan sous la barre d’onglets ni derrière les fenêtres).': 'Premium en la tele: más estable y fluido (sin desenfoque de fondo bajo la barra de pestañas ni detrás de las ventanas).',
 };
