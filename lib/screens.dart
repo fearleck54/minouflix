@@ -1730,6 +1730,8 @@ class HomeTab extends StatelessWidget {
           if (kIsWeb || isPc || !isWide(c) || big.isEmpty) return _build(c);
           return CinemaTouchHome(items: big, onOpen: onInfo, child: _build(c));
         }
+        // ni films ni séries (source « que du direct ») : pas de grand visuel vide en haut, la liste (et son message) prend tout l'écran
+        if ((libs[Kind.vod]?.rows.isEmpty ?? true) && (libs[Kind.series]?.rows.isEmpty ?? true) && !busy.contains(Kind.vod) && !busy.contains(Kind.series)) return _build(c);
         return TvCinemaHome(initial: _lead().$1, builder: (pw) => Builder(builder: (cc) => _build(cc, tvPw: pw)));
       });
 
