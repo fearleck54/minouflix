@@ -1187,4 +1187,10 @@ const Map<String, String> kPt = {
   'Tampon : {} s': 'Buffer: {} s',
   'Tampon de lecture : {} s': 'Buffer de reprodução: {} s',
   'Premium à la télé : plus stable et plus fluide (plus de flou d’arrière-plan sous la barre d’onglets ni derrière les fenêtres).': 'Premium na TV: mais estável e fluido (sem desfoque de fundo sob a barra de separadores nem atrás das janelas).',
+  'Tous mes championnats': 'Todos os meus campeonatos',
+  'Version et source': 'Versão e fonte',
+  'Version du film': 'Versão do filme',
+  'Version originale, sous-titres français': 'Versão original, legendas em francês',
+  'Version originale, sans sous-titres': 'Versão original, sem legendas',
+  'Son : seules des pistes TrueHD, non lisibles par le lecteur': 'Som: apenas faixas TrueHD, que o leitor não consegue ler',
 };

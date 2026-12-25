@@ -1187,4 +1187,10 @@ const Map<String, String> kDe = {
   'Tampon : {} s': 'Puffer: {} s',
   'Tampon de lecture : {} s': 'Wiedergabepuffer: {} s',
   'Premium à la télé : plus stable et plus fluide (plus de flou d’arrière-plan sous la barre d’onglets ni derrière les fenêtres).': 'Premium auf dem Fernseher: stabiler und flüssiger (keine Hintergrundunschärfe mehr unter der Tableiste oder hinter Fenstern).',
+  'Tous mes championnats': 'Alle meine Ligen',
+  'Version et source': 'Version und Quelle',
+  'Version du film': 'Filmfassung',
+  'Version originale, sous-titres français': 'Originalfassung, französische Untertitel',
+  'Version originale, sans sous-titres': 'Originalfassung, ohne Untertitel',
+  'Son : seules des pistes TrueHD, non lisibles par le lecteur': 'Ton: nur TrueHD-Spuren, die der Player nicht wiedergeben kann',
 };

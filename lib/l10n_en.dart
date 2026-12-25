@@ -1187,4 +1187,10 @@ const Map<String, String> kEn = {
   'Tampon : {} s': 'Buffer: {} s',
   'Tampon de lecture : {} s': 'Playback buffer: {} s',
   'Premium à la télé : plus stable et plus fluide (plus de flou d’arrière-plan sous la barre d’onglets ni derrière les fenêtres).': 'Premium on TV: more stable and smoother (no more background blur under the tab bar or behind dialogs).',
+  'Tous mes championnats': 'All my leagues',
+  'Version et source': 'Version and source',
+  'Version du film': 'Film version',
+  'Version originale, sous-titres français': 'Original version, French subtitles',
+  'Version originale, sans sous-titres': 'Original version, no subtitles',
+  'Son : seules des pistes TrueHD, non lisibles par le lecteur': 'Sound: only TrueHD tracks, which the player cannot read',
 };

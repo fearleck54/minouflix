@@ -1187,4 +1187,10 @@ const Map<String, String> kEs = {
   'Tampon : {} s': 'Búfer: {} s',
   'Tampon de lecture : {} s': 'Búfer de reproducción: {} s',
   'Premium à la télé : plus stable et plus fluide (plus de flou d’arrière-plan sous la barre d’onglets ni derrière les fenêtres).': 'Premium en la tele: más estable y fluido (sin desenfoque de fondo bajo la barra de pestañas ni detrás de las ventanas).',
+  'Tous mes championnats': 'Todas mis ligas',
+  'Version et source': 'Versión y fuente',
+  'Version du film': 'Versión de la película',
+  'Version originale, sous-titres français': 'Versión original, subtítulos en francés',
+  'Version originale, sans sous-titres': 'Versión original, sin subtítulos',
+  'Son : seules des pistes TrueHD, non lisibles par le lecteur': 'Sonido: solo pistas TrueHD, que el reproductor no puede leer',
 };
