@@ -1,4 +1,5 @@
 import 'dart:ui' show FontFeature;
+import 'l10n.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'sport.dart';
 import 'ui.dart';
@@ -20,7 +21,7 @@ class _EvDetailState extends State<EvDetailScreen> {
         child: FocusCard(radius: 14, focusScale: 1.0, onTap: () {}, child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11), color: const Color(0x14FFFFFF), child: child)),
       );
 
-  Widget _title(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 8), child: Text(t.toUpperCase(), style: T(12, w: 800, color: kMut, ls: 0.12)));
+  Widget _title(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 8), child: Text(L.tr(t).toUpperCase(), style: T(12, w: 800, color: kMut, ls: 0.12)));
 
   static double? _num(Object? v) => double.tryParse('${v ?? ''}'.replaceAll('%', '').replaceAll(',', '.').trim());
 

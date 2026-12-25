@@ -1,4 +1,5 @@
 import 'store.dart';
+import 'l10n.dart';
 import 'onboarding.dart';
 import 'dart:ui' as ui;
 import 'dart:io';
@@ -1579,7 +1580,7 @@ class _SportSettingsState extends State<SportSettings> {
         ),
       );
 
-  Widget _head(String t) => Padding(padding: const EdgeInsets.fromLTRB(26, 22, 22, 8), child: Text(t.toUpperCase(), style: T(12, w: 700, ls: 0.09, color: kMut)));
+  Widget _head(String t) => Padding(padding: const EdgeInsets.fromLTRB(26, 22, 22, 8), child: Text(L.tr(t).toUpperCase(), style: T(12, w: 700, ls: 0.09, color: kMut)));
   Widget _sw(bool v) => ExcludeFocus(child: IgnorePointer(child: Switch(value: v, activeColor: Colors.white, activeTrackColor: const Color(0xFF30D158), onChanged: (_) {})));
   Widget _check(bool on) => on ? const Icon(Icons.check_rounded, color: kAccent) : const SizedBox.shrink();
 

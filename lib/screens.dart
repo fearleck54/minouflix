@@ -2971,14 +2971,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Widget _dcTitre(String t) => Padding(padding: const EdgeInsets.fromLTRB(32, 0, 24, 8), child: Text(t, style: T(12, w: 700, color: kMut, h: 1.3)));
+  Widget _dcTitre(String t, [String suite = '']) => Padding(padding: const EdgeInsets.fromLTRB(32, 0, 24, 8), child: Text('${L.tr(t).toUpperCase()}$suite', style: T(12, w: 700, color: kMut, h: 1.3)));
 
   /// actions groupées par thème : compte, abonnement IPTV, appareil ; une phrase sous chaque action, le détail est dans la confirmation
   void _disconnectPage() => _page('Déconnexion et suppression', _disconnectItems);
 
   List<Widget> _disconnectItems() => [
         if (Account.signedIn) ...[
-          _dcTitre('MON COMPTE · ${Account.email}'),
+          _dcTitre('Mon compte', ' · ${Account.email}'),
           _box([_row(CupertinoIcons.person_crop_circle_badge_xmark, const Color(0xFFFF9F0A), 'Me déconnecter', onTap: _accountOut)]),
           _foot('Cet appareil n\'est plus synchronisé. Rien n\'est effacé : tu peux te reconnecter quand tu veux.'),
           const SizedBox(height: 14),
@@ -2986,11 +2986,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _foot('Efface définitivement ton compte et tes données synchronisées. Irréversible.'),
           const SizedBox(height: 28),
         ],
-        _dcTitre('MON ABONNEMENT IPTV'),
+        _dcTitre('Mon abonnement IPTV'),
         _box([_row(CupertinoIcons.arrow_right_square_fill, const Color(0xFFFF9F0A), 'Changer d\'abonnement IPTV', onTap: _logout)]),
         _foot('Retire l\'abonnement de cet appareil pour en saisir un autre. Ta liste, ta reprise et tes réglages restent.'),
         const SizedBox(height: 28),
-        _dcTitre('CET APPAREIL'),
+        _dcTitre('Cet appareil'),
         _box([_row(CupertinoIcons.trash_fill, const Color(0xFFFF453A), 'Réinitialiser MinouFlix', danger: true, onTap: _wipe)]),
         _foot('Remet l\'appli à zéro sur cet appareil. Ton compte n\'est pas touché.'),
       ];
@@ -3123,7 +3123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }),
       ]),
       ('Lecture', '', CupertinoIcons.play_circle, [
-        _row(CupertinoIcons.slider_horizontal_3, const Color(0xFF0A84FF), 'Qualité', value: q('pref_q', qOpts).replaceAll(' si possible', '').replaceAll(' · moins de données', ''), chevron: true, onTap: () => _pickPage('Qualité', qOpts, () => Store.quality, (v) => Store.setStr('pref_q', v), foot: 'Films et chaînes proposés en plusieurs qualités.')),
+        _row(CupertinoIcons.slider_horizontal_3, const Color(0xFF0A84FF), 'Qualité', value: Store.quality == '4k' ? '4K' : 'HD', chevron: true, onTap: () => _pickPage('Qualité', qOpts, () => Store.quality, (v) => Store.setStr('pref_q', v), foot: 'Films et chaînes proposés en plusieurs qualités.')),
         _row(CupertinoIcons.speaker_2_fill, const Color(0xFFFF9F0A), 'Langue audio', value: q('pref_aud', aOpts), chevron: true, onTap: () => _pickPage('Langue audio', aOpts, () => Store.str('pref_aud'), (v) => Store.setStr('pref_aud', v), flags: true, foot: 'Choisie automatiquement quand le film la propose.')),
         _row(CupertinoIcons.captions_bubble_fill, const Color(0xFF5E5CE6), 'Sous-titres', value: q('pref_sub', sOpts), chevron: true, onTap: () => _pickPage('Sous-titres', sOpts, () => Store.str('pref_sub'), (v) => Store.setStr('pref_sub', v), flags: true, foot: 'Appliqués au lancement de la lecture.')),
         sw('Passer l\'intro', CupertinoIcons.forward_fill, const Color(0xFFFF375F), 'skipauto', false),
@@ -3641,7 +3641,7 @@ class _SubHead extends StatelessWidget {
   final String title;
   const _SubHead(this.title);
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(26, 24, 22, 10), child: Text(title.toUpperCase(), style: T(12, w: 700, ls: 0.09, color: kMut)));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(26, 24, 22, 10), child: Text(L.tr(title).toUpperCase(), style: T(12, w: 700, ls: 0.09, color: kMut)));
 }
 
 /// petite action de la fiche : icône dans un rond translucide, légende dessous (style Apple TV)
