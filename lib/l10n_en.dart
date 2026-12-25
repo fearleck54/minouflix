@@ -1178,4 +1178,7 @@ const Map<String, String> kEn = {
   'Premium : reflet qui glisse sur les cases de chargement.': 'Premium: a sheen glides across loading placeholders.',
   'Grilles : quand les filtres ne laissent rien, un bouton les réinitialise ; Sport : « Réessayer » si les matchs ne se chargent pas.': 'Grids: when filters leave nothing, a button resets them; Sport: “Retry” if matches fail to load.',
   'Textes restés en français traduits (filtres, fonds, confidentialité, lecteur, sport, test de la source).': 'Texts that were still in French are now translated (filters, backgrounds, privacy, player, sport, source test).',
+  'Lecture\u2060': 'Play',      // bouton qui lance la lecture (kPlay)
+  'Tampon : {} s': 'Buffer: {} s',
+  'Tampon de lecture : {} s': 'Playback buffer: {} s',
 };

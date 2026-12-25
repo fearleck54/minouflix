@@ -1178,4 +1178,7 @@ const Map<String, String> kPt = {
   'Premium : reflet qui glisse sur les cases de chargement.': 'Premium: um reflexo desliza sobre os marcadores de carregamento.',
   'Grilles : quand les filtres ne laissent rien, un bouton les réinitialise ; Sport : « Réessayer » si les matchs ne se chargent pas.': 'Grelhas: quando os filtros não deixam nada, um botão repõe-nos; Desporto: «Tentar novamente» se os jogos não carregarem.',
   'Textes restés en français traduits (filtres, fonds, confidentialité, lecteur, sport, test de la source).': 'Textos que ainda estavam em francês traduzidos (filtros, fundos, privacidade, leitor, desporto, teste da fonte).',
+  'Lecture\u2060': 'Reproduzir',      // bouton qui lance la lecture (kPlay)
+  'Tampon : {} s': 'Buffer: {} s',
+  'Tampon de lecture : {} s': 'Buffer de reprodução: {} s',
 };

@@ -1178,4 +1178,7 @@ const Map<String, String> kEs = {
   'Premium : reflet qui glisse sur les cases de chargement.': 'Premium: un reflejo se desliza sobre los marcadores de carga.',
   'Grilles : quand les filtres ne laissent rien, un bouton les réinitialise ; Sport : « Réessayer » si les matchs ne se chargent pas.': 'Cuadrículas: cuando los filtros no dejan nada, un botón los restablece; Deporte: «Reintentar» si los partidos no cargan.',
   'Textes restés en français traduits (filtres, fonds, confidentialité, lecteur, sport, test de la source).': 'Textos que seguían en francés, traducidos (filtros, fondos, privacidad, reproductor, deporte, prueba de la fuente).',
+  'Lecture\u2060': 'Reproducir',      // bouton qui lance la lecture (kPlay)
+  'Tampon : {} s': 'Búfer: {} s',
+  'Tampon de lecture : {} s': 'Búfer de reproducción: {} s',
 };

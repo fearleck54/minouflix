@@ -40,6 +40,12 @@ int certAge(String c) {
   return int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? -1;
 }
 
+/// classification affichée : « Tout public » (U, TP…), « -12 »… ; vide si illisible (avant : « -TP »)
+String certLabel(String c) {
+  final a = certAge(c);
+  return a == 0 ? 'Tout public' : (a > 0 ? '-$a' : '');
+}
+
 class Tmdb {
   static final _fiches = <String, Future<Fiche?>>{};
 

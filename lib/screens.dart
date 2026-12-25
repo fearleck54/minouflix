@@ -1430,6 +1430,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (tab != order.first) {
+          if (Device.tv) NavPill.jump(order.first);      // la page quittée emportait la sélection : elle revient sur l'onglet d'accueil, jamais dans le vide
           setState(() => tab = order.first);
           return;
         }
@@ -4054,7 +4055,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final badges = <String>[
       if (cur.quality.isNotEmpty) cur.quality,
       if (tag.isNotEmpty) tag,
-      if (fi != null && fi.cert.isNotEmpty) fi.cert == 'U' ? 'Tout public' : '-${fi.cert}',
+      if (fi != null && certLabel(fi.cert).isNotEmpty) certLabel(fi.cert),
       if (it.rating >= 1 && it.rating < 9.5) '★ ${it.rating.toStringAsFixed(1)}',
     ];
     // bouton principal : reprendre (avec l'avancement), lancer, ou attendre les épisodes
@@ -4160,7 +4161,7 @@ class _DetailScreenState extends State<DetailScreen> {
         if (det.cast.isNotEmpty) ('Distribution', det.cast),
         if (year.isNotEmpty) ('Année', year),
         if (dur.isNotEmpty) ('Durée', dur),
-        if (fi != null && fi.cert.isNotEmpty) ('Classification', fi.cert == 'U' ? 'Tout public' : '-${fi.cert}'),
+        if (fi != null && certLabel(fi.cert).isNotEmpty) ('Classification', certLabel(fi.cert)),
         ('Version', _verLabel(cur)),
       ];
       return [
@@ -4415,7 +4416,7 @@ class _DetailScreenState extends State<DetailScreen> {
       } else if (eps.isNotEmpty) {
         _warm(widget.x.episodeUrl(eps.first.id, eps.first.ext), 0);
       }
-      if (it.kind == Kind.vod) return PillButton(autofocus: true, label: old != null ? 'Reprendre à ${_mmss(old.pos)}' : 'Lecture', icon: 'play', primary: true, height: 54, onTap: () => _play(vodPath(), it.title, prog: old ?? Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon)));
+      if (it.kind == Kind.vod) return PillButton(autofocus: true, label: old != null ? 'Reprendre à ${_mmss(old.pos)}' : kPlay, icon: 'play', primary: true, height: 54, onTap: () => _play(vodPath(), it.title, prog: old ?? Prog(kind: 'vod', id: cur.id, ext: cur.ext, name: it.title, icon: it.icon)));
       if (lastEp != null) return PillButton(autofocus: true, label: lastProg!.nextUp ? 'Lecture S${lastEp.season}E${lastEp.number}' : 'Reprendre S${lastEp.season}E${lastEp.number} à ${_mmss(lastProg.pos)}', icon: 'play', primary: true, height: 54, onTap: () => _playEp(lastEp, prog: lastProg));
       if (eps.isNotEmpty) return PillButton(autofocus: true, label: 'Lecture S${eps.first.season}E${eps.first.number}', icon: 'play', primary: true, height: 54, onTap: () => _playEp(eps.first));
       return PillButton(
@@ -4525,7 +4526,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                         _rise(0, TitleLogo(ready: _fReady, url: fi != null && fi.logo.isNotEmpty ? tmImg(fi.logo, 'w500') : '', title: fi != null && fi.title.isNotEmpty ? fi.title : it.title, big: true, wide: true)),
                         const SizedBox(height: 12),
-                        _rise(1, Text([...meta, if (fi != null && fi.cert.isNotEmpty) fi.cert == 'U' ? 'Tout public' : '-${fi.cert}'].join('  ·  '), style: T(16, w: 600, color: const Color(0xFFC4CBD9)))),
+                        _rise(1, Text([...meta, if (fi != null && certLabel(fi.cert).isNotEmpty) L.tr(certLabel(fi.cert))].join('  ·  '), style: T(16, w: 600, color: const Color(0xFFC4CBD9)))),
                         if (plotText.isNotEmpty) ...[const SizedBox(height: 10), _rise(2, Text(plotText, maxLines: it.kind == Kind.series ? 2 : 4, overflow: TextOverflow.ellipsis, style: T(16.5, w: 400, color: const Color(0xFFDFE5F0), h: 1.4)))],
                         const SizedBox(height: 22),
                         _rise(3, wideActions),
@@ -5183,7 +5184,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     await (_live ? _bufferLive() : _bufferVod());
     if (mounted) {
       setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${L.tr('Tampon de lecture')} : $v s')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tampon de lecture : $v s')));
     }
   }
 
@@ -5199,7 +5200,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           player.setRate(_rate);
           setState(() {});
         }),
-      (CupertinoIcons.cloud_download, '${L.tr('Tampon de lecture')} : $bufSecs s', _bufMenu),
+      (CupertinoIcons.cloud_download, 'Tampon de lecture : $bufSecs s', _bufMenu),
       (CupertinoIcons.chart_bar_alt_fill, _statsOn ? 'Masquer les statistiques' : 'Statistiques de lecture (réseau, tampon)', _statsToggle),
       if (!kIsWeb && Platform.isAndroid && Device.touch) (CupertinoIcons.rectangle_on_rectangle, 'Mini-fenêtre', () => _pip.invokeMethod('enter').catchError((_) {})),
     ];
@@ -6994,7 +6995,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     Center(
                       child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
                         _tvBtn(CupertinoIcons.chevron_back, 'Retour', () => Navigator.pop(context)),      // pop et non maybePop : la barre est affichée, donc la touche Retour de la télécommande ne ferait que la masquer
-                        _tvBtn(player.state.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, player.state.playing ? 'Pause' : 'Lecture', player.playOrPause, node: _tvPlay, big: true),
+                        _tvBtn(player.state.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, player.state.playing ? 'Pause' : kPlay, player.playOrPause, node: _tvPlay, big: true),
                         if (!_live) _tvBtn(CupertinoIcons.gobackward_10, '-10 s', () => _tvSeek(-1)),
                         if (!_live) _tvBtn(CupertinoIcons.goforward_10, '+10 s', () => _tvSeek(1)),
                         if (_live && widget.zap.length > 1) _tvBtn(CupertinoIcons.chevron_up, 'Chaîne +', () => _zapBy(1)),
@@ -7083,7 +7084,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           final double posV = !_live && dur.inMilliseconds > 0 ? (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0) : 0.0;
           return IgnorePointer(
             child: Stack(alignment: Alignment.bottomLeft, children: [
-              if ((Device.tv || _touch) && _tvUi) Align(alignment: Alignment.bottomRight, child: Padding(padding: const EdgeInsets.only(right: 18, bottom: 8), child: Text('${L.tr('Tampon')} : $ahead s', style: T(13, w: 650, color: const Color(0xCCFFFFFF))))),
+              if ((Device.tv || _touch) && _tvUi) Align(alignment: Alignment.bottomRight, child: Padding(padding: const EdgeInsets.only(right: 18, bottom: 8), child: Text('Tampon : $ahead s', style: T(13, w: 650, color: const Color(0xCCFFFFFF))))),
               SizedBox(height: 3, width: double.infinity, child: Stack(children: [
                 const Positioned.fill(child: ColoredBox(color: Color(0x26FFFFFF))),
                 FractionallySizedBox(widthFactor: bufV, child: const ColoredBox(color: Color(0x99FFC857), child: SizedBox.expand())),
@@ -7217,7 +7218,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             Positioned(
               left: 0,
               right: 0,
-              bottom: Device.tv ? 56 : 44,
+              // télé, commandes affichées : l'indication passe en haut (elle recouvrait les boutons « Chaîne + / - »)
+              top: Device.tv && _tvUi ? 40 : null,
+              bottom: Device.tv && _tvUi ? null : (Device.tv ? 56 : 44),
               child: IgnorePointer(
                 child: Center(
                   child: Container(

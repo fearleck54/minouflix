@@ -10,7 +10,7 @@ import 'package:flutter/material.dart' as mat show Text;
 import 'journal.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' show GlassTab, GlassTabBar, GlassTabBarExtraButton, GlassContainer, LiquidRoundedSuperellipse, LiquidGlassSettings;
 import 'l10n.dart';
-export 'l10n.dart' show L;
+export 'l10n.dart' show L, kPlay;
 import 'package:flutter/rendering.dart' show RenderProxyBox, PipelineOwner, PaintingContext;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -1285,13 +1285,13 @@ class _Slide extends StatelessWidget {
                 if (Device.tv)
                   // télé : un seul bouton, OK = lecture, appui long = détails
                   Row(children: [
-                    PillButton(label: item.kind == Kind.series ? 'Voir la série' : 'Lecture', icon: 'play', primary: true, height: 52, autofocus: autofocus, onTap: () => onPlay(item), onLong: () => onInfo(item)),
+                    PillButton(label: item.kind == Kind.series ? 'Voir la série' : kPlay, icon: 'play', primary: true, height: 52, autofocus: autofocus, onTap: () => onPlay(item), onLong: () => onInfo(item)),
                     const SizedBox(width: 14),
                     Text('Maintiens OK : détails', style: T(13.5, color: kMut)),
                   ])
                 else
                   Row(children: [
-                    Expanded(child: PillButton(label: item.kind == Kind.series ? 'Voir la série' : 'Lecture', icon: 'play', primary: true, height: 48, onTap: () => onPlay(item))),
+                    Expanded(child: PillButton(label: item.kind == Kind.series ? 'Voir la série' : kPlay, icon: 'play', primary: true, height: 48, onTap: () => onPlay(item))),
                     const SizedBox(width: 10),
                     PillButton(label: 'Détails', height: 48, onTap: () => onInfo(item)),
                     const SizedBox(width: 10),

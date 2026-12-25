@@ -6,6 +6,10 @@ import 'l10n_es.dart';
 import 'l10n_pt.dart';
 import 'store.dart';
 
+/// bouton qui lance la lecture : même mot français que la rubrique « Lecture » des réglages, mais traduit « Play » et non « Playback » ;
+/// le caractère invisible final (U+2060, sans largeur) en fait une clé distincte
+const kPlay = 'Lecture\u2060';
+
 /// langue de l'appli : français ou anglais (par défaut celle de l'appareil) ; les textes sont écrits en français et traduits à l'affichage
 class L {
   static String lang = 'fr';

@@ -8,6 +8,7 @@ import 'package:minouflix/l10n_pt.dart';
 import 'package:minouflix/nouveautes.dart';
 import 'package:minouflix/onboarding.dart' show Aurora;
 import 'package:minouflix/screens.dart' show trackName;
+import 'package:minouflix/tmdb.dart' show certLabel;
 
 /// textes restés en français dans les autres langues (relevés le 24/12) : page Nouveautés d'Android, confidentialité, fonds de l'appli, textes à valeur variable
 void main() {
@@ -53,6 +54,15 @@ void main() {
     expect(L.tr('Identifiants refusés par le fournisseur (code 401).'), 'Credentials rejected by the provider (code 401).');
     expect(L.tr('Le fournisseur répond en 230 ms.'), 'The provider responds in 230 ms.');
     expect(L.tr('Movies : 3/3 catégories chargées.'), 'Movies: 3/3 categories loaded.');
+    // le bouton qui lance la lecture dit « Play », la rubrique des réglages reste « Playback »
+    expect(L.tr(kPlay), 'Play');
+    expect(L.tr('Lecture'), 'Playback');
+    expect(kPlay.replaceAll('\u2060', ''), 'Lecture', reason: 'en français, le bouton affiche toujours « Lecture »');
+    // classification : « Tout public » au lieu de « -TP »
+    expect(certLabel('TP'), 'Tout public');
+    expect(certLabel('12'), '-12');
+    expect(certLabel('NR'), '');
+    expect(L.tr(certLabel('U')), 'All audiences');
     expect(trackName('kor', null, 0), 'Korean');
     expect(trackName('fre', 'VFF', 0), 'French · France (VFF)');
   });

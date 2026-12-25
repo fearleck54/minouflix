@@ -1178,4 +1178,7 @@ const Map<String, String> kDe = {
   'Premium : reflet qui glisse sur les cases de chargement.': 'Premium: Ein Lichtreflex gleitet über die Ladeplatzhalter.',
   'Grilles : quand les filtres ne laissent rien, un bouton les réinitialise ; Sport : « Réessayer » si les matchs ne se chargent pas.': 'Raster: Wenn die Filter nichts übrig lassen, setzt ein Knopf sie zurück; Sport: „Erneut versuchen“, wenn die Spiele nicht laden.',
   'Textes restés en français traduits (filtres, fonds, confidentialité, lecteur, sport, test de la source).': 'Noch französische Texte übersetzt (Filter, Hintergründe, Datenschutz, Player, Sport, Quellentest).',
+  'Lecture\u2060': 'Abspielen',      // bouton qui lance la lecture (kPlay)
+  'Tampon : {} s': 'Puffer: {} s',
+  'Tampon de lecture : {} s': 'Wiedergabepuffer: {} s',
 };
