@@ -572,7 +572,7 @@ Widget fadeBackdrop(String url, String poster, {int w = 1280}) {
 }
 
 /// verre liquide : iPhone / iPad, hors mode léger, réglage « Verre liquide »
-bool get liquidOn => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && !Perf.lite && Store.flag('liquid', true);
+bool get liquidOn => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && !Perf.lite;
 
 /// verre dépoli (barre d'onglets, boutons)
 class Glass extends StatelessWidget {

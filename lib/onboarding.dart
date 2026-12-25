@@ -1137,7 +1137,7 @@ class Aurora extends StatefulWidget {
 class AuroraClock {
   static final t = ValueNotifier<double>(0);
   static Ticker? _tk;
-  static bool get on => !Device.tv && !Perf.lite && !isPc && Store.flag('bg_anim', false);
+  static bool get on => !Device.tv && !isPc && Perf.level == Quality.premium;
   static void sync() {
     if (on) {
       _tk ??= Ticker((d) => t.value = (d.inMilliseconds % 90000) / 90000.0);

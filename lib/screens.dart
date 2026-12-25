@@ -1225,10 +1225,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           return Zap(o.name, o.epgId, [for (final v in o.v) (v.label, x.liveUrlOf(v.item))], sid: av.item.id, arch: av.item.arch, key: o.key);
         }()
     ];
-    if (!await exoLive(alts.first.$2, c.name, at < 0 ? const [] : zap, at)) {
-      if (!mounted) return;
-      await Navigator.push(context, softRoute((_) => PlayerScreen(url: alts.first.$2, title: c.name, alts: alts, zap: at < 0 ? const [] : zap, zapAt: at < 0 ? 0 : at, x: x)));
-    }
+    await Navigator.push(context, softRoute((_) => PlayerScreen(url: alts.first.$2, title: c.name, alts: alts, zap: at < 0 ? const [] : zap, zapAt: at < 0 ? 0 : at, x: x)));
     if (mounted) setState(() {});
   }
 
@@ -2717,30 +2714,18 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  int _catBytes = -1, _imgBytes = -1;
   int _sec = 0;      // rubrique affichée (grand écran)
   List<(String, String)> _srcs = const [];
 
   @override
   void initState() {
     super.initState();
-    _sizes();
     _loadSrcs();
   }
 
   Future<void> _loadSrcs() async {
     final l = await Store.sources();
     if (mounted) setState(() => _srcs = l);
-  }
-
-  Future<void> _sizes() async {
-    final c = await Store.catalogBytes(), i = await Store.imageBytes();
-    if (mounted) {
-      setState(() {
-        _catBytes = c;
-        _imgBytes = i;
-      });
-    }
   }
 
   void _snack(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
@@ -2909,13 +2894,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _clearImages() async {
-    await Store.clearImages();
-    PaintingBinding.instance.imageCache.clear();
-    await _sizes();
-    if (mounted) _snack('Images effacées : elles seront retéléchargées au besoin.');
-  }
-
   /// liste des chaînes masquées : « Réafficher » une par une, ou toutes
   void _hiddenPage() => _page('Chaînes masquées', () {
         final h = Store.hidden.toList()..sort();
@@ -2948,16 +2926,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await Store.clearCatalog();
     Tmdb.reset();
     widget.onRefresh();
-    await _sizes();
     if (mounted) _snack('Réparation lancée : le catalogue se recharge.');
-  }
-
-  Future<void> _clearCatalog() async {
-    if (!await _confirm('Vider le catalogue ?', 'Les listes de chaînes, films et séries seront retéléchargées depuis le serveur. Tes réglages, ta liste et ta reprise sont conservés.', 'Vider')) return;
-    await Store.clearCatalog();
-    widget.onRefresh();
-    await _sizes();
-    if (mounted) _snack('Catalogue vidé : rechargement en cours.');
   }
 
   /// déconnexion du compte seulement : l'appli et l'abonnement IPTV restent, la synchronisation s'arrête
@@ -3097,16 +3066,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     const sOpts = [('', 'Automatique'), ('no', 'Aucun'), ('fr', 'Français'), ('en', 'Anglais'), ('es', 'Espagnol'), ('de', 'Allemand'), ('pt', 'Portugais')];
     Widget sw(String t, IconData i, Color c, String k, bool def) => _row(i, c, t, on: Store.flag(k, def), onTap: () async {
           await Store.setFlag(k, !Store.flag(k, def));
-          if (k == 'bg_anim' || k == 'liquid') Aurora.tick.value++;
           if (mounted) setState(() {});
         });
     // (nom dans la liste, titre de section, icône, lignes) : même arbre sur téléphone, tablette et télé
     // réglages techniques de lecture : repliés dans « Avancé › Dépannage de la lecture » ; deux d'entre eux ne sont pas proposés dans la version du store
     List<Widget> troubleItems() => [
           _row(CupertinoIcons.film, const Color(0xFFFF9F0A), 'Image du direct', value: q('dec_live', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')]), chevron: true, onTap: () => _pickPage('Image du direct', [('', Device.tv ? 'Matériel (recommandé)' : 'Automatique'), ('di', 'Désentrelacée'), ('sw', 'Logiciel'), ('swdi', 'Logiciel + désentrelacée')], () => Store.str('dec_live'), (v) => Store.setStr('dec_live', v), foot: 'Si l\'image des chaînes TNT est hachée ou déchirée : essaie « Désentrelacée », puis « Logiciel ».')),
-          if (!kStore) sw('Direct : lecteur Android (essai, sans guide ni qualités)', CupertinoIcons.tv, const Color(0xFF64D2FF), 'exo_live', false),
-          if (!kStore) sw('Lecteur Android (ExoPlayer) pour les films', CupertinoIcons.play_rectangle_fill, const Color(0xFF30D158), 'exo_tv', true),
-          sw('Lecture directe (plus fluide)', CupertinoIcons.bolt_fill, const Color(0xFFFFD60A), 'vo_embed', true),
+          sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
           _foot('À ne toucher que si l\'image ou le son pose problème. Les réglages par défaut conviennent à presque tout le monde.'),
         ];
     final groups = <(String, String, IconData, List<Widget>)>[
@@ -3130,8 +3096,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         sw('Épisode suivant', CupertinoIcons.forward_end_fill, const Color(0xFF64D2FF), 'autonext', true),
         if (!kIsWeb && Platform.isIOS) sw('Son écran verrouillé', CupertinoIcons.lock_fill, const Color(0xFF30D158), 'bg_audio', true),
         _row(CupertinoIcons.speedometer, const Color(0xFF30D158), 'Tampon de lecture', value: '${_PlayerScreenState.bufSecs} s', chevron: true, onTap: () => _pickPage('Tampon de lecture', [for (final v in const [1, 5, 10, 20, 30, 45, 60, 90]) ('$v', '$v s')], () => '${_PlayerScreenState.bufSecs}', (v) => Store.setStr('buf_s', v), foot: 'Secondes de vidéo gardées d\'avance. Plus c\'est grand, moins il y a de coupures (au prix d\'un démarrage un peu plus long).')),
-        if (Device.tv) const _SubHead('Sur cette télé'),
-        if (Device.tv) sw('Adapter la fréquence de l\'écran', CupertinoIcons.tv, const Color(0xFF64D2FF), 'fpsmatch', false),
       ]),
       ('Apparence', '', CupertinoIcons.paintbrush, [
         _row(CupertinoIcons.globe, const Color(0xFF0A84FF), 'Langue de l\'appli', value: L.names[L.lang] ?? 'English', chevron: true, onTap: () => _pickPage('Langue de l\'appli', [for (final c in L.supported) (c, L.names[c]!)], () => L.lang, (v) async {
@@ -3143,8 +3107,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (mounted) setState(() {});
         }),
         _row(CupertinoIcons.paintbrush_fill, const Color(0xFFFF375F), 'Fond de l\'appli', value: Aurora.current.$2.split(' (').first, chevron: true, onTap: _bgPage),
-        if (!Device.tv && !isPc) sw('Fond animé (halos qui dérivent)', CupertinoIcons.sparkles, const Color(0xFFBF5AF2), 'bg_anim', false),
-        if (!kIsWeb && Platform.isIOS) sw('Verre liquide', CupertinoIcons.sparkles, const Color(0xFF8E8E93), 'liquid', true),
         _row(CupertinoIcons.rectangle_split_3x1_fill, const Color(0xFF5E5CE6), 'Onglets', value: '${Store.tabsVisible().length} onglets', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TabsSettings()))),
         if (!kid) _row(CupertinoIcons.sportscourt_fill, const Color(0xFFFF9F0A), 'Sport', value: '${Store.sportKeys.length} championnats', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => SportSettings(onKeys: (k) async {
               await Store.saveSportKeys(k);
@@ -3160,7 +3122,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }),
         if (Store.hidden.isNotEmpty) _row(CupertinoIcons.eye_slash_fill, grey, 'Chaînes masquées', value: Store.hidden.isEmpty ? 'Aucune' : '${Store.hidden.length}', chevron: Store.hidden.isNotEmpty, onTap: Store.hidden.isEmpty ? null : _hiddenPage),
         if (!Device.tv) _row(CupertinoIcons.arrow_down_circle_fill, const Color(0xFF0A84FF), 'Téléchargements', value: dls.isEmpty ? 'Aucun' : '${dls.length} · ${sizeLabel(dlTotal)}', chevron: true, onTap: _dlPage),
-        _row(CupertinoIcons.clock_fill, grey, 'Actualisation automatique', value: _refreshLabel(), chevron: true, onTap: () => _pickPage('Actualisation automatique', const [('12', 'Toutes les 12 h'), ('24', 'Tous les jours'), ('72', 'Tous les 3 jours'), ('168', 'Toutes les semaines'), ('0', 'Seulement à la main')], () => '${Store.catRefreshMs ~/ 3600000}', (v) => Store.setStr('cat_refresh_h', v), foot: 'Au lancement, l\'appli affiche tout de suite le catalogue gardé en mémoire, puis le met à jour seulement s\'il est plus ancien que ce délai. « Actualiser » le met à jour à la demande.')),
         ValueListenableBuilder<(int, int)>(
           valueListenable: widget.progress,
           builder: (_, p, __) => _row(CupertinoIcons.arrow_2_circlepath, const Color(0xFF30D158), 'Actualiser', value: p.$2 > 0 ? '${p.$1}/${p.$2}' : _ago(Store.catT), trailing: p.$2 > 0 ? const SizedBox(width: 18, height: 18, child: Spinner(strokeWidth: 2)) : null, onTap: () {
@@ -3169,7 +3130,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _snack('Actualisation lancée : tu peux continuer à naviguer.');
           }),
         ),
-        _row(CupertinoIcons.flag_fill, const Color(0xFF30D158), 'Pays des droits TV', value: Rights.countries.firstWhere((c) => c.$1 == Rights.country, orElse: () => ('', '—')).$2, chevron: true, onTap: () => _pickPage('Pays', [for (final c in Rights.countries) (c.$1, c.$2)], () => Rights.country, (v) => Store.setStr('country', v), foot: 'Sert à trouver la chaîne qui diffuse un match, selon les droits TV de ton pays.')),
       ]),
       ('Aide', '', CupertinoIcons.question_circle, [
         _row(CupertinoIcons.wifi, const Color(0xFF30D158), 'Tester ma source', chevron: true, onTap: () => testSource(context)),
@@ -3177,13 +3137,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _row(CupertinoIcons.info_circle_fill, const Color(0xFF8E8E93), 'Nouveautés', value: 'Version $kVersionLabel', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => TextPage(title: 'Nouveautés', sections: [for (final n in (!kIsWeb && Platform.isAndroid ? kAndroidV1 : kNews)) (n.$1, [for (final l in n.$2) '• ${L.tr(l)}'].join('\n'))])))),
         if (!kStore && !kIsWeb && Platform.isAndroid) _row(CupertinoIcons.arrow_down_circle_fill, const Color(0xFF30D158), 'Rechercher une mise à jour', chevron: true, onTap: _update),
         _row(CupertinoIcons.lock_shield_fill, const Color(0xFF32ADE6), 'Confidentialité', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => const TextPage(title: 'Confidentialité', sections: kPrivacy)))),
-          if (!Device.tv) _row(CupertinoIcons.globe, const Color(0xFF32ADE6), 'Politique de confidentialité (en ligne)', chevron: true, onTap: () => launchUrl(Uri.parse('https://fearleck54.github.io/minouflix/PRIVACY'), mode: LaunchMode.externalApplication).catchError((_) => false)),
       ]),
       ('Avancé', '', CupertinoIcons.wrench, [
         if (Device.tv) _row(CupertinoIcons.wrench_fill, const Color(0xFF8E8E93), 'Dépannage de la lecture', chevron: true, onTap: () => _page('Dépannage de la lecture', troubleItems)),
-        _row(CupertinoIcons.doc_text_fill, const Color(0xFF8E8E93), 'Voir le journal', chevron: true, onTap: _journal),
-        if (!Device.tv) _row(CupertinoIcons.doc_on_doc_fill, const Color(0xFF8E8E93), 'Copier le journal', onTap: _copyJournal),
-        _row(CupertinoIcons.folder_fill, grey, 'Vider le cache', value: _imgBytes < 0 || _catBytes < 0 ? '' : sizeLabel(_imgBytes + _catBytes), chevron: true, onTap: _stockPage),
         _row(CupertinoIcons.wrench_fill, const Color(0xFFFF9F0A), 'Réparer l\'application', chevron: true, onTap: _repair),
         if (!kid) _row(CupertinoIcons.wand_stars, const Color(0xFF5B8CFF), 'Refaire la configuration', value: '', chevron: true, onTap: () => Navigator.push(context, softRoute((_) => OnboardingFlow(redo: true, onDone: () => Navigator.of(context).pop())))),
       ]),
@@ -3477,11 +3433,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
 
   /// choix dans une liste à coche (qualité, langues)
-  String _refreshLabel() {
-    final h = Store.catRefreshMs ~/ 3600000;
-    return h == 0 ? 'À la main' : (h < 24 ? '$h h' : (h == 24 ? '1 jour' : (h == 168 ? '1 semaine' : '${h ~/ 24} jours')));
-  }
-
   /// Réglages › Fond de l'appli : les fonds rangés par famille, avec un aperçu et ce qui les distingue
   Widget _bgRow((String, String, Color, Color, Color?, double) e) {
     final on = Aurora.currentId == e.$1;
@@ -3548,14 +3499,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ];
       });
-
-  void _stockPage() => _page('Cache', () => [
-        _box([
-          _row(CupertinoIcons.photo_fill, const Color(0xFF32ADE6), 'Images', value: _imgBytes < 0 ? '…' : sizeLabel(_imgBytes), chevron: true, onTap: _clearImages),
-          _row(CupertinoIcons.square_stack_3d_up_fill, const Color(0xFFFF9F0A), 'Catalogue', value: _catBytes < 0 ? '…' : sizeLabel(_catBytes), chevron: true, onTap: _clearCatalog),
-        ]),
-        _foot('Toucher une ligne la vide. Les téléchargements ne sont pas touchés ; le catalogue se recharge tout seul.'),
-      ]);
 
   void _aidePage() => _page('Aide et dépannage', () => [
         _box([
@@ -3702,7 +3645,7 @@ class DetailScreen extends StatefulWidget {
 class _DetailScreenState extends State<DetailScreen> {
   String _warmKey = '';
   void _warm(String url, int posMs) {
-    if (!Device.tv || !ExoEngine.usable || !Store.flag('exo_tv', true) || !url.startsWith('http') || ExoEngine.prefersMpv(url)) return;      // fichier destiné à mpv : pas de préchauffage ExoPlayer (il garderait la connexion unique de l'abonnement)
+    if (!Device.tv || !ExoEngine.usable || !url.startsWith('http') || ExoEngine.prefersMpv(url)) return;      // fichier destiné à mpv : pas de préchauffage ExoPlayer (il garderait la connexion unique de l'abonnement)
     final start = posMs > 20000 ? posMs : 0;
     if (_warmKey == '$url|$start') return;
     _warmKey = '$url|$start';
@@ -4702,7 +4645,7 @@ const _exoCh = MethodChannel('minou/exo');
 /// 08/12 : sur Android TV les films et épisodes sont lus par le lecteur Android (ExoPlayer) : décodage matériel natif, calage audio et cadence gérés par le système, reprise automatique.
 /// Renvoie false si le lecteur natif n'est pas utilisable (autre appareil, réglage coupé, échec) : l'appelant ouvre alors l'ancien lecteur (mpv).
 Future<bool> exoPlay(String url, String title, {Prog? prog, List<(String, String, Prog)> next = const []}) async {
-  if (kIsWeb || !Platform.isAndroid || !Device.tv || !Store.flag('exo_tv', true) || url.contains('/live/')) return false;
+  if (kIsWeb || !Platform.isAndroid || !Device.tv || url.contains('/live/')) return false;
   if (!Store.flag('exo_old', false)) return false;      // 09/12 : le lecteur MinouFlix (même interface que l'iPhone) fait désormais le travail avec le moteur ExoPlayer
   try {
     const codes = {'fr': 'fre,fra,fr', 'en': 'eng,en', 'es': 'spa,es', 'de': 'ger,deu,de', 'pt': 'por,pt'};
@@ -4721,22 +4664,6 @@ Future<bool> exoPlay(String url, String title, {Prog? prog, List<(String, String
       if (p != null) _exoSave(p, (((e['pos']) as num) * 1000).toInt(), (((e['dur']) as num) * 1000).toInt(), nx: i < next.length ? next[i].$3 : null);
     }
     return r['fallback'] != true;
-  } catch (_) {
-    return false;
-  }
-}
-
-/// direct sur Android TV avec le lecteur Android (essai, réglage « Direct : lecteur Android ») : zapping haut / bas sur les chaînes du thème ; l'EPG, les qualités et le rattrapage restent dans le lecteur mpv
-Future<bool> exoLive(String url, String title, List<Zap> zap, int at) async {
-  if (kIsWeb || !Platform.isAndroid || !Device.tv || !Store.flag('exo_live', false)) return false;
-  try {
-    final items = zap.isEmpty
-        ? [{'n': title, 'u': url}]
-        : [
-            for (final z in zap) {'n': z.name, 'u': z.alts.first.$2},
-          ];
-    final r = await _exoCh.invokeMethod('play', jsonEncode({'items': items, 'i': zap.isEmpty ? 0 : at, 'pos': 0, 'ua': kIptvUa, 'kind': 'live'}));
-    return r is Map && r['fallback'] != true;
   } catch (_) {
     return false;
   }
@@ -4935,11 +4862,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   static int get _cacheBytes => (Device.tv ? 96 : (Perf.small ? 32 : (_phone ? 64 : 128))) * 1024 * 1024;
   /// 09/12 : sur Android TV, films et épisodes sont décodés par ExoPlayer (matériel, cadence et calage gérés par Android) mais s'affichent dans CE lecteur, le même que sur iPhone ; direct, bandes-annonces et autres appareils : mpv comme avant
-  late final bool _useExo = Device.tv && ExoEngine.usable && Store.flag('exo_tv', true) && !ExoEngine.prefersMpv(widget.url) && widget.alts.isEmpty && widget.zap.isEmpty && !widget.url.contains('/live/');
+  late final bool _useExo = Device.tv && ExoEngine.usable && !ExoEngine.prefersMpv(widget.url) && widget.alts.isEmpty && widget.zap.isEmpty && !widget.url.contains('/live/');
   /// calage du son enregistré : une valeur par moteur (le −500 ms de départ corrigeait mpv ; ExoPlayer cale déjà le son lui-même)
   String get _adKey => _useExo ? 'adelay_exo' : 'adelay';
   late final dynamic player = _useExo ? ExoEngine(buf: bufSecs, ua: kIptvUa, match: Store.flag('fpsmatch', false)) : Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
-  late final VideoController? controller = _useExo ? null : (Device.tv && Store.flag('vo_embed', true) ? VideoController(player as Player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player as Player));
+  late final VideoController? controller = _useExo ? null : (Device.tv ? VideoController(player as Player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player as Player));
   Timer? _t;
   int _alt = 0;
   int _hint = 0;

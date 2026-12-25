@@ -1,4 +1,6 @@
 import 'store.dart';
+import 'choice.dart';
+import 'rights.dart';
 import 'l10n.dart';
 import 'onboarding.dart';
 import 'dart:ui' as ui;
@@ -1605,6 +1607,18 @@ class _SportSettingsState extends State<SportSettings> {
             }),
             _row('Mes équipes', Store.sportTeams.isEmpty ? 'Aucune équipe suivie' : '${Store.sportTeams.length} suivie${Store.sportTeams.length > 1 ? 's' : ''}', trailing: const Icon(Icons.chevron_right_rounded, color: kMut), onTap: () async {
               await editSports(context, part: 2);
+              if (mounted) setState(() {});
+            }),
+            _row('Pays des droits TV', Rights.countries.firstWhere((c) => c.$1 == Rights.country, orElse: () => ('', '—')).$2, trailing: const Icon(Icons.chevron_right_rounded, color: kMut), onTap: () async {
+              await Navigator.push(context, softRoute((ctx) => Scaffold(
+                    body: LargeTitle(title: 'Pays', onBack: () => Navigator.pop(ctx), children: [
+                      ChoiceGrid(options: [for (final c in Rights.countries) (c.$1, c.$2)], selected: Rights.country, onPick: (v) async {
+                        await Store.setStr('country', v);
+                        Store.persoTick.value++;
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      }),
+                    ]),
+                  )));
               if (mounted) setState(() {});
             }),
           ]),
