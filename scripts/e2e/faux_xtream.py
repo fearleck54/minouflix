@@ -63,7 +63,7 @@ def api(q, port):
     if a == 'get_series_info':
         sid = int(q.get('series_id', 500))
         return {'info': {'plot': 'Résumé d’essai de la série.', 'genre': 'Comédie', 'releaseDate': '1960-01-01'},
-                'episodes': {str(s): [{'id': str(sid * 100 + s * 20 + e), 'title': 'Épisode %d' % e, 'container_extension': 'avi' if s == 2 else 'mp4', 'season': s, 'episode_num': e} for e in range(1, 6)] for s in (1, 2)}}
+                'episodes': {str(s): [{'id': str(sid * 100 + s * 20 + e), 'title': 'Épisode %d' % e, 'container_extension': 'avi' if s == 1 else 'mp4', 'season': s, 'episode_num': e} for e in range(1, 6)] for s in (1, 2)}}
     if a == 'get_short_epg':
         i = int(q.get('stream_id', 900)) - 900
         return {'epg_listings': [{'start_timestamp': str(s), 'stop_timestamp': str(e), 'title': base64.b64encode(t.encode()).decode()} for s, e, t in programmes(i) if e > now][:3]}
@@ -88,7 +88,7 @@ def segments():
 LIVE_LIST, SEGS = segments()
 
 def vieux_format():
-    """la saison 2 est en AVI XviD (images B, son MP3), comme les vieilles séries de certains abonnements"""
+    """la saison 1 est en AVI XviD (images B, son MP3), comme les vieilles séries de certains abonnements"""
     d = tempfile.mkdtemp()
     open(d + '/film.mp4', 'wb').write(video)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', d + '/film.mp4', '-c:v', 'mpeg4', '-vtag', 'XVID', '-bf', '2', '-q:v', '4', '-r', '25', '-c:a', 'libmp3lame', '-b:a', '128k', d + '/film.avi'], check=True)
