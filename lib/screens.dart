@@ -794,7 +794,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Plus tard')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mettre à jour'))],
       ),
     );
-    if (go == true) await launchUrl(Uri.parse('$kUpdateBase/MinouFlix.apk'), mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (go == true) await launchUrl(Uri.parse('$kUpdateBase/MinouFlix-$b.apk'), mode: LaunchMode.externalApplication).catchError((_) => false);
   }
 
   /// retour dans l'appli (ou depuis le lecteur) : on récupère la reprise faite sur un autre appareil
@@ -2884,7 +2884,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
     if (await _confirm('Nouvelle version disponible', 'MinouFlix peut être mis à jour (version $b).', 'Mettre à jour')) {
-      await launchUrl(Uri.parse('$kUpdateBase/MinouFlix.apk'), mode: LaunchMode.externalApplication).catchError((_) => false);
+      await launchUrl(Uri.parse('$kUpdateBase/MinouFlix-$b.apk'), mode: LaunchMode.externalApplication).catchError((_) => false);
     }
   }
 
@@ -5741,6 +5741,16 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted && _afterOn ? _afterNodes.first.requestFocus() : null);
   }
 
+  /// film terminé sans rien à proposer : retour à la fiche plutôt qu'un écran noir en pause
+  void _filmEnd() {
+    _showAfter();
+    if (!mounted || _afterOn || _prog?.kind != 'vod' || widget.next.isNotEmpty || ModalRoute.of(context)?.isCurrent != true) return;
+    final Duration d = player.state.duration, p = player.state.position;
+    if (d <= Duration.zero || p < d * 0.9) return;
+    _save();
+    Navigator.pop(context);
+  }
+
   void _closeAfter() {
     setState(() => _afterOn = false);
     _main.requestFocus();
@@ -6158,7 +6168,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     });
     _endSub = player.stream.completed.listen((c) {
       if (c && _live) _failed('Le direct s\'est interrompu.');     // un direct ne « finit » pas : c'est une coupure
-      if (c && !_live) _showAfter();
+      if (c && !_live) _filmEnd();
     });
     _posSub = player.stream.position.distinct((a, b) => a.inSeconds == b.inSeconds).listen(_onPos);
     Connect.inPlayer = true;

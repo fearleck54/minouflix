@@ -54,7 +54,7 @@ class _AppFieldState extends State<AppField> {
     final label = widget.decoration.labelText ?? widget.decoration.hintText ?? '';
     final r = await appDialog<String>(
       context: context,
-      builder: (_) => TvKeyboard(initial: widget.controller.text, title: label, obscure: widget.obscureText, numeric: widget.keyboardType == TextInputType.number, max: widget.maxLength),
+      builder: (_) => TvKeyboard(initial: widget.controller.text, title: label, obscure: widget.obscureText, numeric: widget.keyboardType == TextInputType.number, url: widget.keyboardType == TextInputType.url, max: widget.maxLength),
     );
     if (r == null || !mounted) return;
     widget.controller.text = r;
@@ -114,9 +114,9 @@ class _AppFieldState extends State<AppField> {
 /// clavier de salon : touches larges, navigation à la télécommande
 class TvKeyboard extends StatefulWidget {
   final String initial, title;
-  final bool obscure, numeric;
+  final bool obscure, numeric, url;
   final int? max;
-  const TvKeyboard({super.key, this.initial = '', this.title = '', this.obscure = false, this.numeric = false, this.max});
+  const TvKeyboard({super.key, this.initial = '', this.title = '', this.obscure = false, this.numeric = false, this.url = false, this.max});
   @override
   State<TvKeyboard> createState() => _TvKeyboardState();
 }
@@ -124,13 +124,14 @@ class TvKeyboard extends StatefulWidget {
 class _TvKeyboardState extends State<TvKeyboard> {
   late String t = widget.initial;
   late int cur = widget.initial.characters.length;      // position du curseur (en caractères) : ◀ ▶ pour corriger une faute au milieu du mot
-  bool shift = false;
+  bool shift = false, symbols = false;
   final _nodes = <(int, int), FocusNode>{};
 
   static const _digits = '1234567890';
   static const _azerty = ['azertyuiop', 'qsdfghjklm', 'wxcvbn'];
   static const _qwerty = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-  static const _sym = ".,@-_/:?=&'!";
+  static const _symbols = ['.,@-_/:?=&', '\'!#%+*();\$', '"<>[]|~'];
+  static const _urlParts = ['http://', 'https://', '.com', ':8080'];
 
   void _add(String c, {bool raw = false}) {
     if (widget.max != null && t.length >= widget.max!) return;
@@ -142,6 +143,17 @@ class _TvKeyboardState extends State<TvKeyboard> {
       if (shift) shift = false;
     });
   }
+
+  void _insert(String text) {
+    for (final c in text.split('')) {
+      _add(c, raw: true);
+    }
+  }
+
+  void _clear() => setState(() {
+        t = '';
+        cur = 0;
+      });
 
   void _move(int d) => setState(() => cur = (cur + d).clamp(0, t.characters.length));
 
@@ -163,31 +175,44 @@ class _TvKeyboardState extends State<TvKeyboard> {
     });
   }
 
+  static const _okFill = Color(0xFF3B6FE0);
+
+  /// dessin d'une touche : elle devient blanche quand elle est sélectionnée, bien visible du canapé
+  Widget _face(String label, {double height = 44, double size = 20, Color? fill, IconData? icon}) => Builder(builder: (ctx) {
+        final on = Focus.of(ctx).hasFocus;
+        final fg = on ? const Color(0xFF111114) : Colors.white;
+        return Container(
+          height: height,
+          alignment: Alignment.center,
+          color: on ? Colors.white : (fill ?? const Color(0x1FFFFFFF)),
+          child: icon != null ? Icon(icon, size: size + 2, color: fg) : Text(label, maxLines: 1, style: T(size, w: 600, color: fg)),
+        );
+      });
+
   /// r / c / n : rangée, colonne et nombre de touches de la rangée ; à gauche de la 1re touche on arrive sur la dernière, à droite de la dernière sur la 1re
-  Widget _key(String label, VoidCallback onTap, {int flex = 1, bool autofocus = false, Color? fill, IconData? icon, int r = -1, int c = 0, int n = 1}) {
-    final node = r >= 0 ? _nodes.putIfAbsent((r, c), () => FocusNode(debugLabel: 'k$r.$c')) : null;
+  Widget _key(String label, VoidCallback onTap, {int flex = 2, bool autofocus = false, Color? fill, IconData? icon, double size = 20, VoidCallback? onLong, required int r, required int c, required int n}) {
+    final node = _nodes.putIfAbsent((r, c), () => FocusNode(debugLabel: 'k$r.$c'));
     final card = FocusCard(
-      radius: 10,
+      radius: 12,
       autofocus: autofocus,
       focusNode: node,
       onTap: onTap,
-      onLeftEdge: r >= 0 && n > 1 && c == 0 ? () => _nodes[(r, n - 1)]?.requestFocus() : null,
-      onRightEdge: r >= 0 && n > 1 && c == n - 1 ? () => _nodes[(r, 0)]?.requestFocus() : null,
-      child: Container(
-        height: 44,
-        alignment: Alignment.center,
-        color: fill ?? const Color(0x1FFFFFFF),
-        child: icon != null ? Icon(icon, size: 22, color: Colors.white) : mat.Text(label, style: T(19, w: 600)),
-      ),
+      onLong: onLong,
+      onLeftEdge: n > 1 && c == 0 ? () => _nodes[(r, n - 1)]?.requestFocus() : null,
+      onRightEdge: n > 1 && c == n - 1 ? () => _nodes[(r, 0)]?.requestFocus() : null,
+      child: _face(label, fill: fill, icon: icon, size: size),
     );
     return Expanded(flex: flex, child: Padding(padding: const EdgeInsets.all(2.5), child: card));
   }
 
-  Widget _row(String keys, {int pad = 0, bool first = false, int r = -1}) => Row(children: [
-        if (pad > 0) Spacer(flex: pad),
-        for (final (i, c) in keys.split('').indexed) _key(shift ? c.toUpperCase() : c, () => _add(c), flex: 2, autofocus: first && i == 0, r: r, c: i, n: keys.length),
-        if (pad > 0) Spacer(flex: pad),
-      ]);
+  Widget _row(String keys, {bool first = false, required int r}) {
+    final pad = 10 - keys.length;      // rangée de 9 : centrée sous celle de 10
+    return Row(children: [
+      if (pad > 0) Spacer(flex: pad),
+      for (final (i, c) in keys.split('').indexed) _key(shift ? c.toUpperCase() : c, () => _add(c), autofocus: first && i == 0, r: r, c: i, n: keys.length),
+      if (pad > 0) Spacer(flex: pad),
+    ]);
+  }
 
   /// pavé numérique comme sur un téléphone : 1-2-3 / 4-5-6 / 7-8-9 / effacer-0-OK
   Widget _pad() {
@@ -198,7 +223,7 @@ class _TvKeyboardState extends State<TvKeyboard> {
               radius: 18,
               autofocus: focus,
               onTap: onTap,
-              child: Container(height: 62, alignment: Alignment.center, color: fill ?? const Color(0x1FFFFFFF), child: icon != null ? Icon(icon, size: 26, color: Colors.white) : mat.Text(label, style: T(28, w: 600))),
+              child: _face(label, height: 62, size: 28, fill: fill, icon: icon),
             ),
           ),
         );
@@ -227,7 +252,7 @@ class _TvKeyboardState extends State<TvKeyboard> {
             Row(children: [
               k('', _del, icon: Icons.backspace_outlined),
               k('0', () => _add('0')),
-              k('OK', () { if (mounted) Navigator.pop(context, t); }, fill: const Color(0xFF3B6FE0)),
+              k('OK', () { if (mounted) Navigator.pop(context, t); }, fill: _okFill),
             ]),
             TextButton(onPressed: () { if (mounted) Navigator.pop(context); }, child: mat.Text(L.en ? 'Cancel' : 'Annuler', style: T(15, w: 600, color: kMut))),
           ]),
@@ -251,6 +276,19 @@ class _TvKeyboardState extends State<TvKeyboard> {
             if (mounted) Navigator.pop(context, t);
             return KeyEventResult.handled;
           }
+          // touches média de la télécommande : raccourcis (effacer, espace, valider)
+          if (k == LogicalKeyboardKey.mediaRewind) {
+            _del();
+            return KeyEventResult.handled;
+          }
+          if (k == LogicalKeyboardKey.mediaFastForward && !widget.numeric) {
+            _add(' ');
+            return KeyEventResult.handled;
+          }
+          if ((k == LogicalKeyboardKey.mediaPlayPause || k == LogicalKeyboardKey.mediaPlay) && e is KeyDownEvent) {
+            if (mounted) Navigator.pop(context, t);
+            return KeyEventResult.handled;
+          }
           final ch = e.character;
           if (ch != null && ch.length == 1 && ch.codeUnitAt(0) >= 32 && ch.codeUnitAt(0) != 127 && !(widget.numeric && !'0123456789'.contains(ch))) {
             _add(ch, raw: true);
@@ -261,57 +299,78 @@ class _TvKeyboardState extends State<TvKeyboard> {
         child: child,
       );
 
+  /// texte saisi avec son curseur ; une adresse longue défile pour garder le curseur en vue
+  Widget _fieldBox() {
+    final raw = widget.obscure ? '•' * t.characters.length : t;
+    final ch = raw.characters;
+    final at = cur.clamp(0, ch.length);
+    final st = T(24, w: 500);
+    return Container(
+      height: 54,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x26FFFFFF))),
+      child: Row(children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: at > ch.length / 2,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                mat.Text(ch.take(at).toString(), style: st),
+                Container(width: 2.5, height: 28, color: kAccent),
+                mat.Text(ch.skip(at).toString(), style: st),
+              ]),
+            ),
+          ),
+        ),
+        if (widget.max != null && widget.max! > 20) mat.Text('${t.characters.length}/${widget.max}', style: T(13, color: kMut)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => _physical(_build(context));
 
   Widget _build(BuildContext context) {
     if (widget.numeric) return _pad();
-    final rows = L.azerty ? _azerty : _qwerty;
-    final raw = widget.obscure ? '•' * t.characters.length : t;
-    final at = cur.clamp(0, raw.characters.length);
-    final shown = raw.characters.take(at).toString() + '▏' + raw.characters.skip(at).toString();
+    final rows = symbols ? _symbols : (L.azerty ? _azerty : _qwerty);
+    const soft = Color(0x12FFFFFF);      // touches d'action : plus discrètes que les lettres
     return Dialog(
-      backgroundColor: kBg2,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: const Color(0xF5141418),
+      alignment: Alignment.bottomCenter,
+      insetPadding: const EdgeInsets.fromLTRB(40, 12, 40, 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: const BorderSide(color: Color(0x1FFFFFFF))),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (widget.title.isNotEmpty) Align(alignment: Alignment.centerLeft, child: Text(widget.title, style: T(14, w: 600, color: kMut))),
-            const SizedBox(height: 6),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(12)),
-              child: mat.Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: T(21, w: 500)),
-            ),
+            if (widget.title.isNotEmpty) Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 4, bottom: 6), child: Text(widget.title, style: T(14, w: 600, color: kMut)))),
+            _fieldBox(),
             const SizedBox(height: 8),
+            if (widget.url) Row(children: [for (final (i, s) in _urlParts.indexed) _key(s, () => _insert(s), fill: soft, size: 16, r: 5, c: i, n: _urlParts.length)]),
             _row(_digits, r: 0),
-            ...[
-              _row(rows[0], first: true, r: 1),
-              _row(rows[1], pad: 10 - rows[1].length, r: 2),
-              _row(rows[2], pad: 10 - rows[2].length, r: 3),
-              _row(_sym, pad: 0, r: 4),
-            ],
+            _row(rows[0], first: true, r: 1),
+            _row(rows[1], r: 2),
             Row(children: [
-              _key('', () => setState(() => shift = !shift), flex: 3, icon: shift ? CupertinoIconsFallback.shiftOn : CupertinoIconsFallback.shiftOff, fill: shift ? const Color(0x59FFFFFF) : null, r: 5, c: 0, n: 7),
-              _key('', () => _move(-1), flex: 2, icon: Icons.chevron_left, r: 5, c: 1, n: 7),
-              _key('', () => _move(1), flex: 2, icon: Icons.chevron_right, r: 5, c: 2, n: 7),
-              _key(L.en ? 'space' : 'espace', () => _add(' '), flex: 6, r: 5, c: 3, n: 7),
-              _key('', _del, flex: 3, icon: Icons.backspace_outlined, r: 5, c: 4, n: 7),
-              _key(L.en ? 'Cancel' : 'Annuler', () { if (mounted) Navigator.pop(context); }, flex: 4, r: 5, c: 5, n: 7),
-              _key('OK', () { if (mounted) Navigator.pop(context, t); }, flex: 4, fill: const Color(0xFF3B6FE0), r: 5, c: 6, n: 7),
+              _key('', () => setState(() => shift = !shift), flex: 3, icon: shift ? Icons.keyboard_capslock_rounded : Icons.arrow_upward_rounded, fill: shift ? const Color(0x59FFFFFF) : soft, r: 3, c: 0, n: 9),
+              for (final (i, c) in rows[2].split('').indexed) _key(shift ? c.toUpperCase() : c, () => _add(c), r: 3, c: i + 1, n: 9),
+              _key('', _del, flex: 3, icon: Icons.backspace_outlined, fill: soft, onLong: _clear, r: 3, c: 8, n: 9),
             ]),
+            Row(children: [
+              _key(symbols ? 'abc' : '#+=', () => setState(() => symbols = !symbols), flex: 3, fill: soft, size: 17, r: 4, c: 0, n: 5),
+              _key('', () => _move(-1), icon: Icons.chevron_left, fill: soft, r: 4, c: 1, n: 5),
+              _key('', () => _move(1), icon: Icons.chevron_right, fill: soft, r: 4, c: 2, n: 5),
+              _key('Espace', () => _add(' '), flex: 8, size: 17, r: 4, c: 3, n: 5),
+              _key('OK', () { if (mounted) Navigator.pop(context, t); }, flex: 5, fill: _okFill, r: 4, c: 4, n: 5),
+            ]),
+            const SizedBox(height: 6),
+            Text('Retour : fermer   ·   ⏪ effacer   ·   ⏩ espace   ·   ⏯ valider', maxLines: 1, style: T(12, color: kMut)),
           ]),
         ),
       ),
     );
   }
-}
-
-class CupertinoIconsFallback {
-  static const shiftOff = Icons.arrow_upward_rounded;
-  static const shiftOn = Icons.keyboard_capslock_rounded;
 }

@@ -193,7 +193,7 @@ class Xtream {
           ? 'Le fournisseur refuse la connexion : ton abonnement est probablement utilisé sur un autre appareil (un seul écran à la fois). Arrête la lecture là-bas, puis réessaie. Si aucun autre appareil ne lit : sur iPhone, désactive le Relais privé iCloud (Réglages › ton nom › iCloud) et tout VPN.'
           : 'Le fournisseur refuse la connexion : ton abonnement est probablement utilisé sur un autre appareil (un seul écran à la fois). Arrête la lecture là-bas, puis réessaie. Si aucun autre appareil ne lit, désactive tout VPN.');
     }
-    throw XtreamError('Serveur injoignable (${last.runtimeType}${d.length > 8 ? ' : ${d.substring(0, d.length > 110 ? 110 : d.length)}' : ''}) : vérifie l\'adresse du serveur et ta connexion Internet.');
+    throw XtreamError('Serveur injoignable : vérifie l\'adresse du serveur et ta connexion Internet.');
   }
 
   // ---- source « playlist M3U » : même interface que Xtream, les flux sont des adresses directes (portées par Item.ext)
