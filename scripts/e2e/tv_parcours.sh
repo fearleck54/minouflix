@@ -21,6 +21,7 @@ for t in $1; do
     right) adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.6;;
     ok) adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 1;;
     enter) adb shell input keyevent KEYCODE_ENTER; sleep 1;;
+    key:*) adb shell input keyevent "KEYCODE_${t#key:}"; sleep 1;;
     back) adb shell input keyevent KEYCODE_BACK; sleep 1;;
     home) adb shell input keyevent KEYCODE_HOME; sleep 1;;
     menu) adb shell input keyevent KEYCODE_MENU; sleep 1;;
