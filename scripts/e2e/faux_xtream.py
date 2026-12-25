@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Faux abonnement Xtream pour les essais sur émulateur (films, séries, direct, guide). Vidéos libres, identifiants fictifs : essai / essai."""
-import base64, json, os, re, time, urllib.request
+import base64, json, os, re, subprocess, tempfile, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs, urljoin
+from urllib.parse import urlparse, parse_qs
 
 FILM = 'https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4'      # 52 s : la fin du film se teste vite
-HLS = 'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8'
 def fetch(url, n=5):
     for k in range(n):
         try:
@@ -78,10 +77,15 @@ def xmltv():
         out += ['<programme start="%s" stop="%s" channel="c%d"><title>%s</title></programme>' % (d(s), d(e), i, t) for s, e, t in programmes(i)]
     return ''.join(out) + '</tv>'
 
-def master():
-    txt = fetch(HLS).decode()
-    lines = [re.sub(r'URI="([^"]+)"', lambda m: 'URI="%s"' % urljoin(HLS, m.group(1)), l) if l.startswith('#') else (urljoin(HLS, l) if l else l) for l in txt.split('\n')]
-    return '\n'.join(lines)
+def segments():
+    """le direct, en HTTP simple comme chez la plupart des fournisseurs : la vidéo d'essai découpée en morceaux"""
+    d = tempfile.mkdtemp()
+    open(d + '/film.mp4', 'wb').write(video)
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', d + '/film.mp4', '-c', 'copy', '-f', 'hls', '-hls_time', '4', '-hls_playlist_type', 'vod', d + '/direct.m3u8'], check=True)
+    txt = re.sub(r'^(direct\d+\.ts)$', r'/seg/\1', open(d + '/direct.m3u8').read(), flags=re.M)
+    return txt.encode(), {'/seg/' + f: open(d + '/' + f, 'rb').read() for f in os.listdir(d) if f.endswith('.ts')}
+
+LIVE_LIST, SEGS = segments()
 
 class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
@@ -111,7 +115,9 @@ class H(BaseHTTPRequestHandler):
                     return self.send(video[a:b + 1], 'video/mp4', 206, [('Accept-Ranges', 'bytes'), ('Content-Range', 'bytes %d-%d/%d' % (a, min(b, len(video) - 1), len(video)))])
                 return self.send(video, 'video/mp4', extra=[('Accept-Ranges', 'bytes')])
             if u.path.startswith('/live/'):
-                return self.send(master().encode(), 'application/vnd.apple.mpegurl')
+                return self.send(LIVE_LIST, 'application/vnd.apple.mpegurl')
+            if u.path in SEGS:
+                return self.send(SEGS[u.path], 'video/mp2t')
             self.send(b'', 'text/plain', 404)
         except (BrokenPipeError, ConnectionResetError):
             pass
