@@ -5800,6 +5800,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   final List<FocusNode> _afterNodes = List.generate(4, (_) => FocusNode());
 
   void _showAfter() {
+    Journal.add('TRACE fin : n=${widget.after.length} rich=${Perf.rich} prog=${_prog?.kind} next=${widget.next.length} d=${player.state.duration} p=${player.state.position}');
     if (!mounted || _afterOn || widget.after.isEmpty || !Perf.rich || _prog?.kind != 'vod' || widget.next.isNotEmpty) return;
     final Duration d = player.state.duration, p = player.state.position;
     if (d <= Duration.zero || p < d * 0.9) return;      // flux coupé en route : ce n'est pas la fin du film
