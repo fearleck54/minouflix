@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minouflix/apres.dart';
 import 'package:minouflix/l10n.dart';
@@ -32,6 +33,27 @@ void main() {
     await t.pumpAndSettle();
     expect(mounts, 1);
     expect(find.byType(_Probe), findsOneWidget);
+  });
+
+  testWidgets('fin de film, télécommande : de « Fermer », la flèche haut revient sur une affiche, jamais sur le lecteur', (t) async {
+    Device.tv = true;
+    t.view.physicalSize = const Size(1920, 1080);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    final items = [for (var i = 1; i <= 3; i++) Item(i, 'Film $i', '', 'mp4', '1', Kind.vod)];
+    final nodes = List.generate(4, (_) => FocusNode());
+    final player = FocusNode();
+    Item? picked;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Focus(focusNode: player, autofocus: true, child: SizedBox.expand(child: AfterWatch(items: items, nodes: nodes, onPick: (i) => picked = i, onClose: () {}))))));
+    nodes[3].requestFocus();
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await t.pump(const Duration(seconds: 1));
+    expect(player.hasPrimaryFocus, isFalse);
+    expect(nodes.take(3).any((f) => f.hasPrimaryFocus), isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.select);
+    await t.pump(const Duration(seconds: 1));
+    expect(picked, isNotNull);
   });
 
   testWidgets('fin de film : trois titres et « Fermer », rien ne se lance seul', (t) async {

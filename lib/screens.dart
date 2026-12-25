@@ -6640,7 +6640,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       } else if (k == LogicalKeyboardKey.arrowDown) {
         _afterNodes[n].requestFocus();
       } else if (k == LogicalKeyboardKey.arrowUp) {
-        _afterNodes.first.requestFocus();
+        if (at < 0 || at >= n) _afterNodes.first.requestFocus();
       } else {
         return KeyEventResult.ignored;      // Retour quitte le lecteur normalement
       }

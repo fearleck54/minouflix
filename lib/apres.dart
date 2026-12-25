@@ -62,7 +62,8 @@ class AfterWatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final w = (size.height * 0.26).clamp(96.0, 190.0);
-    return ColoredBox(
+    // portée propre : les flèches ne sortent jamais de cet écran (sinon la sélection partait sur le lecteur, invisible)
+    return FocusScope(child: ColoredBox(
       color: const Color(0xD9000000),
       child: Center(
         child: FittedBox(
@@ -82,6 +83,6 @@ class AfterWatch extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
