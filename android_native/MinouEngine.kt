@@ -106,17 +106,21 @@ class MinouEngine(private val ctx: Context, messenger: BinaryMessenger, registry
 
     /** la surface vidéo : fond noir, image centrée au bon format (les bandes noires restent noires) */
     private inner class Host(c: Context) : PlatformView {
+        // chaque écran garde SA vue : au changement d'épisode, l'ancien se ferme après la création du nouveau et ne doit pas l'effacer
+        private val own: FrameLayout
+        private val surface: SurfaceView
         init {
             val s = SurfaceView(c); s.isFocusable = false; s.isFocusableInTouchMode = false
             val a = AspectRatioFrameLayout(c).apply { resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; addView(s, ViewGroup.LayoutParams(-1, -1)) }
             val f = FrameLayout(c).apply { setBackgroundColor(0xFF000000.toInt()); isFocusable = false; addView(a, FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER)) }
+            own = f; surface = s
             sv = s; aspect = a; frame = f
             f.keepScreenOn = true
             android.util.Log.i("MinouEngine", "vue vidéo créée (${android.os.SystemClock.uptimeMillis() % 100000} ms)")
             p?.setVideoSurfaceView(s)
         }
-        override fun getView(): View = frame!!
-        override fun dispose() { p?.clearVideoSurfaceView(sv); frame = null; aspect = null; sv = null }
+        override fun getView(): View = own
+        override fun dispose() { p?.clearVideoSurfaceView(surface); if (sv === surface) { frame = null; aspect = null; sv = null } }
     }
 
     private fun ev(m: Map<String, Any?>) { if (m["t"] != "p") android.util.Log.i("MinouEngine", m.toString().take(300)); h.post { ch.invokeMethod("ev", m) } }
