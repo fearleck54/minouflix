@@ -35,7 +35,7 @@ List<(String, List<String>, String)> qualityLevels(bool tv) => [
         [
           // télé : lignes aussi courtes que celles du Standard, pour que les 3 cartes gardent la même taille de texte
           if (tv) ...[
-            'Zoom fort, halo et reflet',
+            'Zoom fort et halo',
             'Affiches voisines assombries',
             'Grand visuel animé en HD',
             'Écran de pause, cascades',

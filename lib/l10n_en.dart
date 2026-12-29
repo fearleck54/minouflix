@@ -803,7 +803,7 @@ const Map<String, String> kEn = {
   'Accueil : petite affiche, fond uni': 'Home: small poster, plain background',
   'Zoom sur la sélection': 'Zoom on the selection',
   'Rangées et épisodes qui glissent': 'Rows and episodes glide',
-  'Zoom fort, halo et reflet': 'Big zoom, glow, sweep',
+  'Zoom fort et halo': 'Big zoom and glow',
   'Affiches voisines assombries': 'Side posters dimmed',
   'Grand visuel animé en HD': 'Big animated HD art',
   'Léger': 'Light',

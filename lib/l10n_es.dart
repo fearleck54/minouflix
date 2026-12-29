@@ -803,7 +803,7 @@ const Map<String, String> kEs = {
   'Accueil : petite affiche, fond uni': 'Inicio: póster pequeño, fondo liso',
   'Zoom sur la sélection': 'Zoom en la selección',
   'Rangées et épisodes qui glissent': 'Filas y episodios que se deslizan',
-  'Zoom fort, halo et reflet': 'Zoom intenso, halo y reflejo',
+  'Zoom fort et halo': 'Zoom intenso y halo',
   'Affiches voisines assombries': 'Pósteres vecinos atenuados',
   'Grand visuel animé en HD': 'Imagen grande animada en HD',
   'Léger': 'Ligero',

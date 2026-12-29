@@ -803,7 +803,7 @@ const Map<String, String> kDe = {
   'Accueil : petite affiche, fond uni': 'Start: kleines Poster, schlichter Hintergrund',
   'Zoom sur la sélection': 'Zoom auf die Auswahl',
   'Rangées et épisodes qui glissent': 'Reihen und Folgen gleiten',
-  'Zoom fort, halo et reflet': 'Starker Zoom und Leuchten',
+  'Zoom fort et halo': 'Starker Zoom und Leuchten',
   'Affiches voisines assombries': 'Nachbarn abgedunkelt',
   'Grand visuel animé en HD': 'Großes Bild, animiert',
   'Léger': 'Leicht',

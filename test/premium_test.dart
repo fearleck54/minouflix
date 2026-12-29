@@ -56,14 +56,6 @@ void main() {
     expect(find.byKey(const ValueKey('c')), findsOneWidget);
   });
 
-  testWidgets('Reflet : il traverse l\'affiche une fois puis disparaît', (t) async {
-    await t.pumpWidget(const MaterialApp(home: Center(child: SizedBox(width: 120, height: 180, child: Sheen()))));
-    await t.pump(const Duration(milliseconds: 500));
-    expect(find.descendant(of: find.byType(Sheen), matching: find.byType(DecoratedBox)), findsOneWidget);
-    await t.pump(const Duration(seconds: 1));
-    expect(find.descendant(of: find.byType(Sheen), matching: find.byType(DecoratedBox)), findsNothing);
-  });
-
   testWidgets('Écran de pause : seulement après quelques secondes de pause, commandes masquées ; la reprise le retire', (t) async {
     final playing = StreamController<bool>.broadcast();
     addTearDown(playing.close);

@@ -334,24 +334,3 @@ class _PauseScreenState extends State<PauseScreen> {
     );
   }
 }
-
-/// reflet de lumière qui traverse une fois l'affiche sélectionnée (éclairage des affiches façon Apple TV), puis disparaît
-class Sheen extends StatelessWidget {
-  const Sheen({super.key});
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 950),
-        curve: const Interval(0.15, 1, curve: Curves.easeInOutCubic),
-        builder: (_, v, __) {
-          if (v >= 1) return const SizedBox.shrink();
-          final m = -1.7 + 3.4 * v;      // milieu du reflet, du coin haut gauche au coin bas droit
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(begin: Alignment(m - 1, m - 1), end: Alignment(m + 1, m + 1), stops: const [0.38, 0.5, 0.62], colors: const [Color(0x00FFFFFF), Color(0x40FFFFFF), Color(0x00FFFFFF)]),
-            ),
-            child: const SizedBox.expand(),
-          );
-        },
-      );
-}

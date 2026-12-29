@@ -105,8 +105,6 @@ class _FocusCardState extends State<FocusCard> {
   Color? _halo;
   bool _large = false;      // télé : élément très large, pas de zoom (il déborderait)
   static bool _repeat = false;      // touche maintenue : défilement immédiat, la sélection ne doit pas le dépasser
-  int _sweeps = 0;      // Premium (télé) : reflet qui traverse l'affiche à chaque arrivée de la sélection
-  bool get _sweep => Perf.rich && Device.tv && widget.glow.isNotEmpty && widget.ring;
   @override
   void didUpdateWidget(FocusCard old) {
     super.didUpdateWidget(old);
@@ -408,7 +406,6 @@ class _FocusCardState extends State<FocusCard> {
           setState(() {
             focused = f;
             if (f) _large = Device.tv && (context.size?.width ?? 0) > 420;
-            if (f && _sweep) _sweeps++;
           });
           if (f) {
             _current = this;
@@ -492,8 +489,6 @@ class _FocusCardState extends State<FocusCard> {
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: widget.ring && widget.ringColor != Colors.white ? Border.all(color: focused ? Colors.white : const Color(0x00FFFFFF), width: 3, strokeAlign: BorderSide.strokeAlignOutside) : (cine ? Border.all(color: focused ? const Color(0x4DFFFFFF) : const Color(0x00FFFFFF), width: 4, strokeAlign: BorderSide.strokeAlignOutside) : null), boxShadow: Perf.rich && focused && widget.glow.isNotEmpty ? [BoxShadow(color: (_halo ?? Colors.white).withOpacity(0.75), blurRadius: 30, spreadRadius: 2), const BoxShadow(color: Color(0xCC000000), blurRadius: 24, offset: Offset(0, 16))] : null),
               child: Stack(fit: StackFit.passthrough, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(widget.radius), clipBehavior: Perf.lite ? Clip.hardEdge : Clip.antiAlias, child: RepaintBoundary(child: widget.child)),
-                if (focused && _sweep && !MediaQuery.of(context).disableAnimations)
-                  Positioned.fill(child: IgnorePointer(child: ClipRRect(borderRadius: BorderRadius.circular(widget.radius), child: Sheen(key: ValueKey(_sweeps))))),
                 if (widget.ring && focused)
                   Positioned.fill(
                     child: IgnorePointer(
