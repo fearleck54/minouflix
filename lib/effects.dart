@@ -30,9 +30,9 @@ class _KenBurnsState extends State<KenBurns> with SingleTickerProviderStateMixin
       _c?.stop();
       return widget.child;
     }
-    final c = _c ??= AnimationController(vsync: this, duration: const Duration(seconds: 22));
+    final c = _c ??= AnimationController(vsync: this, duration: const Duration(seconds: 18));
     if (!c.isAnimating) c.repeat(reverse: true);
-    return ScaleTransition(scale: Tween<double>(begin: 1.0, end: 1.09).animate(c), child: RepaintBoundary(child: widget.child));
+    return ScaleTransition(scale: Tween<double>(begin: 1.0, end: 1.12).animate(c), child: RepaintBoundary(child: widget.child));
   }
 }
 

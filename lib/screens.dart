@@ -3102,7 +3102,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           await L.set(v);
           Tmdb.reset();
         }, flags: true, nativeNames: true, foot: 'Change la langue de l\'appli, des fiches et du clavier de la télé.')),
-        if (Perf.android) _row(CupertinoIcons.wand_stars, const Color(0xFF5B8CFF), 'Qualité d\'affichage', value: kQualityNames[Perf.level.index], chevron: true, onTap: () async {
+        if (Perf.android) _row(CupertinoIcons.wand_stars, const Color(0xFF5B8CFF), 'Animations', value: kQualityNames[Perf.level.index], chevron: true, onTap: () async {
           await Navigator.push(context, softRoute((_) => const QualityScreen()));
           if (mounted) setState(() {});
         }),

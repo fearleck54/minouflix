@@ -103,6 +103,8 @@ class FocusCard extends StatefulWidget {
 class _FocusCardState extends State<FocusCard> {
   bool focused = false, pressed = false, _long = false, _down = false;
   Color? _halo;
+  bool _large = false;      // télé : élément très large, pas de zoom (il déborderait)
+  static bool _repeat = false;      // touche maintenue : défilement immédiat, la sélection ne doit pas le dépasser
   int _sweeps = 0;      // Premium (télé) : reflet qui traverse l'affiche à chaque arrivée de la sélection
   bool get _sweep => Perf.rich && Device.tv && widget.glow.isNotEmpty && widget.ring;
   @override
@@ -234,7 +236,13 @@ class _FocusCardState extends State<FocusCard> {
         if (TvCinema.of(context) != null) {
           // accueil cinéma : l'élément reste à gauche et la rangée reste sous le visuel ; c'est le contenu qui glisse
           final t = (pos.pixels + (horiz ? o.dx - 20 : o.dy - kCinemaHead)).clamp(pos.minScrollExtent, pos.maxScrollExtent).toDouble();
-          if ((t - pos.pixels).abs() > 1) pos.animateTo(t, duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
+          if ((t - pos.pixels).abs() > 1) {
+            if (Perf.lite) {
+              pos.jumpTo(t);
+            } else {
+              pos.animateTo(t, duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
+            }
+          }
           return true;
         }
         final top = horiz ? o.dx : o.dy, len = horiz ? me.size.width : me.size.height, vpLen = horiz ? vp.size.width : vp.size.height;
@@ -245,7 +253,7 @@ class _FocusCardState extends State<FocusCard> {
         double target = cont < vpLen * (horiz ? 0.45 : 0.8) ? pos.minScrollExtent : (horiz ? cont - vpLen * 0.2 : cont + len / 2 - vpLen * 0.42);
         target = target.clamp(pos.minScrollExtent, pos.maxScrollExtent);
         if ((target - pos.pixels).abs() > 1) {
-          if (Perf.lite || Device.tv) {      // touche maintenue : la sélection ne doit pas dépasser le défilement
+          if (Perf.lite || (Device.tv && _repeat)) {      // touche maintenue : la sélection ne doit pas dépasser le défilement
             pos.jumpTo(target);
           } else {
             pos.animateTo(target, duration: const Duration(milliseconds: 130), curve: Curves.easeOut);
@@ -264,6 +272,7 @@ class _FocusCardState extends State<FocusCard> {
   bool _nav(KeyEvent e) {
     final k = e.logicalKey;
     if (!Device.tv || e is KeyUpEvent) return false;
+    _repeat = e is KeyRepeatEvent;
     final horiz = k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.arrowRight;
     final vert = k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.arrowDown;
     if (!horiz && !vert) return false;
@@ -389,6 +398,7 @@ class _FocusCardState extends State<FocusCard> {
   @override
   Widget build(BuildContext context) {
     final cine = TvCinema.of(context) != null;
+    final dim = !focused && widget.glow.isNotEmpty && (context.dependOnInheritedWidgetOfExactType<_RowHas>()?.notifier?.value ?? false);
     return Semantics(
         button: true,
         child: Focus(
@@ -397,6 +407,7 @@ class _FocusCardState extends State<FocusCard> {
         onFocusChange: (f) {
           setState(() {
             focused = f;
+            if (f) _large = Device.tv && (context.size?.width ?? 0) > 420;
             if (f && _sweep) _sweeps++;
           });
           if (f) {
@@ -467,13 +478,14 @@ class _FocusCardState extends State<FocusCard> {
           onTapUp: (_) => setState(() => pressed = false),
           onTapCancel: () => setState(() => pressed = false),
           child: AnimatedScale(
-            scale: pressed ? 0.955 : (focused && cine ? 1.08 : (focused && !Perf.lite && (!Device.tv || widget.glow.isNotEmpty) ? widget.focusScale : 1)),      // accueil télé : simple mise à l'échelle de l'image déjà dessinée (RepaintBoundary)
+            // Léger : rien ne bouge ; Standard : zoom sur tout (sauf les lignes larges) ; Premium : zoom fort sur les affiches
+            scale: pressed ? 0.955 : (!focused || Perf.lite ? 1 : (cine ? (Perf.rich ? 1.14 : 1.06) : (Perf.rich && widget.glow.isNotEmpty ? 1 + (widget.focusScale - 1) * 2 : (_large ? 1 : widget.focusScale)))),
             duration: Duration(milliseconds: Perf.lite ? 60 : 200),
             curve: Perf.lite ? Curves.easeOut : (pressed ? Curves.easeOut : Curves.easeOutBack),      // 09/12 : léger ressort quand on relâche
             child: AnimatedContainer(
               duration: Duration(milliseconds: Perf.lite ? 0 : 150),
               // anneau à deux tons (blanc + noir : contraste de luminosité, lisible aussi en cas de daltonisme) : visible aussi bien sur une affiche claire que sur un fond sombre
-              foregroundDecoration: widget.ring && focused ? BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: Border.all(color: widget.ringColor, width: 3)) : null,
+              foregroundDecoration: widget.ring && focused ? BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), border: Border.all(color: widget.ringColor, width: 3)) : (dim ? BoxDecoration(borderRadius: BorderRadius.circular(widget.radius), color: const Color(0x73000000)) : null),
               // liseré lumineux autour de l'anneau : un simple trait, sans flou
               // élément clair (bouton blanc) : l'anneau noir se perdait sur le fond sombre, un anneau blanc l'entoure à l'extérieur
               // le liseré reste présent (transparent) : apparu pendant l'animation, il passait à l'intérieur et faisait grossir le bouton
@@ -2806,6 +2818,10 @@ class _HomeSkelState extends State<HomeSkel> {
 
 
 /// rangée horizontale qui défile ; sur PC : flèches gauche / droite et glisser à la souris (sans cela, la dernière carte reste coupée et rien n'indique qu'il y a une suite)
+class _RowHas extends InheritedNotifier<ValueNotifier<bool>> {
+  const _RowHas({required super.notifier, required super.child});
+}
+
 class HRail extends StatefulWidget {
   final int itemCount;
   final Widget Function(BuildContext, int) itemBuilder;
@@ -2820,6 +2836,7 @@ class HRail extends StatefulWidget {
 class _HRailState extends State<HRail> {
   late final _c = ScrollController(initialScrollOffset: widget.offset ?? 0);
   bool _l = false, _r = false;
+  final _has = ValueNotifier(false);      // la sélection est dans cette rangée
 
   void _upd() {
     if (!mounted || !_c.hasClients || !_c.position.hasContentDimensions) return;
@@ -2854,6 +2871,7 @@ class _HRailState extends State<HRail> {
   @override
   void dispose() {
     _c.dispose();
+    _has.dispose();
     super.dispose();
   }
 
@@ -2892,6 +2910,7 @@ class _HRailState extends State<HRail> {
       separatorBuilder: (_, __) => SizedBox(width: widget.gap),
       itemBuilder: widget.itemBuilder,
     );
+    if (Device.tv && Perf.rich) return _RowHas(notifier: _has, child: Focus(canRequestFocus: false, skipTraversal: true, onFocusChange: (f) => _has.value = f, child: list));
     if (!isPc) return list;
     return Stack(fit: StackFit.expand, children: [
       ScrollConfiguration(behavior: ScrollConfiguration.of(context).copyWith(dragDevices: {ui.PointerDeviceKind.touch, ui.PointerDeviceKind.mouse, ui.PointerDeviceKind.trackpad, ui.PointerDeviceKind.stylus}), child: list),

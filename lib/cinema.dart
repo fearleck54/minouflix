@@ -9,7 +9,7 @@ import 'effects.dart';
 import 'l10n.dart' show L;
 import 'perf.dart';
 import 'tmdb.dart';
-import 'ui.dart' show FocusCard, T, kAccent, kBg, kMut, isDarkLogo, knownDarkLogo;
+import 'ui.dart' show FocusCard, T, kAccent, kBg, kMut, isDarkLogo, knownDarkLogo, netImage;
 import 'xtream.dart';
 
 class TvCinema extends InheritedWidget {
@@ -183,7 +183,7 @@ class _PanelState extends State<_Panel> {
     // Premium : fondu enchaîné d'un titre à l'autre, et lueur à la couleur de l'image (elle glisse d'une couleur à l'autre)
     return Stack(fit: StackFit.expand, children: [
       AnimatedSwitcher(
-        duration: const Duration(milliseconds: 450),
+        duration: const Duration(milliseconds: 700),
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,
         layoutBuilder: (cur, prev) => Stack(fit: StackFit.expand, children: [...prev, if (cur != null) cur]),
@@ -215,11 +215,18 @@ class _PanelState extends State<_Panel> {
         ].join('  ·  ');
         final title = Text(f != null && f.title.isNotEmpty ? f.title : it.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T(30, w: 850, ls: -0.03, h: 1.05));
         return Stack(fit: StackFit.expand, children: [
-          if (bg.isNotEmpty)
+          if (Perf.lite)
+            Positioned(
+              right: 48,
+              top: 20,
+              height: widget.textH - 20,
+              child: AspectRatio(aspectRatio: 2 / 3, child: ClipRRect(borderRadius: BorderRadius.circular(12), child: netImage(it.icon, it.title, item: it))),
+            )
+          else if (bg.isNotEmpty)
             Align(
               alignment: Alignment.centerRight,
               child: FractionallySizedBox(
-                widthFactor: 0.68,
+                widthFactor: Perf.rich ? 0.84 : 0.68,
                 heightFactor: 1,
                 child: Stack(fit: StackFit.expand, children: [
                   ClipRect(child: KenBurns(child: CachedNetworkImage(imageUrl: bg, fit: BoxFit.cover, alignment: Alignment.topCenter, memCacheWidth: Perf.lite ? 600 : (Perf.rich ? 1280 : 720), fadeInDuration: Duration(milliseconds: Perf.lite ? 0 : (Perf.rich ? 600 : 250)), fadeOutDuration: Duration.zero, errorWidget: (_, __, ___) => const SizedBox.shrink()))),

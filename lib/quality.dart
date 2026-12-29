@@ -14,19 +14,19 @@ List<(String, List<String>, String)> qualityLevels(bool tv) => [
       (
         'L\'essentiel : appli fluide, sans fioriture',
         [
-          'Changement de page instantané',
+          if (tv) 'Rien ne bouge' else 'Changement de page instantané',
           'Sélection encadrée, sans zoom',
-          'Visuels fixes, fonds simples',
+          if (tv) 'Accueil : petite affiche, fond uni' else 'Visuels fixes, fonds simples',
         ],
-        'Images à 60 % · cache 36 Mo · conseillé sous 1,6 Go de mémoire',
+        'Images à 60 % · cache 24 Mo · conseillé sous 1,6 Go de mémoire',
       ),
       (
         'Agréable et animé',
         [
           'Images nettes',
           'Transitions en fondu',
-          if (tv) 'Zoom léger sur la sélection' else 'L\'affiche grandit jusqu\'à la fiche',
-          if (tv) 'Les épisodes arrivent en glissant',
+          if (tv) 'Zoom sur la sélection' else 'L\'affiche grandit jusqu\'à la fiche',
+          if (tv) 'Rangées et épisodes qui glissent',
         ],
         tv ? 'Images à 100 % · cache 56 Mo · conseillé à partir de 2 Go de mémoire' : 'Images à 100 % · cache 100 Mo · conseillé à partir de 2 Go de mémoire',
       ),
@@ -35,9 +35,9 @@ List<(String, List<String>, String)> qualityLevels(bool tv) => [
         [
           // télé : lignes aussi courtes que celles du Standard, pour que les 3 cartes gardent la même taille de texte
           if (tv) ...[
-            'Tout le Standard, en HD',
-            'Accueil : logo, lueur, fondus',
-            'Halo et reflet sur l\'affiche',
+            'Zoom fort, halo et reflet',
+            'Affiches voisines assombries',
+            'Grand visuel animé en HD',
             'Écran de pause, cascades',
           ] else ...[
             'Tout le Standard, avec des images HD',
@@ -47,7 +47,7 @@ List<(String, List<String>, String)> qualityLevels(bool tv) => [
             'Écran de pause avec le titre et le résumé',
           ],
         ],
-        'Images à 125 % · cache 128 Mo · conseillé à partir de 3 Go de mémoire',
+        'Images à 125 % · cache 80 à 128 Mo · conseillé à partir de 3 Go de mémoire',
       ),
     ];
 
@@ -85,7 +85,7 @@ class QualityFirstScreen extends StatelessWidget {
               child: tv
                   ? Center(child: Padding(padding: const EdgeInsets.fromLTRB(48, 27, 48, 27), child: QualityCards(header: true, onPick: (_) => _done())))
                   : ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 24), children: [
-                      Text('Qualité d\'affichage', style: T(28, w: 800, ls: -0.02)),
+                      Text('Animations', style: T(28, w: 800, ls: -0.02)),
                       const SizedBox(height: 6),
                       Text(qualityIntro(false), style: T(14, color: kMut)),
                       const SizedBox(height: 16),
@@ -111,7 +111,7 @@ class QualityScreen extends StatelessWidget {
         policy: ReadingOrderTraversalPolicy(),
         child: tv
             ? SafeArea(child: Center(child: Padding(padding: const EdgeInsets.fromLTRB(48, 27, 48, 27), child: const QualityCards(header: true))))
-            : LargeTitle(title: 'Qualité d\'affichage', onBack: () => Navigator.pop(context), children: [
+            : LargeTitle(title: 'Animations', onBack: () => Navigator.pop(context), children: [
                 Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), child: Text(qualityIntro(false), style: T(14, color: kMut))),
                 const QualityCards(),
                 const SizedBox(height: 20),
@@ -239,7 +239,7 @@ class _QualityCardsState extends State<QualityCards> {
         width: 864,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (widget.header) ...[
-            Text('Qualité d\'affichage', textAlign: TextAlign.center, style: T(32, w: 800, ls: -0.02)),
+            Text('Animations', textAlign: TextAlign.center, style: T(32, w: 800, ls: -0.02)),
             const SizedBox(height: 6),
             Text(qualityIntro(true), textAlign: TextAlign.center, style: T(16, color: kMut)),
             const SizedBox(height: 18),

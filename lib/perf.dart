@@ -55,14 +55,14 @@ class Perf {
   }
 
   /// images décodées gardées en mémoire (Mo)
-  static int get imageCacheMb => tight ? 20 : (lite ? 36 : (hd ? 128 : (small ? 56 : 100)));
+  static int get imageCacheMb => tight ? 20 : (lite ? 24 : (hd ? 128 : (small ? (rich ? 80 : 56) : 100)));
 
   static void tuneImageCache() {
     PaintingBinding.instance.imageCache
       ..maximumSizeBytes = imageCacheMb << 20
-      ..maximumSize = tight ? 70 : (lite ? 120 : (small && !hd ? 220 : 1000));
+      ..maximumSize = tight ? 70 : (lite ? 100 : (small && !hd ? (rich ? 300 : 220) : 1000));
   }
 
   /// largeur de décodage d'une image (pixels)
-  static int img(int w) => lite ? (w * 0.6).round() : (hd ? (w * 1.25).round() : w);
+  static int img(int w) => lite ? (w * 0.6).round() : (rich && ramMb >= 1800 ? (w * 1.25).round() : w);
 }
