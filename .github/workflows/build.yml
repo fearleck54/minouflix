@@ -289,7 +289,7 @@ jobs:
           sed -i '' 's/^  android: true/  android: false/' pubspec.yaml
           dart run flutter_launcher_icons
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName MinouFlix" ios/Runner/Info.plist
-      - run: flutter build ios --release --no-codesign --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
+      - run: flutter build ios --release --no-codesign --build-name=1.0.$(grep -o 'kBuild = [0-9]*' lib/version.dart | grep -o '[0-9]*') --build-number=$(grep -o 'kBuild = [0-9]*' lib/version.dart | grep -o '[0-9]*') --dart-define=UPDATE_URL=${{ secrets.UPDATE_URL }} --dart-define=TMDB_KEY=${{ secrets.TMDB_KEY }} --dart-define=SUBDL_KEY=${{ secrets.SUBDL_KEY }}
       - name: IPA non signée (SideStore la signe à l'installation)
         run: |
           mkdir -p Payload && cp -R build/ios/iphoneos/Runner.app Payload/
