@@ -4841,9 +4841,42 @@ List<Prog> dedupCont(List<Prog> l) {
 class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
   bool get _bgAudio => !kIsWeb && Platform.isIOS && Store.flag('bg_audio', true);
 
+  bool _away = false;      // Android : appli quittée (touche Maison, écran éteint, mini-fenêtre fermée)
+  String? _pending;        // flux demandé pendant ce temps : ouvert au retour
+
+  /// Android : appli quittée = plus de son. Direct : connexion fermée ; film : pause.
+  void _leave() {
+    _away = true;
+    _watch?.cancel();
+    _exoWatch?.cancel();
+    _slowT?.cancel();
+    unawaited(Future<void>.value(_live ? player.stop() : player.pause()).catchError((_) {}));
+  }
+
+  /// retour : direct relancé, flux pas encore démarré rouvert, film laissé en pause à la même position
+  void _comeBack() {
+    if (!_away) return;
+    _away = false;
+    final next = _pending;
+    _pending = null;
+    if (_fail != null) return;
+    final notStarted = player.state.position == Duration.zero && player.state.duration == Duration.zero;
+    if (next != null || _live || notStarted) {
+      _open(next ?? (_cur.isEmpty ? widget.url : _cur));
+    } else if (Device.tv) {
+      _tvShow(focus: true);
+    }
+  }
+
   /// iPhone verrouillé : l'image est coupée (le dessin est interdit en arrière-plan), le son continue
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (!kIsWeb && Platform.isAndroid) {
+      // la mini-fenêtre du téléphone reste « inactive », jamais « paused » : elle continue de jouer
+      if (s == AppLifecycleState.paused) _leave();
+      if (s == AppLifecycleState.resumed) _comeBack();
+      return;
+    }
     if (!_bgAudio || _useExo) return;
     if (s == AppLifecycleState.paused) (player as Player).setVideoTrack(VideoTrack.no());
     if (s == AppLifecycleState.resumed) (player as Player).setVideoTrack(VideoTrack.auto());
@@ -5249,6 +5282,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   /// ouvre un flux et surveille qu'il démarre (rien au bout de 15 s = échec)
   void _open(String url) {
+    if (_away) {
+      _pending = url;
+      return;
+    }
     if (_useExo && !_live && url != widget.url && ExoEngine.prefersMpv(url)) {
       unawaited(_toMpv('format ${ExoEngine.extOf(url)}', url: url, mark: false));      // épisode suivant ou autre version dans un format que mpv lit mieux
       return;
@@ -5345,7 +5382,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   void _failed(String why) {
-    if (!mounted || _fail != null) return;
+    if (!mounted || _fail != null || _away) return;      // appli quittée : tout est repris au retour
     if (_useExo) {      // ExoPlayer n'y arrive pas sur ce fichier : mpv reprend au même endroit ; ExoPlayer reste actif pour les autres fichiers
       unawaited(_toMpv(why));
       return;
@@ -6109,13 +6146,16 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // épisode suivant lancé alors que l'appli est déjà quittée : rien ne démarre avant le retour
+    _away = !kIsWeb && Platform.isAndroid && WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused;
     if (_touch) _netT = Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_netTick()));
     Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _showTitle = false);
     });
     if (!kIsWeb && Platform.isAndroid && Device.touch) _pip.invokeMethod('arm', true).catchError((_) {});
     _tr = player.stream.tracks.listen(_applyPrefs);
-    _playSub = player.stream.playing.listen((_) {
+    _playSub = player.stream.playing.listen((bool playing) {
+      if (_away && playing) player.pause();      // ouverture qui se termine après le départ
       if (mounted && _tvUi) setState(() {});
     });
     if (widget.zap.isNotEmpty) {
