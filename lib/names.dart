@@ -231,7 +231,7 @@ Parsed parseTitle(String raw, Kind kind) {
     s = s.replaceFirstMapped(RegExp(r'\(((?:19|20)\d\d)\s*[,;][^)]*\)?'), (m) => '(${m[1]})');      // « Film (2008, Studio, licence) » : on ne garde que l'année
     final m = _rx16.firstMatch(s);
     if (m != null && m.end > 0 && m.end < s.length) {
-      q = (m.group(1) ?? '').toLowerCase() == '4k' || (m.group(1) ?? '').toLowerCase() == 'uhd' ? '4K' : '';
+      q = (m.group(1) ?? '').toLowerCase().startsWith('4k') || (m.group(1) ?? '').toLowerCase() == 'uhd' ? '4K' : '';      // « 4KL » : marque de certains fournisseurs
       s = s.substring(m.end);
     }
     final m2 = _rx17.firstMatch(s);
@@ -538,7 +538,7 @@ final _rx12 = RegExp(r'\b(france|canal|bfm|nrj)\s*(?:ch\s*)?(\d)');
 final _rx13 = RegExp(r'\b(la chaine parlementaire|public senat)\b');
 final _rx14 = RegExp(r' (films|tv)$');
 final _rx15 = RegExp(r'(?:_[a-z]{2,3}|\s+(?:sd|hd|fhd|uhd|4k|multi|vf|vo|vost|vostfr|fr)|\s*\((?:vost|vostfr|multi|4k|uhd|vf|vo|s|ss|off)\)|\s*\((?:19|20)\d\d\))\s*$', caseSensitive:false);
-final _rx16 = RegExp(r'^\s*(?:[A-Z]{2}\s*[-|:]\s*)?(?:(4[Kk]|uhd|UHD|FHD|HD)[\s\-|:]+)?');
+final _rx16 = RegExp(r'^\s*(?:[A-Z]{2}\s*[-|:]\s*)?(?:(4[Kk][Ll]?|uhd|UHD|FHD|HD)[\s\-|:]+)?');
 final _rx17 = RegExp(r'[\s\-(]+((?:19|20)\d\d)\)?\s*((?:VOST\w*|MULTI|VF\w*|FR|4K|UHD|FHD|HD)\s*)*$');
 final _rx18 = RegExp(r'(^|[\s\-|(\[])(4k|uhd)([\s\-|)\]]|$)', caseSensitive:false);
 final _rx19 = RegExp(r'\(((?:19|20)\d\d)\)');

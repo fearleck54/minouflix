@@ -45,6 +45,12 @@ void main() {
       expect(p.year, '2021');
       expect(p.q, '4K');
     });
+    test('« 4KL » en tête : même film, en 4K', () {
+      final p = parseTitle('4KL Thor : Le Monde des ténèbres', Kind.vod);
+      expect(p.title, 'Thor : Le Monde des ténèbres');
+      expect(p.q, '4K');
+      expect(p.key, parseTitle('Thor Le Monde des tenebres', Kind.vod).key);
+    });
     test('année et étiquette de langue en fin', () {
       final p = parseTitle('Le Parrain - 1972 MULTI', Kind.vod);
       expect(p.title, 'Le Parrain');
