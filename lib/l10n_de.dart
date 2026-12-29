@@ -290,6 +290,7 @@ const Map<String, String> kDe = {
   'Mettre à jour': 'Aktualisieren',
   'Mieux notés': 'Bestbewertet',
   'Mini-fenêtre': 'Bild-in-Bild',
+  'Mini-fenêtre indisponible pour le moment.': 'Bild-in-Bild ist gerade nicht verfügbar.',
   'Mise à jour · {}/{} catégories': 'Aktualisierung · {}/{} Kategorien',
   'Mode enfant': 'Kindermodus',
   'Mode enfant désactivé.': 'Kindermodus aus.',

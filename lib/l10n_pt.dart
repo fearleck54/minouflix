@@ -290,6 +290,7 @@ const Map<String, String> kPt = {
   'Mettre à jour': 'Atualizar',
   'Mieux notés': 'Mais bem avaliados',
   'Mini-fenêtre': 'Janela flutuante',
+  'Mini-fenêtre indisponible pour le moment.': 'A janela flutuante não está disponível de momento.',
   'Mise à jour · {}/{} catégories': 'A atualizar · {}/{} categorias',
   'Mode enfant': 'Modo infantil',
   'Mode enfant désactivé.': 'Modo infantil desativado.',

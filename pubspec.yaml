@@ -29,6 +29,8 @@ dependencies:
   liquid_glass_widgets: ^1.28.0
   media_kit_video: ^1.2.4
   media_kit_libs_video: ^1.0.4
+  minou_av:      # iPhone : lecteur d'Apple et mini-fenêtre (code natif iOS seulement)
+    path: packages/minou_av
 
 dev_dependencies:
   flutter_test:

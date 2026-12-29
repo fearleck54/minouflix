@@ -290,6 +290,7 @@ const Map<String, String> kEs = {
   'Mettre à jour': 'Actualizar',
   'Mieux notés': 'Mejor valorados',
   'Mini-fenêtre': 'Imagen en imagen',
+  'Mini-fenêtre indisponible pour le moment.': 'La imagen en imagen no está disponible en este momento.',
   'Mise à jour · {}/{} catégories': 'Actualizando · {}/{} categorías',
   'Mode enfant': 'Modo infantil',
   'Mode enfant désactivé.': 'Modo infantil desactivado.',

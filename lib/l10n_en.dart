@@ -290,6 +290,7 @@ const Map<String, String> kEn = {
   'Mettre à jour': 'Update',
   'Mieux notés': 'Top rated',
   'Mini-fenêtre': 'Picture-in-picture',
+  'Mini-fenêtre indisponible pour le moment.': 'Picture-in-picture is not available right now.',
   'Mise à jour · {}/{} catégories': 'Updating · {}/{} categories',
   'Mode enfant': 'Kids mode',
   'Mode enfant désactivé.': 'Kids mode off.',

@@ -20,6 +20,7 @@ class ExoState {
   int? width, height;
   Track track = const Track();
   Tracks tracks = const Tracks();
+  double volume = 100;      // volume du lecteur (0-100), utilisé par AvEngine (gestes du téléphone)
 }
 
 class ExoStream {
@@ -229,8 +230,13 @@ class ExoEngine {
   double aspect = 16 / 9;
   final ValueNotifier<double> aspectN = ValueNotifier(16 / 9);
 
-  ExoEngine({required int buf, required this.ua, this.match = false}) : _buf = buf {
-    _ch.setMethodCallHandler(_on);
+  /// canal du moteur natif : ExoPlayer (Android) par défaut, AVPlayer pour `AvEngine` (iPhone)
+  final MethodChannel _c;
+
+  ExoEngine({required int buf, required this.ua, this.match = false, MethodChannel? channel})
+      : _buf = buf,
+        _c = channel ?? _ch {
+    _c.setMethodCallHandler(_on);
   }
 
   Future<void> open(Media m) async {
@@ -245,30 +251,30 @@ class ExoEngine {
     var u = m.uri;
     final w = warmUrl;
     if (w != null && w != u && Media(w).uri == u) u = w;      // media_kit réécrit l'adresse ; on garde celle du préchauffage pour que le lecteur déjà prêt soit reconnu
-    await _ch.invokeMethod('open', {'url': u, 'ua': ua, 'buf': _buf, 'start': _start, 'alang': _alang, 'match': match});
+    await _c.invokeMethod('open', {'url': u, 'ua': ua, 'buf': _buf, 'start': _start, 'alang': _alang, 'match': match});
   }
 
   Future<void> _send(String m, Map<String, Object?> a) async {
     try {
-      await _ch.invokeMethod(m, a);
+      await _c.invokeMethod(m, a);
     } catch (_) {}
   }
 
-  Future<void> play() => _ch.invokeMethod('play');
-  Future<void> pause() => _ch.invokeMethod('pause');
+  Future<void> play() => _c.invokeMethod('play');
+  Future<void> pause() => _c.invokeMethod('pause');
   Future<void> playOrPause() => state.playing ? pause() : play();
   Future<void> seek(Duration d) {
     state.position = d;
     stream.positionC.add(d);
-    return _ch.invokeMethod('seek', {'ms': d.inMilliseconds});
+    return _c.invokeMethod('seek', {'ms': d.inMilliseconds});
   }
 
-  Future<void> setRate(double v) => _ch.invokeMethod('rate', {'v': v});
+  Future<void> setRate(double v) => _c.invokeMethod('rate', {'v': v});
 
   Future<void> setAudioTrack(AudioTrack t) async {
     if (t.id == 'auto' || t.id == 'no') return;
     state.track = Track(audio: t, subtitle: state.track.subtitle);
-    await _ch.invokeMethod('audio', {'id': t.id});
+    await _c.invokeMethod('audio', {'id': t.id});
   }
 
   Future<void> setSubtitleTrack(SubtitleTrack t) async {
@@ -278,18 +284,18 @@ class ExoEngine {
       _extI = 0;
       subtitle.value = '';
       state.track = Track(audio: state.track.audio, subtitle: t);
-      await _ch.invokeMethod('sub', {'id': 'no'});
+      await _c.invokeMethod('sub', {'id': 'no'});
       return;
     }
     _extOn = false;
     state.track = Track(audio: state.track.audio, subtitle: t.id == 'auto' ? SubtitleTrack.no() : t);
     if (t.id == 'no' || t.id == 'auto') subtitle.value = '';
-    await _ch.invokeMethod('sub', {'id': t.id == 'auto' ? 'no' : t.id});
+    await _c.invokeMethod('sub', {'id': t.id == 'auto' ? 'no' : t.id});
   }
 
   Future<Map?> stats() async {
     try {
-      return await _ch.invokeMethod<Map>('stats');
+      return await _c.invokeMethod<Map>('stats');
     } catch (_) {
       return null;
     }
@@ -298,9 +304,9 @@ class ExoEngine {
   Future<void> dispose() async {
     if (_gone) return;
     _gone = true;
-    _ch.setMethodCallHandler(null);
+    _c.setMethodCallHandler(null);
     try {
-      await _ch.invokeMethod('dispose');
+      await _c.invokeMethod('dispose');
     } catch (_) {}
     for (final c in [stream.firstC, stream.positionC, stream.durationC, stream.bufferC, stream.playingC, stream.bufferingC, stream.completedC, stream.errorC, stream.tracksC, stream.logC, stream.videoParamsC]) {
       c.close();
@@ -458,6 +464,134 @@ class ExoVideo extends StatelessWidget {
                       ),
                     ),
                   ),
+          ),
+        ),
+      ]);
+}
+
+/// Lecteur d'Apple (AVPlayer) sur iPhone, pour les directs HLS (.m3u8) seulement (29/12) : iOS interdit à mpv de dessiner en arrière-plan,
+/// seul AVPlayer a droit à la mini-fenêtre (Picture in Picture). Même surface qu'ExoEngine : l'interface du lecteur ne change pas.
+/// Code natif : packages/minou_av (iOS). Tout autre cas (film, format non HLS, échec) reste sur mpv.
+class AvEngine extends ExoEngine {
+  static const _av = MethodChannel('minou/av');
+  static int _seq = 0;
+  static AvEngine? _owner;      // dernier moteur créé : lui seul reçoit les événements du lecteur natif
+  /// AVPlayer existe sur cet appareil (iPhone / iPad)
+  static bool get usable => !kIsWeb && Platform.isIOS;
+  /// format que l'on confie à AVPlayer : HLS uniquement (MKV, AVI, TS brut… restent sur mpv)
+  static bool supports(String url) => url.startsWith('http') && ExoEngine.extOf(url) == 'm3u8';
+
+  final int id = ++_seq;
+  final bool bg;      // réglage « écoute écran verrouillé » (bg_audio)
+  /// mini-fenêtre fermée pendant que l'appli est quittée : le flux a été libéré (abonnements à un écran), à rouvrir au retour
+  bool released = false;
+  final ValueNotifier<bool> pip = ValueNotifier(false);
+
+  AvEngine({required super.buf, required super.ua, required this.bg}) : super(channel: _av) {
+    _owner = this;
+  }
+
+  @override
+  Future<void> open(Media m) async {
+    released = false;
+    state.position = Duration.zero;
+    state.duration = Duration.zero;
+    state.buffer = Duration.zero;
+    state.buffering = true;
+    state.firstFrame = false;
+    covered.value = true;
+    _owner = this;
+    _c.setMethodCallHandler(_on);
+    await _c.invokeMethod('open', {'url': m.uri, 'ua': ua, 'buf': _buf, 'start': _start, 'bg': bg, 'id': id});
+  }
+
+  /// ferme le flux (une seule connexion à la fois)
+  Future<void> stop() => _send('stop', {'id': id});
+
+  Future<void> setVolume(double v) async {
+    state.volume = v;
+    await _send('volume', {'v': (v / 100).clamp(0.0, 1.0)});
+  }
+
+  Future<void> setFill(bool on) => _send('fill', {'on': on});
+
+  /// ouvre la mini-fenêtre ; false si iOS la refuse pour le moment (image pas encore prête, réglage désactivé…)
+  Future<bool> startPip() async {
+    try {
+      return (await _c.invokeMethod<bool>('pip')) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_gone) return;
+    _gone = true;
+    final mine = identical(_owner, this);
+    if (mine) {
+      _owner = null;
+      _c.setMethodCallHandler(null);
+    }
+    try {
+      await _c.invokeMethod('dispose', {'id': id});      // le natif ne ferme que le flux ouvert par CE moteur
+    } catch (_) {}
+    for (final c in [stream.firstC, stream.positionC, stream.durationC, stream.bufferC, stream.playingC, stream.bufferingC, stream.completedC, stream.errorC, stream.tracksC, stream.logC, stream.videoParamsC]) {
+      c.close();
+    }
+  }
+
+  @override
+  Future<dynamic> _on(MethodCall c) async {
+    if (_gone || c.method != 'ev' || c.arguments is! Map) return;
+    final m = c.arguments as Map;
+    if (m['id'] != null && m['id'] != id) return;      // événement d'un flux précédent
+    switch (m['t']) {
+      case 'pip':
+        pip.value = m['on'] == true;
+        return;
+      case 'released':
+        released = true;
+        if (state.playing) {
+          state.playing = false;
+          stream.playingC.add(false);
+        }
+        return;
+    }
+    return super._on(c);
+  }
+}
+
+/// image d'AVPlayer (vue iOS native) ; mêmes voile noir de démarrage que l'image ExoPlayer
+class AvVideo extends StatefulWidget {
+  final AvEngine engine;
+  final bool fill;      // pincer pour remplir l'écran
+  const AvVideo({super.key, required this.engine, this.fill = false});
+
+  @override
+  State<AvVideo> createState() => _AvVideoState();
+}
+
+class _AvVideoState extends State<AvVideo> {
+  @override
+  void didUpdateWidget(AvVideo old) {
+    super.didUpdateWidget(old);
+    if (old.fill != widget.fill) widget.engine.setFill(widget.fill);
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        const ColoredBox(color: Colors.black),
+        UiKitView(
+          viewType: 'minou/avview',
+          creationParams: {'fill': widget.fill},
+          creationParamsCodec: const StandardMessageCodec(),
+          hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+        ),
+        IgnorePointer(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: widget.engine.covered,
+            builder: (_, c, __) => AnimatedOpacity(opacity: c ? 1 : 0, duration: Duration(milliseconds: c ? 0 : 250), child: const SizedBox.expand(child: ColoredBox(color: Colors.black))),
           ),
         ),
       ]);

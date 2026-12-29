@@ -4795,7 +4795,8 @@ class PlayerScreen extends StatefulWidget {
   final int verAt;                            // version en cours de lecture
   final List<Item> after;                     // film : titres proches proposés à la fin (Premium)
   final int auto;                             // épisodes déjà enchaînés sans qu'on touche à rien (conservé si le lecteur change)
-  const PlayerScreen({super.key, this.after = const [], required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.prev = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0, this.auto = 0});
+  final bool fromAv;                          // iPhone : repris de AVPlayer par mpv (pas de nouvel essai AVPlayer, la connexion libérée était la nôtre)
+  const PlayerScreen({super.key, this.after = const [], required this.url, required this.title, this.prog, this.alts = const [], this.next = const [], this.prev = const [], this.zap = const [], this.zapAt = 0, this.x, this.tmdb, this.vers = const [], this.verAt = 0, this.auto = 0, this.fromAv = false});
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
@@ -4877,6 +4878,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (s == AppLifecycleState.resumed) _comeBack();
       return;
     }
+    if (_useAv) {
+      // mini-fenêtre fermée appli quittée : le flux a été libéré, on le rouvre au retour (son écran verrouillé et mini-fenêtre : gérés par iOS)
+      final e = player as AvEngine;
+      if (s == AppLifecycleState.resumed && e.released && _fail == null && !_switching) {
+        e.released = false;
+        _open(_cur.isEmpty ? widget.url : _cur);
+      }
+      return;
+    }
     if (!_bgAudio || _useExo) return;
     if (s == AppLifecycleState.paused) (player as Player).setVideoTrack(VideoTrack.no());
     if (s == AppLifecycleState.resumed) (player as Player).setVideoTrack(VideoTrack.auto());
@@ -4896,10 +4906,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   static int get _cacheBytes => (Device.tv ? 96 : (Perf.small ? 32 : (_phone ? 64 : 128))) * 1024 * 1024;
   /// 09/12 : sur Android TV, films et épisodes sont décodés par ExoPlayer (matériel, cadence et calage gérés par Android) mais s'affichent dans CE lecteur, le même que sur iPhone ; direct, bandes-annonces et autres appareils : mpv comme avant
   late final bool _useExo = Device.tv && ExoEngine.usable && !ExoEngine.prefersMpv(widget.url) && widget.alts.isEmpty && widget.zap.isEmpty && !widget.url.contains('/live/');
+  /// 29/12 : iPhone, direct HLS : lecteur d'Apple (AVPlayer), seul autorisé à la mini-fenêtre ; films, autres formats et échecs : mpv comme avant
+  late final bool _useAv = !widget.fromAv && !Device.tv && AvEngine.usable && AvEngine.supports(widget.url) && (widget.alts.isNotEmpty || widget.zap.isNotEmpty || widget.url.contains('/live/')) && !ExoEngine.prefersMpv(widget.url);
+  bool _avSeen = false;      // AVPlayer a déjà affiché une image dans ce lecteur
   /// calage du son enregistré : une valeur par moteur (le −500 ms de départ corrigeait mpv ; ExoPlayer cale déjà le son lui-même)
   String get _adKey => _useExo ? 'adelay_exo' : 'adelay';
-  late final dynamic player = _useExo ? ExoEngine(buf: bufSecs, ua: kIptvUa, match: Store.flag('fpsmatch', false)) : Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
-  late final VideoController? controller = _useExo ? null : (Device.tv ? VideoController(player as Player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player as Player));
+  late final dynamic player = _useExo ? ExoEngine(buf: bufSecs, ua: kIptvUa, match: Store.flag('fpsmatch', false)) : _useAv ? AvEngine(buf: bufSecs, ua: kIptvUa, bg: _bgAudio) : Player(configuration: PlayerConfiguration(bufferSize: _cacheBytes, logLevel: MPVLogLevel.warn));
+  late final VideoController? controller = _useExo || _useAv ? null : (Device.tv ? VideoController(player as Player, configuration: const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')) : VideoController(player as Player));
   Timer? _t;
   int _alt = 0;
   int _hint = 0;
@@ -5184,6 +5197,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       (CupertinoIcons.cloud_download, 'Tampon de lecture : $bufSecs s', _bufMenu),
       (CupertinoIcons.chart_bar_alt_fill, _statsOn ? 'Masquer les statistiques' : 'Statistiques de lecture (réseau, tampon)', _statsToggle),
       if (!kIsWeb && Platform.isAndroid && Device.touch) (CupertinoIcons.rectangle_on_rectangle, 'Mini-fenêtre', () => _pip.invokeMethod('enter').catchError((_) {})),
+      if (_useAv) (CupertinoIcons.rectangle_on_rectangle, 'Mini-fenêtre', _avPip),
     ];
     final i = await appSheet<int>(
       context: context,
@@ -5286,6 +5300,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _pending = url;
       return;
     }
+    if (_useAv && !AvEngine.supports(url)) {
+      unawaited(_avToMpv('format ${ExoEngine.extOf(url)}', url: url, mark: false));      // rattrapage, autre version… dans un format qu'AVPlayer ne lit pas
+      return;
+    }
     if (_useExo && !_live && url != widget.url && ExoEngine.prefersMpv(url)) {
       unawaited(_toMpv('format ${ExoEngine.extOf(url)}', url: url, mark: false));      // épisode suivant ou autre version dans un format que mpv lit mieux
       return;
@@ -5295,13 +5313,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _openedAt = DateTime.now();
     final t0 = _openedAt;
     // ExoPlayer : « démarré » = première image affichée (en reprise, la position saute tout de suite à l'endroit demandé : elle ne prouve rien) ; mpv : la position avance
-    final Future<dynamic> started = _useExo ? (player as ExoEngine).stream.first.first : player.stream.position.firstWhere((Duration p) => p > Duration.zero);
+    final Future<dynamic> started = _useExo || _useAv ? (player as ExoEngine).stream.first.first : player.stream.position.firstWhere((Duration p) => p > Duration.zero);
     started.timeout(const Duration(seconds: 60)).then((_) {
       _slowT?.cancel();
       _exoWatch?.cancel();
       _vTried = 0;
+      if (_useAv) _avSeen = true;
       if (mounted && _tryNote != null) setState(() => _tryNote = null);
-      Journal.add('Lecture : première image en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''}, ${_useExo ? 'ExoPlayer, débit ${(player as ExoEngine).state.bps ~/ 1000} kbit/s' : 'mpv'}, format ${ExoEngine.extOf(url).isEmpty ? 'inconnu' : ExoEngine.extOf(url)})');
+      Journal.add('Lecture : première image en ${DateTime.now().difference(t0).inMilliseconds} ms (${_live ? 'direct' : 'film'}${(_prog?.pos ?? 0) > 20000 ? ', reprise' : ''}, ${_useExo ? 'ExoPlayer, débit ${(player as ExoEngine).state.bps ~/ 1000} kbit/s' : _useAv ? 'AVPlayer' : 'mpv'}, format ${ExoEngine.extOf(url).isEmpty ? 'inconnu' : ExoEngine.extOf(url)})');
     }).catchError((_) {});
     // ExoPlayer ne signale pas toujours une erreur sur un fichier qu'il lit mal : sans première image après quelques secondes, mpv prend le relais (invisible pour l'utilisateur)
     _exoWatch?.cancel();
@@ -5387,12 +5406,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       unawaited(_toMpv(why));
       return;
     }
+    if (_useAv && !(player as AvEngine).state.firstFrame && !_avSeen) {      // AVPlayer ne lit pas cette chaîne : mpv la reprend (retenue 7 jours)
+      unawaited(_avToMpv(why));
+      return;
+    }
     // direct : un nouvel essai silencieux (coupure passagère), puis le message ; de nouveau permis après 2 min de lecture
     final longRun = DateTime.now().difference(_openedAt) > const Duration(minutes: 2);
     if (_live && (_silent < 1 || longRun)) {
       _silent = 1;
       Journal.add('Direct : reconnexion automatique ($why)');
       _open(_cur);
+      return;
+    }
+    if (_useAv) {      // la chaîne a déjà joué : coupure réseau ; mpv reprend avec ses autres versions et reconnexions
+      unawaited(_avToMpv(why, mark: false));
       return;
     }
     _stableT?.cancel();
@@ -5452,12 +5479,35 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     replaceRoute(context, softRoute((_) => PlayerScreen(auto: _auto, url: nx?.$2 ?? target, title: nx?.$1 ?? _title, prog: _prog, next: widget.next.sublist(_n.clamp(0, widget.next.length)), prev: _allEps.sublist(0, (widget.prev.length + _n).clamp(0, _allEps.length)), tmdb: widget.tmdb, x: widget.x, vers: widget.vers, verAt: _ver)));
   }
 
+  /// iPhone : AVPlayer → mpv sur la même chaîne (même liste de zapping), sans rien demander. mark : chaîne retenue pour mpv 7 jours
+  Future<void> _avToMpv(String why, {String? url, bool mark = true}) async {
+    if (_switching || !mounted || !_useAv) return;
+    _switching = true;
+    final target = url ?? _cur;
+    Journal.add('Lecteur : AVPlayer → mpv ($why, ${ExoEngine.extOf(target).isEmpty ? 'format inconnu' : ExoEngine.extOf(target)})');
+    if (mark) ExoEngine.markBad(target);
+    _watch?.cancel();
+    _slowT?.cancel();
+    try {
+      await (player as AvEngine).dispose();      // ferme la connexion d'AVPlayer AVANT d'ouvrir celle de mpv
+    } catch (_) {}
+    if (!mounted) return;
+    replaceRoute(context, softRoute((_) => PlayerScreen(url: target, title: _title, prog: _prog, alts: _alts, zap: widget.zap, zapAt: _zi, x: widget.x, tmdb: widget.tmdb, fromAv: true)));
+  }
+
+  /// iPhone : bouton Mini-fenêtre
+  Future<void> _avPip() async {
+    final ok = await (player as AvEngine).startPip();
+    if (!ok && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L.tr('Mini-fenêtre indisponible pour le moment.'))));
+  }
+
   bool _kicked = false;
   int _uaTries = 0, _openFails = 0;
 
   /// source à un seul écran déjà utilisée : on demande avant de lire, puis l'autre appareil est arrêté (true = on lit)
   Future<bool> _askTakeOver() async {
     if (_useExo && ExoEngine.warmUrl == widget.url) return true;      // la connexion ouverte vient de nous (préchauffage depuis la fiche)
+    if (widget.fromAv) return true;      // la connexion venait d'AVPlayer, dans ce même lecteur
     final x = _xt;
     final mx = x?.info['max'] ?? '';
     if (x == null || !widget.url.startsWith('http') || (mx.isNotEmpty && mx != '1')) return true;      // seulement les sources à un écran (ou état pas encore connu)
@@ -6173,6 +6223,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     });
     _errSub = player.stream.error.listen((e) {
       Journal.add('Lecteur', e);
+      if (_useAv) {      // AVPlayer : refus au démarrage = repli immédiat sur mpv ; en cours de lecture, même contrôle « la lecture n'avance plus » que mpv
+        if (!(player as AvEngine).state.firstFrame) {
+          _failed('Le flux ne démarre pas.');
+          return;
+        }
+      }
       if (e.contains('Failed to open') && _openFails < 3) {
         // le serveur refuse ou coupe : on réessaie seul (autre identité de lecteur IPTV, puis pauses plus longues pour laisser le serveur libérer l'ancienne connexion)
         _openFails++;
@@ -7193,7 +7249,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Widget _scaffold(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         body: Stack(children: [
-          if (_useExo) ExoVideo(engine: player as ExoEngine) else Video(controller: controller!, fit: _fill ? BoxFit.cover : BoxFit.contain, pauseUponEnteringBackgroundMode: !_bgAudio, controls: _syncMode || Device.tv || _touch ? NoVideoControls : AdaptiveVideoControls),
+          if (_useExo) ExoVideo(engine: player as ExoEngine) else if (_useAv) AvVideo(engine: player as AvEngine, fill: _fill) else Video(controller: controller!, fit: _fill ? BoxFit.cover : BoxFit.contain, pauseUponEnteringBackgroundMode: !_bgAudio, controls: _syncMode || Device.tv || _touch ? NoVideoControls : AdaptiveVideoControls),
           if (_touch) Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _tvUi ? _tvHide() : _tvShow(), onScaleStart: (d) {
             _gStart = d.localFocalPoint;
             _gVol = player.state.volume;
