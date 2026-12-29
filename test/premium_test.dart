@@ -16,10 +16,10 @@ void main() {
     Device.tv = false;
   });
 
-  test('Premium : les nouveaux effets sont décrits, les autres niveaux ne changent pas', () {
+  test('Chaque niveau décrit ses effets', () {
     for (final tv in [true, false]) {
       final l = qualityLevels(tv);
-      expect(l[0].$2, ['Changement de page instantané', 'Sélection encadrée, sans zoom', 'Visuels fixes, fonds simples']);
+      expect(l[0].$2, [if (tv) 'Rien ne bouge' else 'Changement de page instantané', 'Sélection encadrée, sans zoom', if (tv) 'Accueil : petite affiche, fond uni' else 'Visuels fixes, fonds simples']);
       expect(l[1].$2.first, 'Images nettes');
     }
     expect(qualityLevels(true)[2].$2, contains('Écran de pause, cascades'));

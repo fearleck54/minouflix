@@ -31,7 +31,7 @@ void main() {
     Perf.choice = 'premium';
     expect(Perf.level, Quality.premium);
     expect(Perf.small, isTrue);
-    expect(Perf.imageCacheMb, 56);
+    expect(Perf.imageCacheMb, 80);
     Perf.ramMb = 1000;      // 1 Go : le cache reste petit quel que soit le choix
     expect(Perf.imageCacheMb, 20);
     expect(Perf.img(100), 100);

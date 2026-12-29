@@ -804,7 +804,7 @@ const Map<String, String> kPt = {
   'Zoom sur la sélection': 'Zoom na seleção',
   'Rangées et épisodes qui glissent': 'Filas e episódios a deslizar',
   'Zoom fort, halo et reflet': 'Zoom forte, halo e reflexo',
-  'Affiches voisines assombries': 'Cartazes vizinhos escurecidos',
+  'Affiches voisines assombries': 'Cartazes ao lado escurecidos',
   'Grand visuel animé en HD': 'Imagem grande animada em HD',
   'Léger': 'Leve',
   'Premium': 'Premium',
